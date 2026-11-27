@@ -12,9 +12,10 @@ import { AiPanel } from "./panels/Ai";
 import { WellbeingCard } from "./panels/Wellbeing";
 import { AUTO_HINT, QuestRow } from "./quests";
 import { ReminderCard } from "./Reminders";
+import { DaySheet, StoryFeed } from "./Story";
 import { Bar, useBusy } from "./ui";
 
-type Tab = "today" | "progress";
+type Tab = "today" | "progress" | "story";
 
 /**
  * The calm, phone-first home: one screen, four wins, one next action.
@@ -32,13 +33,14 @@ export function TodayApp() {
     <div className="today-bg relative flex h-full min-w-0 flex-1 flex-col" data-testid="today-app">
       <div ref={scroller} className="scrollbar-thin flex-1 overflow-y-auto">
         <div key={tab} className="anim-screen mx-auto w-full max-w-md px-4 pb-8 pt-[max(1.25rem,env(safe-area-inset-top))]">
-          {tab === "today" ? <TodayScreen /> : <ProgressScreen />}
+          {tab === "today" ? <TodayScreen /> : tab === "story" ? <StoryScreen /> : <ProgressScreen />}
         </div>
       </div>
       <nav className="shrink-0 border-t border-white/10 bg-navy-900/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md" aria-label="Main">
-        <div className="mx-auto grid max-w-md grid-cols-4 px-2">
+        <div className="mx-auto grid max-w-md grid-cols-5 px-1">
           <TabButton icon="today" label="Today" active={tab === "today" && panel !== "ai"} onClick={() => (openPanel(null), setTab("today"))} />
           <TabButton icon="progress" label="Progress" active={tab === "progress" && panel !== "ai"} onClick={() => (openPanel(null), setTab("progress"))} />
+          <TabButton icon="story" label="Story" active={tab === "story" && panel !== "ai"} onClick={() => (openPanel(null), setTab("story"))} />
           <TabButton icon="ai" label="AI" active={panel === "ai"} onClick={() => openPanel(panel === "ai" ? null : "ai")} />
           <TabButton icon="world" label="World" onClick={() => (openPanel(null), play("whoosh"), setView("world"))} />
         </div>
@@ -56,6 +58,7 @@ const TAB_ICONS = {
     </>
   ),
   progress: <path d="M4 19h16M7 15v-3M12 15V8M17 15V5" />,
+  story: <path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5zM12 6.5v13" />,
   ai: <path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9-1.9 5.1-1.9-5.1-5.1-1.9 5.1-1.9zM18.5 16l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" />,
   world: <path d="M3.5 18.5l5-9 4 6 2.5-3.5 5.5 6.5zM16 7.5a1.75 1.75 0 1 0 0-.01" />,
 } as const;
@@ -63,11 +66,11 @@ const TAB_ICONS = {
 function TabButton({ icon, label, active = false, onClick }: { icon: keyof typeof TAB_ICONS; label: string; active?: boolean; onClick: () => void }) {
   return (
     <button
-      className={`group flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${active ? "text-gold" : "text-cream-faint hover:text-cream"}`}
+      className={`group flex h-16 min-w-0 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${active ? "text-gold" : "text-cream-faint hover:text-cream"}`}
       aria-current={active ? "page" : undefined}
       onClick={() => (play("click"), onClick())}
     >
-      <span aria-hidden className={`grid h-7 w-12 place-items-center rounded-full transition-colors ${active ? "bg-gold/15" : "group-hover:bg-white/5"}`}>
+      <span aria-hidden className={`grid h-7 w-11 place-items-center rounded-full transition-colors ${active ? "bg-gold/15" : "group-hover:bg-white/5"}`}>
         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           {TAB_ICONS[icon]}
         </svg>
@@ -413,9 +416,24 @@ function NextStep() {
   );
 }
 
+function StoryScreen() {
+  const s = useGameState();
+  return (
+    <div className="space-y-5">
+      <Header />
+      <div>
+        <h2 className="text-lg font-semibold">Your story</h2>
+        <p className="text-sm text-cream-dim">Everything you&apos;ve really done, straight from your records. Tap a day to open it.</p>
+      </div>
+      <StoryFeed today={s.now.date} />
+    </div>
+  );
+}
+
 function ProgressScreen() {
   const s = useGameState();
   const { openPanel } = useGame();
+  const [day, setDay] = useState<string | null>(null);
   const c = s.campaign;
   const byDate = new Map(c.days.map((d) => [d.date, d.pillars.length]));
   const start = new Date(`${c.startDate}T00:00:00Z`);
@@ -473,16 +491,26 @@ function ProgressScreen() {
           </button>
         </div>
         <div className="grid grid-cols-[repeat(15,minmax(0,1fr))] gap-1">
-          {cells.map((x) => (
-            <span
-              key={x.d}
-              title={`${x.d}: ${x.n}/4`}
-              className={`aspect-square rounded-[3px] ${x.today ? "ring-1 ring-cream" : ""}`}
-              style={{ background: x.future ? "rgb(255 255 255 / .04)" : x.n === 0 ? "rgb(255 255 255 / .1)" : `rgb(242 193 78 / ${0.25 + x.n * 0.1875})` }}
-            />
-          ))}
+          {cells.map((x) => {
+            const style = { background: x.future ? "rgb(255 255 255 / .04)" : x.n === 0 ? "rgb(255 255 255 / .1)" : `rgb(242 193 78 / ${0.25 + x.n * 0.1875})` };
+            const cls = `aspect-square rounded-[3px] ${x.today ? "ring-1 ring-cream" : ""}`;
+            return x.future ? (
+              <span key={x.d} className={cls} style={style} />
+            ) : (
+              <button
+                key={x.d}
+                title={`${x.d}: ${x.n}/4`}
+                aria-label={`${x.d}: ${x.n} of 4 won. Open this day.`}
+                className={`${cls} transition-transform hover:scale-125 hover:ring-1 hover:ring-gold focus-visible:scale-125`}
+                style={style}
+                onClick={() => (play("click"), setDay(x.d))}
+              />
+            );
+          })}
         </div>
+        <p className="mt-2 text-[11px] text-cream-faint">Tap any day to see what you did.</p>
       </section>
+      {day && <DaySheet date={day} today={s.now.date} onClose={() => setDay(null)} />}
 
       <WellbeingCard />
 

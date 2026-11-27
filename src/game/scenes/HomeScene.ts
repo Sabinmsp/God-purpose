@@ -1,5 +1,5 @@
 import * as Phaser from "phaser";
-import { PILLAR_META } from "@/lib/shared/pillars";
+import { PILLARS, PILLAR_META } from "@/lib/shared/pillars";
 import { localClock } from "@/lib/shared/time";
 import type { GameState } from "@/lib/shared/types";
 import { UNLOCKS_BY_KEY } from "@/lib/shared/unlocks";
@@ -32,7 +32,7 @@ interface Furniture {
 const FURNITURE: Furniture[] = [
   { id: "bed", tex: "bed", x: 34, y: 100, collide: { w: 32, h: 40 }, label: "Bed", activity: "sleep", use: { x: 34, y: 92 } },
   { id: "wardrobe", tex: "wardrobe", x: 80, y: 84, collide: { w: 24, h: 12 }, label: "Wardrobe", panel: "profile" },
-  { id: "window", tex: "window-day", x: 124, y: 38, wall: true, label: "Window" },
+  { id: "window", tex: "window-day", x: 124, y: 38, wall: true, label: "Window" }, // looks back on your story
   { id: "bookshelf", tex: "bookshelf", x: 168, y: 84, unlock: "bookshelf", collide: { w: 28, h: 12 }, label: "Bookshelf", activity: "read" },
   {
     id: "desk",
@@ -162,9 +162,16 @@ export class HomeScene extends WorldScene {
     }
     if (f.id === "window") {
       const { hour } = localClock();
+      const done = PILLARS.reduce((a, p) => a + state.stats.missionsDone[p], 0);
       bridge.emit("dialog", {
         speaker: "Window",
-        lines: [hour >= 19 || hour < 6 ? "Stars over Darwin. A good night to rest and reflect." : "Sunlight over the village. A good day to win."],
+        lines: [
+          hour >= 19 || hour < 6 ? "Stars over Darwin. A good night to rest and reflect." : "Sunlight over the village. A good day to win.",
+          done
+            ? `Looking back: ${done} mission${done === 1 ? "" : "s"} won and ${state.campaign.progress.fourWinsDays} Four Wins day${state.campaign.progress.fourWinsDays === 1 ? "" : "s"} so far.`
+            : "Your story hasn't started yet. Your first win will be its first page.",
+        ],
+        action: { label: "Look back on your story", panel: "story" },
       });
     }
   }

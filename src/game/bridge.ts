@@ -12,6 +12,7 @@ export type PanelId =
   | "settings"
   | "guide"
   | "journey"
+  | "story"
   | "ai";
 
 export interface Focus {

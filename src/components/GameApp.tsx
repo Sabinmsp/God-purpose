@@ -21,6 +21,7 @@ import { WealthPanel } from "./panels/Wealth";
 import { Hotbar, Hud } from "./Hud";
 import { ReminderCard } from "./Reminders";
 import { FloatingXp, LevelUpMoment, TitleScreen, WorldMusic, markTitleSeen } from "./Juice";
+import { StoryPanel } from "./Story";
 import { TodayApp } from "./Today";
 import { QuestRow } from "./quests";
 import { WellbeingCard } from "./panels/Wellbeing";
@@ -202,8 +203,9 @@ function DailyFour() {
 }
 
 function PanelHost() {
-  const { panel, openPanel } = useGame();
+  const { panel, openPanel, state } = useGame();
   const close = () => openPanel(null);
+  if (!state) return null;
   switch (panel) {
     case "quests":
       return <QuestBoardPanel onClose={close} />;
@@ -227,6 +229,8 @@ function PanelHost() {
       return <JourneyPanel onClose={close} />;
     case "guide":
       return <GuidePanel onClose={close} />;
+    case "story":
+      return <StoryPanel today={state.now.date} onClose={close} />;
     default:
       return null;
   }

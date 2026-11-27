@@ -18,6 +18,7 @@ Nothing is earned by opening the game. XP, levels, unlocks and vault balances co
   - **Bottom:** a character bar with INT/STR/WIS/WEA (all-time missions completed per pillar), and an optional location card.
   - **Brain & Wellbeing** is a private daily check-in (sleep, energy, mood, focus, distraction minutes). It never awards XP. The AI companion sees it as self-reported data.
 - **Reminders that come to you** — phone notifications at about 7:30am, 12:30pm and 7:30pm (Darwin), each naming one small step with a **Done** button, so a win takes one tap from the lock screen and the game never has to be opened. See [Reminders](#reminders).
+- **Your story** — a day-by-day timeline of what you really did, read straight from your records: quests won (with the time and XP), workouts with their sets, weigh-ins, gratitude/learning/reflection notes, savings moves, money entries, trophies and rest days. Filter by pillar, open any day, see your best day so far and page back to the day you started. Open it from the **Story** tab on the phone view, by tapping any square of the journey calendar on **Progress**, from the 📖 button in the world, or by looking out the window at home. It only reads; it never awards anything (`GET /api/story`).
 - **Goals & calendar**, **trophy room**, **home that upgrades** with furniture as you level, **day/night on Australia/Darwin time**, **welcome-back screen** showing what changed since your last visit, and **The Guide**, which answers five questions using only your stored records (no AI subscription needed).
 
 ## Run it locally
