@@ -81,7 +81,15 @@ export function StoryFeed({ today }: { today: string }) {
   const [open, setOpen] = useState<Set<string>>(() => new Set([today]));
 
   const shown = useMemo(
-    () => days.map((d) => ({ ...d, items: d.items.filter((i) => matches(i, filter)) })).filter((d) => d.items.length > 0),
+    () =>
+      days
+        .map((d) => {
+          if (filter === "all") return d;
+          const items = d.items.filter((i) => matches(i, filter));
+          // A pillar filter counts only that pillar's quest XP.
+          return { ...d, items, xp: items.reduce((a, i) => a + (i.xp ?? 0), 0) };
+        })
+        .filter((d) => d.items.length > 0),
     [days, filter],
   );
   const totals = storyTotals(shown);
