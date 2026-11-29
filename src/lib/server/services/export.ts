@@ -24,6 +24,10 @@ export async function exportPlayerData(q: Q, playerId: string) {
     "ai_proposals",
     "wellbeing_checkins",
     "nudges",
+    "pillar_goals",
+    "goal_steps",
+    "goal_reminders",
+    "ai_actions",
   ] as const;
   const [player] = await q`
     select id, display_name, character_class, starting_age, created_at, pos_scene, pos_x, pos_y, facing, equipped, settings

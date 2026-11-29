@@ -1,6 +1,7 @@
 import "server-only";
 import {
   AI_LIMITS,
+  type AiActionView,
   type AiMemoryView,
   type AiMessageView,
   type AiProposalView,
@@ -10,11 +11,13 @@ import {
   type MemoryProposal,
   type MissionProposal,
 } from "@/lib/shared/ai";
+import { PILLAR_META, type Pillar } from "@/lib/shared/pillars";
 import { ALLOWED_QUEST_XP } from "@/lib/shared/progression";
 import type { GameEvent } from "@/lib/shared/types";
 import { addDays } from "@/lib/shared/time";
 import { RECORD_DAYS, buildAiContext } from "../ai/context";
-import { SYSTEM_PROMPT } from "../ai/prompt";
+import { canUseTools, runAgent, type AgentRun } from "../ai/agent";
+import { AGENT_PROMPTS, SYSTEM_PROMPT } from "../ai/prompt";
 import { AiError, configuredProviderName, getAiProvider, type AiTurn } from "../ai/provider";
 import type { Q } from "../db";
 import { AppError, conflict, notFound } from "../errors";
@@ -35,13 +38,25 @@ export async function listMemories(q: Q, playerId: string): Promise<AiMemoryView
   return rows.map((r) => ({ id: r.id, category: r.category, content: r.content, source: r.source, updatedAt: r.updated_at.toISOString() }));
 }
 
-export async function listMessages(q: Q, playerId: string, limit = 60): Promise<AiMessageView[]> {
-  const rows = await q<{ id: string; role: "user" | "assistant"; content: string; created_at: Date }[]>`
-    select id, role, content, created_at from (
-      select * from ai_messages where player_id = ${playerId} order by created_at desc, role asc limit ${limit}
+/** One conversation thread: a pillar specialist's, or Four Wins AI's when `pillar` is null. */
+export async function listMessages(q: Q, playerId: string, limit = 60, pillar: Pillar | null = null): Promise<AiMessageView[]> {
+  const rows = await q<{ id: string; role: "user" | "assistant"; content: string; created_at: Date; pillar: Pillar | null }[]>`
+    select id, role, content, created_at, pillar from (
+      select * from ai_messages where player_id = ${playerId} and pillar is not distinct from ${pillar}
+      order by created_at desc, role asc limit ${limit}
     ) m order by created_at asc, role desc
   `;
-  return rows.map((r) => ({ id: r.id, role: r.role, content: r.content, createdAt: r.created_at.toISOString() }));
+  return rows.map((r) => ({ id: r.id, role: r.role, content: r.content, createdAt: r.created_at.toISOString(), pillar: r.pillar }));
+}
+
+/** What the agent actually did, for the chips under its messages. */
+export async function listActions(q: Q, playerId: string, messageIds: string[]): Promise<AiActionView[]> {
+  if (!messageIds.length) return [];
+  const rows = await q<{ id: string; message_id: string | null; tool: string; ok: boolean; summary: string }[]>`
+    select id, message_id, tool, ok, summary from ai_actions
+    where player_id = ${playerId} and message_id in ${q(messageIds)} order by created_at
+  `;
+  return rows.map((r) => ({ id: r.id, messageId: r.message_id, tool: r.tool, ok: r.ok, summary: r.summary }));
 }
 
 export async function listProposals(q: Q, playerId: string): Promise<AiProposalView[]> {
@@ -115,7 +130,7 @@ export function sanitizeProposals(reply: AiReply, existingQuestTitles: string[],
   return { missions, memories };
 }
 
-export async function sendChat(ctx: Ctx, input: { message: string; location?: { lat: number; lon: number } | null }) {
+export async function sendChat(ctx: Ctx, input: { message: string; pillar?: Pillar | null; location?: { lat: number; lon: number } | null }) {
   const provider = getAiProvider();
   if (!provider) {
     throw new AppError(503, "Four Wins AI isn't connected yet. Add an AI key to the server configuration to turn it on.", "AI_NOT_CONFIGURED");
@@ -127,6 +142,7 @@ export async function sendChat(ctx: Ctx, input: { message: string; location?: { 
     throw new AppError(429, "You've sent a lot of messages — give Four Wins AI a few minutes to rest.", "AI_RATE_LIMITED");
   }
 
+  const thread = input.pillar ?? null;
   const state = await buildState(ctx);
   const memoryEnabled = state.player.settings.aiMemory;
   const memories = memoryEnabled ? await listMemories(ctx.sql, ctx.playerId) : null;
@@ -136,59 +152,100 @@ export async function sendChat(ctx: Ctx, input: { message: string; location?: { 
       where player_id = ${ctx.playerId} and scope = 'all' and local_date between ${addDays(state.now.date, -(RECORD_DAYS - 1))} and ${state.now.date}
     `
   ).map((r) => r.local_date);
-  const recent = await listMessages(ctx.sql, ctx.playerId, AI_LIMITS.historyTurns);
+  const recent = await listMessages(ctx.sql, ctx.playerId, AI_LIMITS.historyTurns, thread);
   const firstUser = recent.findIndex((m) => m.role === "user");
   const history: AiTurn[] = (firstUser >= 0 ? recent.slice(firstUser) : []).map((m) => ({ role: m.role, content: m.content }));
   // Coordinates are rounded to ~1 km and used for this one request only; they are never stored.
   const location = input.location ? { lat: Math.round(input.location.lat * 100) / 100, lon: Math.round(input.location.lon * 100) / 100 } : null;
+  const context = buildAiContext(state, { memories, location, restDates });
+  const questTitles = [...state.today.quests.map((q) => q.title), ...state.questLibrary.map((q) => q.title)];
 
-  let reply: AiReply;
-  try {
-    reply = await provider.reply({
-      system: SYSTEM_PROMPT,
-      history,
-      context: buildAiContext(state, { memories, location, restDates }),
-      message: input.message,
-    });
-  } catch (err) {
+  const failed = async (err: unknown): Promise<never> => {
     await ctx.sql`insert into ai_requests (player_id, ok, created_at) values (${ctx.playerId}, false, ${ctx.now})`;
     if (err instanceof AiError) throw new AppError(AI_STATUS[err.kind], err.message, `AI_${err.kind.toUpperCase()}`);
     throw err;
+  };
+
+  // With a provider that supports tools, the agent loop runs; it can act through tools.
+  let run: AgentRun | null = null;
+  if (canUseTools(provider)) {
+    try {
+      run = await runAgent(
+        provider,
+        { system: AGENT_PROMPTS[thread ?? "all"], history, context, message: input.message },
+        {
+          ctx,
+          message: input.message,
+          memoryEnabled,
+          existingTitles: questTitles,
+          existingMemories: (memories ?? []).map((m) => m.content),
+          proposals: [],
+          tx: (fn) => ctx.sql.begin(fn) as Promise<string>,
+          sanitize: sanitizeProposals,
+        },
+      );
+    } catch (err) {
+      // Nothing was done yet: a refusal is final, but an outage falls back to a plain answer (which can use the backup AI).
+      if (!(err instanceof AiError) || err.kind === "refused") return failed(err);
+      console.warn(`[ai] agent unavailable (${err.kind}); answering without tools`);
+    }
   }
 
-  const questTitles = [...state.today.quests.map((q) => q.title), ...state.questLibrary.map((q) => q.title)];
-  const { missions, memories: memoryProposals } = sanitizeProposals(reply, questTitles, (memories ?? []).map((m) => m.content), memoryEnabled);
-  const text = reply.reply.trim().slice(0, 11000) || "I couldn't put an answer together — could you ask that another way?";
+  let text: string;
+  let missions: MissionProposal[] = [];
+  let memoryProposals: MemoryProposal[] = [];
+  if (run) {
+    text = run.text;
+  } else {
+    let reply: AiReply;
+    try {
+      const who = thread ? `\n(The player opened the ${PILLAR_META[thread].name} coach's thread: focus on that pillar.)` : "";
+      reply = await provider.reply({ system: SYSTEM_PROMPT, history, context: context + who, message: input.message });
+    } catch (err) {
+      return failed(err);
+    }
+    ({ missions, memories: memoryProposals } = sanitizeProposals(reply, questTitles, (memories ?? []).map((m) => m.content), memoryEnabled));
+    text = reply.reply;
+  }
+  text = text.trim().slice(0, 11000) || "I couldn't put an answer together — could you ask that another way?";
 
   return ctx.sql.begin(async (tx) => {
     // Assistant timestamp is 1 ms later so ordering is stable.
     const [user] = await tx<{ id: string }[]>`
-      insert into ai_messages (player_id, role, content, created_at) values (${ctx.playerId}, 'user', ${input.message}, ${ctx.now}) returning id
+      insert into ai_messages (player_id, role, content, created_at, pillar) values (${ctx.playerId}, 'user', ${input.message}, ${ctx.now}, ${thread}) returning id
     `;
     const [assistant] = await tx<{ id: string }[]>`
-      insert into ai_messages (player_id, role, content, created_at)
-      values (${ctx.playerId}, 'assistant', ${text}, ${new Date(ctx.now.getTime() + 1)}) returning id
+      insert into ai_messages (player_id, role, content, created_at, pillar)
+      values (${ctx.playerId}, 'assistant', ${text}, ${new Date(ctx.now.getTime() + 1)}, ${thread}) returning id
     `;
     const proposals: AiProposalView[] = [];
-    for (const [kind, list] of [
-      ["mission", missions],
-      ["memory", memoryProposals],
-    ] as const) {
-      for (const payload of list) {
-        const [row] = await tx<{ id: string }[]>`
-          insert into ai_proposals (player_id, message_id, kind, payload, created_at)
-          values (${ctx.playerId}, ${assistant.id}, ${kind}, ${tx.json(payload as never)}, ${ctx.now}) returning id
-        `;
-        proposals.push({ id: row.id, messageId: assistant.id, kind, payload, status: "pending" } as AiProposalView);
+    if (run) {
+      // Link what the agent did this turn to the reply that reports it.
+      if (run.actions.length) await tx`update ai_actions set message_id = ${assistant.id} where id in ${tx(run.actions.map((a) => a.id))}`;
+      if (run.proposals.length) await tx`update ai_proposals set message_id = ${assistant.id} where id in ${tx(run.proposals.map((p) => p.id))}`;
+      proposals.push(...run.proposals.map((p) => ({ ...p, messageId: assistant.id })));
+    } else {
+      for (const [kind, list] of [
+        ["mission", missions],
+        ["memory", memoryProposals],
+      ] as const) {
+        for (const payload of list) {
+          const [row] = await tx<{ id: string }[]>`
+            insert into ai_proposals (player_id, message_id, kind, payload, created_at)
+            values (${ctx.playerId}, ${assistant.id}, ${kind}, ${tx.json(payload as never)}, ${ctx.now}) returning id
+          `;
+          proposals.push({ id: row.id, messageId: assistant.id, kind, payload, status: "pending" } as AiProposalView);
+        }
       }
     }
     await tx`insert into ai_requests (player_id, ok, created_at) values (${ctx.playerId}, true, ${ctx.now})`;
     return {
       messages: [
-        { id: user.id, role: "user" as const, content: input.message, createdAt: ctx.now.toISOString() },
-        { id: assistant.id, role: "assistant" as const, content: text, createdAt: new Date(ctx.now.getTime() + 1).toISOString() },
+        { id: user.id, role: "user" as const, content: input.message, createdAt: ctx.now.toISOString(), pillar: thread },
+        { id: assistant.id, role: "assistant" as const, content: text, createdAt: new Date(ctx.now.getTime() + 1).toISOString(), pillar: thread },
       ],
       proposals,
+      actions: (run?.actions ?? []).map((a) => ({ ...a, messageId: assistant.id })),
     };
   });
 }
@@ -198,6 +255,7 @@ export async function clearChat(ctx: Ctx) {
   await ctx.sql.begin(async (tx) => {
     await tx`delete from ai_proposals where player_id = ${ctx.playerId}`;
     await tx`delete from ai_messages where player_id = ${ctx.playerId}`;
+    await tx`delete from ai_actions where player_id = ${ctx.playerId}`;
   });
 }
 

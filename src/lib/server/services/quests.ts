@@ -5,6 +5,7 @@ import { addDays, weekdayOf } from "@/lib/shared/time";
 import type { DailyQuest, GameEvent, QuestDefinition } from "@/lib/shared/types";
 import type { Q, Tx } from "../db";
 import { AppError, badRequest, conflict, notFound } from "../errors";
+import { GOAL_STEP_KEY, STEP_COLUMNS, ensureStepQuest, type StepRow } from "./goalSteps";
 import { awardXp, mutate, today, type Ctx } from "./progress";
 
 interface DailyRow {
@@ -82,7 +83,7 @@ export async function listDefinitions(q: Q, playerId: string): Promise<QuestDefi
   >`
     select id, pillar, title, xp, auto_key, auto_only, on_board, days_of_week, goal_id
     from quest_definitions
-    where player_id = ${playerId} and archived_at is null
+    where player_id = ${playerId} and archived_at is null and auto_key is distinct from ${GOAL_STEP_KEY}
     order by array_position(array['mental','physical','spiritual','financial'], pillar), sort_order, created_at
   `;
   return rows.map((r) => ({
@@ -130,9 +131,21 @@ async function completeRow(tx: Tx, ctx: Ctx, row: DailyRow): Promise<GameEvent[]
   `;
   if (!updated.length) throw conflict("This quest is already complete", "ALREADY_DONE");
   await awardXp(tx, ctx, row.pillar, award, "quest", row.id);
+  // A goal step on the board is finished by finishing its quest, whichever way that happens.
+  await tx`
+    update goal_steps set status = 'done', proof = coalesce(proof, 'confirmed'), completed_at = ${ctx.now}, completed_on = ${row.local_date}
+    where daily_quest_id = ${row.id} and player_id = ${ctx.playerId} and status = 'next'
+  `;
   const events: GameEvent[] = [{ type: "action", pillar: row.pillar }];
   if (award < row.xp) events.push({ type: "cap", pillar: row.pillar });
   return events;
+}
+
+/** Completes a daily quest inside a running transaction (used for goal steps). */
+export async function completeDailyInTx(tx: Tx, ctx: Ctx, dailyQuestId: string): Promise<GameEvent[]> {
+  const row = await loadDaily(tx, ctx, dailyQuestId);
+  if (row.status === "done") return [];
+  return completeRow(tx, ctx, { ...row, status: "open" });
 }
 
 export function completeQuest(ctx: Ctx, dailyQuestId: string) {
@@ -158,6 +171,12 @@ export function undoQuest(ctx: Ctx, dailyQuestId: string) {
     `;
     if (!updated.length) throw conflict("This quest is not complete");
     await awardXp(tx, ctx, row.pillar, -row.xp_awarded, "quest_undo", row.id);
+    // Undoing a goal step's quest puts the step back, unless a newer step has already been agreed.
+    await tx`
+      update goal_steps s set status = 'next', proof = null, completed_at = null, completed_on = null
+      where s.daily_quest_id = ${row.id} and s.player_id = ${ctx.playerId} and s.status = 'done'
+        and not exists (select 1 from goal_steps o where o.player_id = s.player_id and o.pillar = s.pillar and o.status = 'next')
+    `;
   });
 }
 
@@ -210,6 +229,37 @@ export function addQuestToToday(ctx: Ctx, questDefId: string) {
  * is not on today's board it is added, because the activity really happened.
  */
 export async function autoComplete(tx: Tx, ctx: Ctx, autoKey: string): Promise<GameEvent[]> {
+  const proven = await completeProvenSteps(tx, ctx, autoKey);
+  return [...proven, ...(await autoCompleteQuest(tx, ctx, autoKey))];
+}
+
+/**
+ * A waiting goal step whose proof is this kind of record (a learning note, a
+ * workout, a deposit…) is finished by the record itself: the in-game result
+ * is the proof, so the player doesn't have to confirm anything.
+ */
+async function completeProvenSteps(tx: Tx, ctx: Ctx, autoKey: string): Promise<GameEvent[]> {
+  const steps = await tx<StepRow[]>`
+    select ${tx.unsafe(STEP_COLUMNS)} from goal_steps
+    where player_id = ${ctx.playerId} and status = 'next' and proof_key = ${autoKey}
+  `;
+  const events: GameEvent[] = [];
+  for (const step of steps) {
+    const questId = await ensureStepQuest(tx, ctx.playerId, step, today(ctx));
+    await tx`update goal_steps set proof = 'in_game' where id = ${step.id}`;
+    if (!questId) {
+      await tx`
+        update goal_steps set status = 'done', completed_at = ${ctx.now}, completed_on = ${today(ctx)}
+        where id = ${step.id} and status = 'next'
+      `;
+      continue;
+    }
+    events.push(...(await completeRow(tx, ctx, { ...(await loadDaily(tx, ctx, questId)), status: "open" })));
+  }
+  return events;
+}
+
+async function autoCompleteQuest(tx: Tx, ctx: Ctx, autoKey: string): Promise<GameEvent[]> {
   const date = today(ctx);
   const [def] = await tx<{ id: string; pillar: Pillar; title: string; xp: number }[]>`
     select id, pillar, title, xp from quest_definitions

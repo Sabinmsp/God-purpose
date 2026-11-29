@@ -1,3 +1,4 @@
+import type { Pillar } from "@/lib/shared/pillars";
 import type { GameEvent, GameState } from "@/lib/shared/types";
 
 export type PanelId =
@@ -25,6 +26,8 @@ export interface Dialog {
   speaker: string;
   lines: string[];
   action?: { label: string; panel: PanelId };
+  /** A pillar coach: offers to open their chat thread. */
+  chat?: Pillar;
 }
 
 type Events = {

@@ -10,8 +10,11 @@ import {
   COACH_PRESETS,
   MEMORY_CATEGORIES,
   MEMORY_LABELS,
+  READ_ONLY_TOOLS,
+  SPECIALIST_QUESTIONS,
   SUGGESTED_QUESTIONS,
   approximate,
+  type AiActionView,
   type AiMemoryView,
   type AiMessageView,
   type AiProposalView,
@@ -22,7 +25,9 @@ import { getLocation, setLocation, useLocation } from "@/client/location";
 import { checkLocation, LocationError, permissionState } from "@/lib/location/geolocation";
 import { PLACE_LABELS } from "@/lib/location/places";
 import { dailyBrief } from "@/lib/shared/brief";
-import { PILLAR_META } from "@/lib/shared/pillars";
+import { getChatThread, setChatThread } from "@/client/chat";
+import { SPECIALISTS } from "@/lib/shared/coach";
+import { PILLARS, PILLAR_META, type Pillar } from "@/lib/shared/pillars";
 import { localDate } from "@/lib/shared/time";
 import type { GameEvent, GameState } from "@/lib/shared/types";
 import { Empty, Field, Section, Sheet, Tabs, useBusy } from "../ui";
@@ -176,13 +181,34 @@ function ProposalCard({ p, onDecide }: { p: AiProposalView; onDecide: (p: AiProp
   );
 }
 
+/** What the agent really did for this reply, straight from the app's action log. */
+function ActionChips({ actions }: { actions: AiActionView[] }) {
+  const shown = actions.filter((a) => !(READ_ONLY_TOOLS as readonly string[]).includes(a.tool) || !a.ok);
+  if (!shown.length) return null;
+  return (
+    <ul className="mb-1.5 space-y-1" aria-label="What the coach did" data-testid="ai-actions">
+      {shown.map((a) => (
+        <li
+          key={a.id}
+          className={`rounded border px-2 py-1 text-xs ${a.ok ? "border-[#5fc4a4]/50 bg-[#5fc4a4]/10 text-cream" : "border-[var(--danger)]/50 bg-[var(--danger)]/10 text-cream-dim"}`}
+          data-testid={a.ok ? "ai-action-ok" : "ai-action-failed"}
+        >
+          {a.summary}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Message({
   m,
   proposals,
+  actions,
   onDecide,
 }: {
   m: AiMessageView;
   proposals: AiProposalView[];
+  actions: AiActionView[];
   onDecide: (p: AiProposalView, decision: "approve" | "dismiss", repeat?: boolean) => Promise<void>;
 }) {
   if (m.role === "user") {
@@ -198,6 +224,7 @@ function Message({
     <div className="flex gap-2">
       <BotAvatar />
       <div className="min-w-0 max-w-[90%]">
+        <ActionChips actions={actions.filter((a) => a.messageId === m.id)} />
         <div className="px-card whitespace-pre-wrap px-3 py-2 text-sm leading-relaxed" data-testid="ai-reply">
           {m.content}
         </div>
@@ -212,8 +239,11 @@ function Message({
 }
 
 function ChatTab({
+  thread,
   status,
   messages,
+  actions,
+  setActions,
   proposals,
   setMessages,
   setProposals,
@@ -221,8 +251,11 @@ function ChatTab({
   onDecide,
   onClear,
 }: {
+  thread: Pillar | null;
   status: AiStatus | null;
   messages: AiMessageView[];
+  actions: AiActionView[];
+  setActions: (fn: (a: AiActionView[]) => AiActionView[]) => void;
   proposals: AiProposalView[];
   setMessages: (fn: (m: AiMessageView[]) => AiMessageView[]) => void;
   setProposals: (fn: (p: AiProposalView[]) => AiProposalView[]) => void;
@@ -231,6 +264,7 @@ function ChatTab({
   onClear: () => Promise<void>;
 }) {
   const s = useGameState();
+  const { refresh } = useGame();
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<{ message: string; text: string } | null>(null);
@@ -251,10 +285,14 @@ function ChatTab({
     setDraft("");
     try {
       const here = getLocation();
-      const res = await api<{ messages: AiMessageView[]; proposals: AiProposalView[]; status: AiStatus }>("/api/ai/chat", {
-        body: { message, location: shareLocation && here ? approximate(here.lat, here.lon) : null },
+      const res = await api<{ messages: AiMessageView[]; proposals: AiProposalView[]; actions: AiActionView[]; status: AiStatus }>("/api/ai/chat", {
+        body: { message, pillar: thread, location: shareLocation && here ? approximate(here.lat, here.lon) : null },
       });
       setMessages((m) => [...m, ...res.messages]);
+      const done = res.actions ?? [];
+      setActions((a) => [...a, ...done]);
+      // A goal, step or reminder may have changed: refresh the Today screen and HUD.
+      if (done.some((a) => a.ok)) void refresh();
       setProposals((p) => [...res.proposals, ...p]);
       setStatus(res.status);
       play("xp");
@@ -293,11 +331,11 @@ function ChatTab({
     <div className="flex min-h-full flex-col">
       <div className="flex-1 space-y-3" aria-live="polite" data-testid="ai-messages">
         {messages.slice(0, briefAt).map((m) => (
-          <Message key={m.id} m={m} proposals={proposals} onDecide={onDecide} />
+          <Message key={m.id} m={m} proposals={proposals} actions={actions} onDecide={onDecide} />
         ))}
         <DailyBriefCard />
         {messages.slice(briefAt).map((m) => (
-          <Message key={m.id} m={m} proposals={proposals} onDecide={onDecide} />
+          <Message key={m.id} m={m} proposals={proposals} actions={actions} onDecide={onDecide} />
         ))}
         {pending && (
           <>
@@ -320,7 +358,7 @@ function ChatTab({
 
       <div className="sticky bottom-0 mt-3 bg-navy-900 pt-2">
         <div className="mb-2 flex gap-1.5 overflow-x-auto pb-1">
-          {SUGGESTED_QUESTIONS.map((q) => (
+          {(thread ? SPECIALIST_QUESTIONS : SUGGESTED_QUESTIONS).map((q) => (
             <button key={q} className="px-btn secondary small shrink-0" disabled={Boolean(pending)} onClick={() => send(q)}>
               {q}
             </button>
@@ -342,7 +380,7 @@ function ChatTab({
             rows={1}
             value={draft}
             maxLength={AI_LIMITS.messageChars}
-            placeholder="Ask about your day, your progress, or a plan…"
+            placeholder={thread ? `Ask ${SPECIALISTS[thread].name} about your ${PILLAR_META[thread].name.toLowerCase()} goal…` : "Ask about your day, your progress, or a plan…"}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
@@ -649,25 +687,64 @@ function LocationTab() {
   );
 }
 
+/** Four Wins AI coordinates; each pillar coach keeps its own conversation. */
+function ThreadPicker({ thread, onChange }: { thread: Pillar | null; onChange: (p: Pillar | null) => void }) {
+  const s = useGameState();
+  const item = (p: Pillar | null) => {
+    const active = thread === p;
+    const color = p ? PILLAR_META[p].color : "#5ff0e0";
+    const hasGoal = p ? s.coach.goals.some((g) => g.pillar === p) : false;
+    return (
+      <button
+        key={p ?? "all"}
+        className={`relative shrink-0 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${active ? "text-navy-950" : "border-white/10 text-cream-dim hover:text-cream"}`}
+        style={active ? { background: color, borderColor: color } : undefined}
+        aria-pressed={active}
+        title={p ? `${SPECIALISTS[p].name}, ${SPECIALISTS[p].role}` : "Four Wins AI: sees all four pillars"}
+        onClick={() => (play("click"), onChange(p))}
+        data-testid={`ai-thread-${p ?? "all"}`}
+      >
+        {p ? `${PILLAR_META[p].icon} ${SPECIALISTS[p].name.split(" ")[1]}` : "✦ Four Wins AI"}
+        {hasGoal && <span aria-label="has a goal" className="ml-1">🎯</span>}
+      </button>
+    );
+  };
+  return (
+    <div className="scrollbar-thin -mx-1 mb-2 flex gap-1.5 overflow-x-auto px-1 pb-1" role="group" aria-label="Who to talk to">
+      {item(null)}
+      {PILLARS.map(item)}
+    </div>
+  );
+}
+
 export function AiPanel({ onClose }: { onClose: () => void }) {
   const { applyResult, toast } = useGame();
   const [tab, setTab] = useState<"chat" | "coach" | "memory" | "location">("chat");
+  const [thread, setThreadState] = useState<Pillar | null>(() => getChatThread());
   const [status, setStatus] = useState<AiStatus | null>(null);
   const [messages, setMessages] = useState<AiMessageView[]>([]);
+  const [actions, setActions] = useState<AiActionView[]>([]);
   const [proposals, setProposals] = useState<AiProposalView[]>([]);
   const [memories, setMemories] = useState<AiMemoryView[]>([]);
   const [loadError, setLoadError] = useState("");
+  const setThread = (p: Pillar | null) => {
+    setChatThread(p);
+    setThreadState(p);
+    setMessages([]);
+    setActions([]);
+  };
 
   useEffect(() => {
     let alive = true;
     Promise.all([
-      api<{ status: AiStatus; messages: AiMessageView[]; proposals: AiProposalView[] }>("/api/ai/chat"),
+      api<{ status: AiStatus; messages: AiMessageView[]; actions: AiActionView[]; proposals: AiProposalView[] }>(`/api/ai/chat${thread ? `?pillar=${thread}` : ""}`),
       api<{ memories: AiMemoryView[] }>("/api/ai/memories"),
     ])
       .then(([c, m]) => {
         if (!alive) return;
         setStatus(c.status);
         setMessages(c.messages);
+        setActions(c.actions ?? []);
         setProposals(c.proposals);
         setMemories(m.memories);
       })
@@ -675,7 +752,7 @@ export function AiPanel({ onClose }: { onClose: () => void }) {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [thread]);
 
   const decide = useCallback(
     async (p: AiProposalView, decision: "approve" | "dismiss", repeat = false) => {
@@ -704,26 +781,39 @@ export function AiPanel({ onClose }: { onClose: () => void }) {
   const clear = useCallback(async () => {
     await api("/api/ai/chat", { method: "DELETE" });
     setMessages([]);
+    setActions([]);
     setProposals([]);
   }, []);
 
   return (
-    <Sheet title="Four Wins AI" subtitle="Your Personal Guide" icon={<BotAvatar size={1} />} accent="#5ff0e0" onClose={onClose} variant="float">
+    <Sheet
+      title={thread ? SPECIALISTS[thread].name : "Four Wins AI"}
+      subtitle={thread ? `${SPECIALISTS[thread].role} · knows your profile` : "Your Personal Guide · all four pillars"}
+      icon={thread ? PILLAR_META[thread].icon : <BotAvatar size={1} />}
+      accent={thread ? PILLAR_META[thread].color : "#5ff0e0"}
+      onClose={onClose}
+      variant="float"
+    >
       <Tabs
         tabs={[
           { id: "chat", label: "Chat" },
           { id: "coach", label: "Coach" },
-          { id: "memory", label: `Memory (${memories.length})` },
+          { id: "memory", label: `About me (${memories.length})` },
           { id: "location", label: "Location" },
         ]}
         value={tab}
         onChange={setTab}
       />
       {loadError && <p className="text-sm text-danger">{loadError}</p>}
+      {tab === "chat" && <ThreadPicker thread={thread} onChange={setThread} />}
       {tab === "chat" && (
         <ChatTab
+          key={thread ?? "all"}
+          thread={thread}
           status={status}
           messages={messages}
+          actions={actions}
+          setActions={setActions}
           proposals={proposals}
           setMessages={setMessages}
           setProposals={setProposals}

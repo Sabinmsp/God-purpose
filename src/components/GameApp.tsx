@@ -22,6 +22,8 @@ import { Hotbar, Hud } from "./Hud";
 import { ReminderCard } from "./Reminders";
 import { FloatingXp, LevelUpMoment, TitleScreen, WorldMusic, markTitleSeen } from "./Juice";
 import { StoryPanel } from "./Story";
+import { setChatThread } from "@/client/chat";
+import { SPECIALISTS } from "@/lib/shared/coach";
 import { TodayApp } from "./Today";
 import { QuestRow } from "./quests";
 import { WellbeingCard } from "./panels/Wellbeing";
@@ -271,6 +273,11 @@ function DialogContent({ dialog }: { dialog: NonNullable<ReturnType<typeof useGa
         <div className="font-pixel mb-1 text-gold">{dialog.speaker}</div>
         <p className="min-h-12 text-lg leading-snug">{dialog.lines[i]}</p>
         <div className="mt-3 flex items-center justify-end gap-2">
+          {dialog.chat && (
+            <button className="px-btn secondary" onClick={() => (setChatThread(dialog.chat!), openPanel("ai"))} data-testid="dialog-ask-coach">
+              💬 Talk to {SPECIALISTS[dialog.chat].name.split(" ")[1]}
+            </button>
+          )}
           {dialog.action && (
             <button className="px-btn" onClick={() => openPanel(dialog.action!.panel)}>
               {dialog.action.label}
@@ -402,6 +409,8 @@ function Toasts() {
 function WelcomeBack() {
   const s = useGameState();
   const { dismissWelcome } = useGame();
+  // Opened from a goal reminder's Start: the button leads straight on to the step underneath.
+  const [fromReminder] = useState(() => new URLSearchParams(window.location.search).has("step"));
   const w = s.welcome!;
   const gained = PILLARS.filter((p) => w.xpGained[p] > 0);
   const lines: { text: string; color?: string }[] = [];
@@ -465,7 +474,7 @@ function WelcomeBack() {
           }}
           autoFocus
         >
-          Enter the world ▸
+          {fromReminder ? "Go to your step ▸" : "Enter the world ▸"}
         </button>
       </div>
     </div>

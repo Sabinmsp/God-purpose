@@ -18,9 +18,15 @@ function show(payload, i, quiet) {
   const index = items.length ? i % items.length : 0;
   const current = items[index];
   const actions = [];
-  if (current && current.token) actions.push({ action: "done", title: "✅ Done" });
-  if (payload.undo) actions.push({ action: "undo", title: "↩ Undo" });
-  else if (items.length > 1) actions.push({ action: "another", title: "🔁 Another" });
+  if (payload.goal) {
+    // A goal-step reminder. iPhones show no buttons: tapping the notification is Start.
+    actions.push({ action: "start", title: "▶ Start" });
+    if (payload.goal.later) actions.push({ action: "later", title: "⏰ Later" });
+  } else {
+    if (current && current.token) actions.push({ action: "done", title: "✅ Done" });
+    if (payload.undo) actions.push({ action: "undo", title: "↩ Undo" });
+    else if (items.length > 1) actions.push({ action: "another", title: "🔁 Another" });
+  }
   return self.registration.showNotification(payload.title || "Four Wins", {
     body: current ? current.body : payload.fallback || "",
     icon: ICON,
@@ -45,7 +51,7 @@ self.addEventListener("push", (event) => {
 
 async function act(token, action, url) {
   try {
-    const res = await fetch("/api/push/act", {
+    const res = await fetch(action === "later" ? "/api/push/goal" : "/api/push/act", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ token, action }),
@@ -79,7 +85,9 @@ self.addEventListener("notificationclick", (event) => {
   const items = Array.isArray(payload.items) ? payload.items : [];
   const current = items[data.index || 0];
   event.notification.close();
-  if (event.action === "done" && current && current.token) event.waitUntil(act(current.token, "complete", payload.url));
+  if (payload.goal && event.action === "later" && payload.goal.later) event.waitUntil(act(payload.goal.later, "later", payload.url));
+  else if (payload.goal) event.waitUntil(openGame(payload.goal.start));
+  else if (event.action === "done" && current && current.token) event.waitUntil(act(current.token, "complete", payload.url));
   else if (event.action === "undo" && payload.undo) event.waitUntil(act(payload.undo, "undo", payload.url));
   else if (event.action === "another") event.waitUntil(show(payload, (data.index || 0) + 1, true));
   else event.waitUntil(openGame(payload.url));

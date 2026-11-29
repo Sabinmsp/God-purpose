@@ -194,6 +194,11 @@ export const pushSubscribeSchema = z.object({
   }),
 });
 export const pushUnsubscribeSchema = z.object({ endpoint: z.string().max(1000) });
+export const pushGoalSchema = z.object({
+  token: z.string().min(40).max(200),
+  action: z.literal("later"),
+});
+
 export const pushActSchema = z.object({
   token: z.string().min(40).max(200),
   action: z.enum(["complete", "undo"]),

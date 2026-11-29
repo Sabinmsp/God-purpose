@@ -251,7 +251,10 @@ describe("the scheduler endpoint", () => {
   it("runs without configuration, returns only counts, and rejects unknown paths", async () => {
     const res = await call("evening");
     expect(res.status).toBe(200);
-    expect(Object.keys(await res.json()).sort()).toEqual(["delivered", "ok", "players", "sent", "slot"]);
+    const body = await res.json();
+    expect(Object.keys(body).sort()).toEqual(["delivered", "goalReminders", "ok", "players", "sent", "slot"]);
+    // Goal reminders ride along on the slot run, and also report counts only.
+    expect(Object.keys(body.goalReminders).sort()).toEqual(["claimed", "delivered", "sent", "skipped"]);
     expect((await call("whenever")).status).toBe(404);
   });
 });

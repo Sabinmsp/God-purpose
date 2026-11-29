@@ -166,6 +166,27 @@ A hovering robot stands by your front path. Walk up and press **E**, click/tap i
 - **Location (optional, off by default):** turning on *location awareness* reveals a one-off **Check my location** button (browser permission, no tracking). Coordinates stay in the browser tab; the AI receives an approximate position (±1 km) only on messages where you tick the box, and it is never stored.
 - **Maps later:** `src/lib/location/places.ts` defines the `PlacesProvider` interface for nearby gyms, libraries, universities and workplaces (MapLibre or a restricted Google Maps key behind a server route).
 
+## Pillar agents: goals, steps and reminders
+
+Five agents share one memory of who you are: **Four Wins AI** (the coordinator, the robot by your path) and a coach for each pillar, who live in the village: **Librarian Iris** (Mental), **Coach Rafa** (Physical), **Keeper Hana** (Spiritual) and **Banker Otto** (Financial). Talk to one in the world (**💬 Talk to …**) or pick their tab in the chat.
+
+- **Set a goal in chat.** "I want to ship my portfolio in four weeks. I have 30 minutes on weekday evenings." The coach helps you define what *finished* means, saves the goal (it also appears on the Goals panel), and agrees **one concrete next step** plus a **smaller version** for tired days.
+- **Reminders while the game is closed.** At your chosen time the phone shows one specific action. **▶ Start** (or tapping the notification, which is all iPhones offer) opens the Today screen on that step; **⏰ Later** brings it back in 30 minutes (up to 3 times a day).
+- **Matched to your day.** Low energy or focus in today's Brain & Wellbeing check-in makes the reminder lead with the smaller step. The Today card has **Start** (a timer), **Make it smaller**, **Remind me later** and **I did it**.
+- **What counts as done.** A step can be proven by an in-game record (a learning note, a workout, a deposit…) and then completes itself, or you confirm offline work with **I did it** or by telling the coach. Either way it finishes the step's 🎯 quest on today's board, so XP, streaks and the Story follow the usual rules, once.
+- **Picking up again.** Missed days don't pile up: the next reminder resumes from the last finished step. Ask "What did I finish, and what should I do next?" and the answer comes from your records.
+- **It knows you.** Tell a coach about your skills, background or routine and it offers a "remember this" card (new **Skill** category); nothing is saved until you approve it. Edit everything under **About me**.
+
+**How the agent works.** With Claude (`ANTHROPIC_API_KEY`), each message runs a small tool loop (`src/lib/server/ai/agent.ts`): the model can call `read_pillar`, `save_goal`, `set_next_step`, `schedule_reminder`, `record_completion`, `suggest_mission` and `remember` (`src/lib/server/ai/tools.ts`). The model only proposes arguments; the server validates them, runs them for the signed-in player through the same coach service the buttons use (`src/lib/server/services/coach.ts`), logs every call in `ai_actions`, and sends the **real result** back before the model writes its reply. The chat shows those results as chips under the reply, so a claim without a successful action is visibly wrong. `record_completion` also checks that your message really says you finished. On the free providers (Groq, OpenRouter, Ollama) the chat answers as before, without tools, and goals are managed with the game's buttons.
+
+**Scheduler (needed for "at my chosen time" and "Later").** Vercel's free plan only runs daily crons, so a free external pinger calls `/api/cron/goal` every 5 minutes:
+
+1. Set `CRON_SECRET` in Vercel (any long random string) and redeploy.
+2. At [cron-job.org](https://cron-job.org) (free), create a job: URL `https://<your-app>/api/cron/goal`, every 5 minutes, method GET, header `Authorization: Bearer <CRON_SECRET>`.
+3. Its responses look like `{"ok":true,"claimed":0,"sent":0,"delivered":0,"skipped":0}`.
+
+Each due reminder is claimed with one database update before it is sent, so overlapping or repeated calls never double-send. Without a pinger, goal reminders still go out with the three daily slot crons (about 7:30am, 12:30pm and 7:30pm). If several pillars are due at once you get one notification, for the pillar that deserves the effort most.
+
 ## Art
 
 The village's natural ground and plants (grass, dirt roads, water, trees, bushes, rocks, bamboo) come from the

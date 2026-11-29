@@ -280,6 +280,13 @@ export function defaultNpcDialog(id: string, name: string, s: GameState): Dialog
     const n = next(p);
     return n ? `Reach ${PILLAR_META[p].name} level ${n.level} to unlock the ${n.name}.` : `You've unlocked everything in this pillar. Legendary.`;
   };
+  // Each pillar coach opens with where the player's goal stands, from saved records.
+  const goalLine = (p: Pillar) => {
+    const g = s.coach.goals.find((x) => x.pillar === p);
+    if (!g) return "Want to set a goal together? Talk to me and we'll pick your first step.";
+    if (!g.next) return `Your goal: ${g.title}. Step done! Talk to me to agree the next one.`;
+    return `Your goal: ${g.title}. Next step: ${g.next.size === "small" ? g.next.smallTitle : g.next.title}.`;
+  };
   switch (id) {
     case "guide":
       return {
@@ -290,8 +297,9 @@ export function defaultNpcDialog(id: string, name: string, s: GameState): Dialog
     case "librarian":
       return {
         speaker: name,
-        lines: [`Mental level ${lvl("mental")} · ${s.today.xpToday.mental} Mental XP earned today.`, nextLine("mental")],
+        lines: [`Mental level ${lvl("mental")} · ${s.today.xpToday.mental} Mental XP earned today.`, goalLine("mental"), nextLine("mental")],
         action: { label: "Enter Mind Temple", panel: "mental" },
+        chat: "mental",
       };
     case "coach": {
       const b = s.body;
@@ -300,18 +308,21 @@ export function defaultNpcDialog(id: string, name: string, s: GameState): Dialog
           ? `This week: ${b.workoutsThisWeek} workout${b.workoutsThisWeek === 1 ? "" : "s"} logged. ${b.workoutsTotal} all-time.`
           : "No workouts logged yet. Log your first session inside the Arena!",
       ];
+      lines.push(goalLine("physical"));
       if (s.today.rest.physical || s.today.rest.all) lines.push("Rest day today — recovery builds strength too.");
       else lines.push(nextLine("physical"));
-      return { speaker: name, lines, action: { label: "Enter Strength Arena", panel: "physical" } };
+      return { speaker: name, lines, action: { label: "Enter Strength Arena", panel: "physical" }, chat: "physical" };
     }
     case "keeper":
       return {
         speaker: name,
         lines: [
           `Spiritual level ${lvl("spiritual")}. Your streak: ${s.stats.streak.current} day${s.stats.streak.current === 1 ? "" : "s"}.`,
+          goalLine("spiritual"),
           "Rest days never break a streak here. Breathe.",
         ],
         action: { label: "Enter Sanctuary", panel: "spiritual" },
+        chat: "spiritual",
       };
     case "banker": {
       const t = s.savings.goals.find((g) => g.key === "tuition");
@@ -321,9 +332,11 @@ export function defaultNpcDialog(id: string, name: string, s: GameState): Dialog
         lines: [
           t ? `Tuition Vault: ${Math.floor(t.progress * 100)}% — ${formatAud(t.balanceCents)} of ${formatAud(t.targetCents, { whole: true })}.` : "",
           c ? `Car Vault: ${Math.floor(c.progress * 100)}% — ${formatAud(c.balanceCents)} of ${formatAud(c.targetCents, { whole: true })}.` : "",
+          goalLine("financial"),
           "Only balances you record count here.",
         ].filter(Boolean),
         action: { label: "Enter the Bank", panel: "financial" },
+        chat: "financial",
       };
     }
     default:

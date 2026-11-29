@@ -132,6 +132,8 @@ export interface PushPayload {
   /** Token of the quest just completed, for the Undo button. */
   undo: string | null;
   url: string;
+  /** A goal-step reminder: Start opens the step, Later snoozes it (signed token). */
+  goal?: { start: string; later: string | null };
 }
 
 /** Where a tapped notification lands: the calm today view. */

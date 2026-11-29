@@ -1,7 +1,8 @@
-import { timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
+import { cronAllowed } from "@/lib/server/cron";
 import { db } from "@/lib/server/db";
 import { errorResponse, handleError, json } from "@/lib/server/http";
+import { runGoalReminders } from "@/lib/server/services/coach";
 import { runNudges } from "@/lib/server/services/reminders";
 
 /**
@@ -17,15 +18,12 @@ import { runNudges } from "@/lib/server/services/reminders";
  */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ slot: string }> }) {
   if (!["morning", "midday", "evening"].includes((await params).slot)) return errorResponse(404, "Not found", "NOT_FOUND");
-  const secret = process.env.CRON_SECRET;
-  if (secret) {
-    const given = Buffer.from(req.headers.get("authorization") ?? "");
-    const expected = Buffer.from(`Bearer ${secret}`);
-    if (given.length !== expected.length || !timingSafeEqual(given, expected)) return errorResponse(401, "Unauthorized", "UNAUTHENTICATED");
-  }
+  if (!cronAllowed(req)) return errorResponse(401, "Unauthorized", "UNAUTHENTICATED");
   try {
     const run = await runNudges(db(), new Date(), req.nextUrl.origin);
-    return json({ ok: true, ...run });
+    // Goal reminders also ride along here, so without a pinger they still go out at the next slot.
+    const goals = await runGoalReminders(db(), new Date(), req.nextUrl.origin);
+    return json({ ok: true, ...run, goalReminders: goals });
   } catch (err) {
     return handleError(err);
   }

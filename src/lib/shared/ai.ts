@@ -2,7 +2,7 @@ import { z } from "zod";
 import { PILLARS, type Pillar } from "./pillars";
 import { ALLOWED_QUEST_XP } from "./progression";
 
-export const MEMORY_CATEGORIES = ["goal", "routine", "preference", "career", "fitness", "financial", "deadline", "other"] as const;
+export const MEMORY_CATEGORIES = ["goal", "routine", "preference", "career", "fitness", "financial", "deadline", "skill", "other"] as const;
 export type MemoryCategory = (typeof MEMORY_CATEGORIES)[number];
 
 export const MEMORY_LABELS: Record<MemoryCategory, string> = {
@@ -13,6 +13,7 @@ export const MEMORY_LABELS: Record<MemoryCategory, string> = {
   fitness: "Fitness target",
   financial: "Financial target",
   deadline: "Deadline",
+  skill: "Skill",
   other: "Other",
 };
 
@@ -76,6 +77,8 @@ export const approxLocationSchema = z.object({
 
 export const aiChatSchema = z.object({
   message: z.string().trim().min(1).max(AI_LIMITS.messageChars),
+  /** Which specialist to talk to; null or missing is Four Wins AI, who coordinates all four. */
+  pillar: z.enum(PILLARS).nullable().optional(),
   location: approxLocationSchema.nullable().optional(),
 });
 
@@ -124,7 +127,29 @@ export interface AiMessageView {
   role: "user" | "assistant";
   content: string;
   createdAt: string;
+  pillar: Pillar | null;
 }
+
+/** One tool call the agent made, as the app recorded it (the chat shows these, not the model's claims). */
+export interface AiActionView {
+  id: string;
+  messageId: string | null;
+  tool: string;
+  ok: boolean;
+  summary: string;
+}
+
+/** Tools that only read; their calls are logged but not shown as chips. */
+export const READ_ONLY_TOOLS = ["read_pillar"] as const;
+
+/** Starter questions for a specialist's thread. */
+export const SPECIALIST_QUESTIONS = [
+  "I want to set a goal. Help me define what finished means.",
+  "What did I finish, and what should I do next?",
+  "I'm tired today. Give me a smaller step.",
+  "Remind me later tonight.",
+  "I did today's step.",
+] as const;
 
 export interface MissionProposal {
   pillar: Pillar;

@@ -372,7 +372,8 @@ test("Four Wins AI: talk to the NPC, chat, approve a mission, manage memory, che
   await panel.getByRole("button", { name: "What should I focus on today?" }).click();
   await expect(panel.getByTestId("ai-thinking")).toBeVisible();
   await expect(panel.getByTestId("ai-reply").last()).toContainText("finish your reading quest first");
-  expect(sentBody).toEqual({ message: "What should I focus on today?", location: null });
+  // Talking to the robot is Four Wins AI's own thread (no pillar coach).
+  expect(sentBody).toEqual({ message: "What should I focus on today?", pillar: null, location: null });
 
   // Approve the suggested mission — only then does it reach the quest board.
   const before = await state(page);
@@ -385,7 +386,7 @@ test("Four Wins AI: talk to the NPC, chat, approve a mission, manage memory, che
   expect(after.today.quests.find((q: { title: string }) => q.title === "Ten minutes of quiet breathing")).toMatchObject({ status: "open", xp: 20 });
 
   // Memory: add, correct, survive a reload, delete.
-  await panel.getByRole("tab", { name: /Memory/ }).click();
+  await panel.getByRole("tab", { name: /About me/ }).click();
   await panel.getByLabel("What should Four Wins AI remember?").fill("I prefer morning workouts");
   await panel.getByRole("button", { name: "Save memory" }).click();
   await expect(panel.getByTestId("ai-memory-list")).toContainText("I prefer morning workouts");
@@ -398,7 +399,7 @@ test("Four Wins AI: talk to the NPC, chat, approve a mission, manage memory, che
   await page.reload();
   await expect(page.locator(`[data-testid="game-canvas"][data-ready="true"] canvas`)).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: "Four Wins AI", exact: true }).click();
-  await panel.getByRole("tab", { name: /Memory/ }).click();
+  await panel.getByRole("tab", { name: /About me/ }).click();
   await expect(panel.getByTestId("ai-memory-list")).toContainText("I prefer workouts before 8am");
   await expect(panel.getByTestId("ai-memory-list").getByText("approved from chat")).toHaveCount(0);
 

@@ -3,8 +3,9 @@ import { ACHIEVEMENTS_BY_KEY } from "@/lib/shared/achievements";
 import type { AiMemoryView } from "@/lib/shared/ai";
 import { EVOLUTION, STAGE_NAMES, isFourWinsDay } from "@/lib/shared/campaign";
 import { formatAud } from "@/lib/shared/money";
+import { SPECIALISTS, darwinHm } from "@/lib/shared/coach";
 import { PILLARS, PILLAR_META } from "@/lib/shared/pillars";
-import { addDays, daysBetween, formatLongDate, formatShortDate } from "@/lib/shared/time";
+import { addDays, daysBetween, formatLongDate, formatShortDate, localDate } from "@/lib/shared/time";
 import type { GameState } from "@/lib/shared/types";
 import { WELLBEING_FIELDS, WELLBEING_META, formatWellbeing } from "@/lib/shared/wellbeing";
 
@@ -94,6 +95,8 @@ export function buildAiContext(
     }
   }
 
+  lines.push(...coachLines(s));
+
   const coach = s.player.settings.aiInstructions?.trim();
   lines.push("", coach ? `How the player wants you to coach them (they wrote this in the Coach tab):\n"""\n${coach}\n"""` : "How the player wants you to coach them: not set, use your default style.");
 
@@ -164,5 +167,36 @@ function recordLines(s: GameState, restDates: string[] = []): string[] {
     const parts = WELLBEING_FIELDS.filter((f) => w[f] != null).map((f) => `${WELLBEING_META[f].label.toLowerCase()} ${formatWellbeing(f, w[f])}`);
     if (parts.length) lines.push(`- ${formatShortDate(w.date)}: ${parts.join(", ")}`);
   }
+  return lines;
+}
+
+const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** The pillar goals and steps the coaches agreed with the player, with the ids the tools need. */
+function coachLines(s: GameState): string[] {
+  const lines = ["", "Pillar goals (agreed with the pillar coaches; step_id values are what record_completion needs):"];
+  for (const p of PILLARS) {
+    const g = s.coach.goals.find((x) => x.pillar === p);
+    if (!g) {
+      lines.push(`- ${PILLAR_META[p].name} (${SPECIALISTS[p].name}): no goal yet.`);
+      continue;
+    }
+    const days = g.daysOfWeek.map((d) => DAY_NAMES[d]).join(" ");
+    lines.push(
+      `- ${PILLAR_META[p].name} (${SPECIALISTS[p].name}): "${g.title}"${g.deadline ? `, deadline ${g.deadline}` : ""}. Finished means: ${g.doneDefinition.join("; ")}. Plan: ${g.sessionMinutes} min on ${days}, reminder ${g.remindAt}.`,
+    );
+    if (g.next) {
+      const n = g.next;
+      lines.push(
+        `  Next step (step_id ${n.id}, showing the ${n.size} version): "${n.title}" (${n.minutes} min); smaller version: "${n.smallTitle}" (${n.smallMinutes} min); proven by ${n.proofKey ? `the in-game record "${n.proofKey}"` : "the player confirming"}${n.remindAt ? `; snoozed until ${darwinHm(new Date(n.remindAt))}` : ""}.`,
+      );
+    } else {
+      lines.push("  No next step agreed yet.");
+    }
+    const done = g.done.map((d) => `"${d.size === "small" ? d.smallTitle : d.title}" on ${d.completedOn}${d.proof === "in_game" ? " (proven in game)" : ""}`);
+    lines.push(`  Finished steps: ${g.doneCount}${done.length ? ` (latest: ${done.join(", ")})` : ""}. Scheduled days missed since the last finished step: ${g.missedDays}.`);
+    if (g.nextReminderAt) lines.push(`  Next reminder: ${formatShortDate(localDate(new Date(g.nextReminderAt)))} ${darwinHm(new Date(g.nextReminderAt))}.`);
+  }
+  lines.push(`Step size today's check-in suggests: ${s.coach.suggestedSize}.${s.coach.focus ? ` Four Wins AI's pick for today: ${PILLAR_META[s.coach.focus].name}.` : ""}`);
   return lines;
 }

@@ -15,6 +15,8 @@ import { financeSummary, listSavings } from "./money";
 import { getPlayer, settingsOf } from "./player";
 import { campaignDays, getCampaign } from "./campaign";
 import { activeDays, levelsOf, pillarXp, streaksFrom, type Ctx } from "./progress";
+import { coachView } from "./coach";
+import { ensureTodaySteps } from "./goalSteps";
 import { ensureBoard, listDaily, listDefinitions } from "./quests";
 import { wellbeingSummary } from "./wellbeing";
 
@@ -54,6 +56,7 @@ export async function buildState(ctx: Ctx, opts: { welcome?: boolean } = {}): Pr
   const clock = localClock(ctx.now);
   const date = clock.date;
   await ensureBoard(q, ctx.playerId, date);
+  await ensureTodaySteps(q, ctx.playerId, date);
   const campaign = await getCampaign(q, ctx.playerId);
 
   const [player, xp, quests, library, savings, finance, body, goals, journal, week, days, unlockRows, achievementRows, xpTodayRows, creds, cDays, doneRows, wellbeing, devices] =
@@ -138,6 +141,7 @@ export async function buildState(ctx: Ctx, opts: { welcome?: boolean } = {}): Pr
     unlocks: unlockRows.map((r) => ({ key: r.key, unlockedAt: r.unlocked_at.toISOString() })),
     achievements: achievementRows.map((r) => ({ key: r.key, earnedAt: r.earned_at.toISOString() })),
     welcome: null,
+    coach: await coachView(q, ctx.playerId, ctx.now, wellbeing.today),
     reminders: { publicKey: vapidKeys().publicKey, devices },
     security: {
       username: creds[0]?.username ?? "",

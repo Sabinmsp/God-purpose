@@ -36,3 +36,26 @@ export function verifyActionToken(parsed: { questId: string; exp: number; sig: s
   if (expected.length !== given.length || !timingSafeEqual(expected, given)) return "bad";
   return parsed.exp * 1000 < now.getTime() ? "expired" : "ok";
 }
+
+/**
+ * Goal-step tokens ride in a step reminder so its "Later" button works with
+ * no session. Same shape as quest tokens but signed with a different derived
+ * key, so a quest token can never be used as a step token or the reverse.
+ * The only thing one can do is snooze that one step.
+ */
+const stepKey = () => Buffer.from(hkdfSync("sha256", authSecret(), "four-wins", "goal-step-v1", 32));
+
+const signStep = (playerId: string, stepId: string, exp: number) =>
+  createHmac("sha256", stepKey()).update(`${playerId}|${stepId}|${exp}`).digest("base64url");
+
+export function mintStepToken(playerId: string, stepId: string, now: Date): string {
+  const exp = Math.floor((now.getTime() + ACTION_TOKEN_TTL_MS) / 1000);
+  return `${stepId}.${exp}.${signStep(playerId, stepId, exp)}`;
+}
+
+export function verifyStepToken(parsed: { questId: string; exp: number; sig: string }, playerId: string, now: Date): "ok" | "expired" | "bad" {
+  const expected = Buffer.from(signStep(playerId, parsed.questId, parsed.exp));
+  const given = Buffer.from(parsed.sig);
+  if (expected.length !== given.length || !timingSafeEqual(expected, given)) return "bad";
+  return parsed.exp * 1000 < now.getTime() ? "expired" : "ok";
+}

@@ -1,3 +1,4 @@
+import type { CoachView } from "./coach";
 import type { ReminderLevel } from "./nudge";
 import type { CampaignDay, CampaignInfo, CampaignProgress } from "./campaign";
 import type { Pillar } from "./pillars";
@@ -233,6 +234,8 @@ export interface GameState {
   unlocks: { key: string; unlockedAt: string }[];
   achievements: { key: string; earnedAt: string }[];
   welcome: WelcomeData | null;
+  /** Pillar goals, their next steps and reminders (the four pillar agents). */
+  coach: CoachView;
   /** Push reminders: the server's public key and how many devices have them on. */
   reminders: { publicKey: string; devices: number };
   security: { username: string; pinEnabled: boolean; weakPassword: boolean; twoFactorEnabled: boolean; recoveryCodesLeft: number };

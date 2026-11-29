@@ -13,6 +13,9 @@ import { WellbeingCard } from "./panels/Wellbeing";
 import { AUTO_HINT, QuestRow } from "./quests";
 import { ReminderCard } from "./Reminders";
 import { DaySheet, StoryFeed } from "./Story";
+import { GoalSteps } from "./GoalSteps";
+import { setChatThread } from "@/client/chat";
+import { isPillar } from "@/lib/shared/pillars";
 import { Bar, useBusy } from "./ui";
 
 type Tab = "today" | "progress" | "story";
@@ -25,6 +28,14 @@ export function TodayApp() {
   const { panel, openPanel } = useGame();
   const [tab, setTab] = useState<Tab>("today");
   const scroller = useRef<HTMLDivElement>(null);
+  // A "plan your next step" reminder links to ?ask=<pillar>: open that coach's chat.
+  useEffect(() => {
+    const ask = new URLSearchParams(window.location.search).get("ask");
+    if (isPillar(ask)) {
+      setChatThread(ask);
+      openPanel("ai");
+    }
+  }, [openPanel]);
   useEffect(() => {
     // Braces matter: newer browsers return a Promise from scrollTo, which React would take as a cleanup.
     scroller.current?.scrollTo({ top: 0 });
@@ -165,6 +176,7 @@ function TodayScreen() {
           )}
         </p>
       </section>
+      <GoalSteps />
       <NextStep />
       <section aria-labelledby="pillars-title">
         <h2 id="pillars-title" className="mb-2 px-1 text-xs font-semibold uppercase tracking-[0.18em] text-cream-faint">
