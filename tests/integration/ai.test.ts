@@ -41,6 +41,17 @@ afterAll(closeDb);
 
 const chat = (message: string, c = cookie, extra: Record<string, unknown> = {}) => postChat(apiRequest("/api/ai/chat", { cookie: c, body: { message, ...extra } }));
 
+describe("/weekly-report", () => {
+  it("sends the full weekly request and the 7-day review, but stores only the command", async () => {
+    const res = await chat("/weekly-report");
+    expect(res.status).toBe(200);
+    expect(provider.calls[0].message).toContain("weekly report");
+    expect(provider.calls[0].context).toContain("Last 7 days (weekly review");
+    const stored = (await (await getChat(apiRequest("/api/ai/chat", { cookie }))).json()).messages;
+    expect(stored.find((m: { role: string }) => m.role === "user").content).toBe("/weekly-report");
+  });
+});
+
 describe("authentication and validation", () => {
   it("requires a session for every AI endpoint", async () => {
     expect((await postChat(apiRequest("/api/ai/chat", { body: { message: "hi" } }))).status).toBe(401);

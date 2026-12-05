@@ -36,7 +36,17 @@ export const COACH_PRESETS = [
   },
 ] as const;
 
+/**
+ * Slash commands for the chat. The player sees and stores the short command;
+ * the server swaps in the full request before it reaches the model.
+ */
+export const SLASH_COMMANDS: Record<string, string> = {
+  "/weekly-report":
+    "Write my weekly report from the \"Last 7 days\" section of <game_data>. Give the headline, what went well (with real numbers), the pillar I neglected most, any wellbeing pattern the check-ins show, and ONE small action for tomorrow that fixes the weakest pillar. Use only recorded facts, and say plainly if the week was quiet.",
+};
+
 export const SUGGESTED_QUESTIONS = [
+  "/weekly-report",
   "What should I focus on today?",
   "Why am I not progressing? Be honest and use my records.",
   "I have no job and no money. Help me start.",

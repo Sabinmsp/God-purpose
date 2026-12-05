@@ -1,6 +1,7 @@
 import "server-only";
 import {
   AI_LIMITS,
+  SLASH_COMMANDS,
   type AiMemoryView,
   type AiMessageView,
   type AiProposalView,
@@ -148,7 +149,7 @@ export async function sendChat(ctx: Ctx, input: { message: string; location?: { 
       system: SYSTEM_PROMPT,
       history,
       context: buildAiContext(state, { memories, location, restDates }),
-      message: input.message,
+      message: SLASH_COMMANDS[input.message.trim().toLowerCase()] ?? input.message,
     });
   } catch (err) {
     await ctx.sql`insert into ai_requests (player_id, ok, created_at) values (${ctx.playerId}, false, ${ctx.now})`;
