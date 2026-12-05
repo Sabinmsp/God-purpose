@@ -448,6 +448,18 @@ test("one-page HUD: attributes, hotbar and a wellbeing check-in that persists", 
   expect(after.stats.overall.totalXp).toBe(s.stats.overall.totalXp);
 });
 
+test("weekly review: counts the week from recorded progress and points at the next step", async ({ page }) => {
+  await login(page);
+  await page.getByRole("button", { name: "Weekly review" }).click();
+  await expect(page.getByTestId("weekly-headline")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Days this week" }).getByRole("listitem")).toHaveCount(7);
+  await expect(page.getByTestId("weekly-notes")).not.toBeEmpty();
+  await expect(page.getByTestId("weekly-focus")).toContainText("A small win there is a good place to start");
+  await page.getByRole("button", { name: "Open today's quests" }).click();
+  await expect(page.getByTestId("weekly-headline")).toBeHidden();
+  await expect(page.getByRole("dialog").first()).toBeVisible();
+});
+
 test("logout ends the session on the server", async ({ page }) => {
   await login(page);
   await page.getByRole("button", { name: "Settings" }).click();

@@ -4,6 +4,7 @@ import { aiBot, chatBubble } from "./art/companion";
 import { disciplineRing, fourCrest } from "./art/evolution";
 import { FONT_CELL, FONT_CHARS, buildFont } from "./art/font";
 import * as F from "./art/furniture";
+import * as I from "./art/iso";
 import * as X from "./art/fx";
 import { packFrames, type Pixels } from "./art/paint";
 import * as P from "./art/props";
@@ -88,6 +89,35 @@ export function buildAllTextures(scene: Phaser.Scene) {
     addPixels(scene, `${key}-ghost`, F.ghost(px));
   }
   for (let n = 0; n <= 10; n++) addPixels(scene, `trophies-${n}`, F.trophyShelf(n));
+
+  // Isometric home: the room shell, furniture (+ ghosts) and wall decorations.
+  addPixels(scene, "iso-room", I.isoRoom());
+  const isoFurniture: Record<string, Pixels> = {
+    "iso-bed": I.isoBed(),
+    "iso-desk-basic": I.isoDesk(false, false),
+    "iso-desk-lamp": I.isoDesk(false, true),
+    "iso-desk-fancy": I.isoDesk(true, true),
+    "iso-chair": I.isoChair(),
+    "iso-bookshelf": I.isoBookshelf(),
+    "iso-wardrobe": I.isoWardrobe(),
+    "iso-weight-bench": I.isoBench(),
+    "iso-squat-rack": I.isoRack(),
+    "iso-dumbbells": I.isoDumbbells(),
+    "iso-plant": I.isoPlant(),
+    "iso-cushion": I.isoCushion(),
+    "iso-bonsai": I.isoBonsai(),
+    "iso-piggy-bank": I.isoPiggy(),
+    "iso-sofa": I.isoSofa(),
+    "iso-rug": I.isoRug(),
+  };
+  for (const [key, px] of Object.entries(isoFurniture)) {
+    addPixels(scene, key, px);
+    addPixels(scene, `${key}-ghost`, F.ghost(px));
+  }
+  addPixels(scene, "iso-window-day", I.isoWindow(false));
+  addPixels(scene, "iso-window-night", I.isoWindow(true));
+  addPixels(scene, "iso-door", I.isoDoor());
+  for (let n = 0; n <= 10; n++) addPixels(scene, `iso-trophies-${n}`, I.isoTrophies(n));
 
   // Effects
   addPixels(scene, "fx-dot", X.dot(2));

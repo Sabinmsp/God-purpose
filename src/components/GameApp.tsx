@@ -18,6 +18,7 @@ import { MindPanel, SanctuaryPanel } from "./panels/MindSpirit";
 import { QuestBoardPanel } from "./panels/QuestBoard";
 import { StrengthPanel } from "./panels/Strength";
 import { WealthPanel } from "./panels/Wealth";
+import { WeeklyPanel } from "./panels/Weekly";
 import { Hotbar, Hud } from "./Hud";
 import { ReminderCard } from "./Reminders";
 import { FloatingXp, LevelUpMoment, TitleScreen, WorldMusic, markTitleSeen } from "./Juice";
@@ -225,6 +226,8 @@ function PanelHost() {
       return <SettingsPanel onClose={close} />;
     case "journey":
       return <JourneyPanel onClose={close} />;
+    case "weekly":
+      return <WeeklyPanel onClose={close} />;
     case "guide":
       return <GuidePanel onClose={close} />;
     default:

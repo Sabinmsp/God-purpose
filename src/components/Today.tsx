@@ -468,9 +468,14 @@ function ProgressScreen() {
       <section className="card p-4" aria-label={`${c.totalDays}-day journey`}>
         <div className="mb-3 flex items-baseline justify-between">
           <h2 className="font-semibold">{c.title}</h2>
-          <button className="text-xs text-cream-faint hover:text-cream" onClick={() => openPanel("journey")}>
-            Details →
-          </button>
+          <span className="flex gap-3">
+            <button className="text-xs text-cream-faint hover:text-cream" onClick={() => openPanel("weekly")}>
+              Weekly review
+            </button>
+            <button className="text-xs text-cream-faint hover:text-cream" onClick={() => openPanel("journey")}>
+              Details →
+            </button>
+          </span>
         </div>
         <div className="grid grid-cols-[repeat(15,minmax(0,1fr))] gap-1">
           {cells.map((x) => (
