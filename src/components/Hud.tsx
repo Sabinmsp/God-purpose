@@ -124,6 +124,7 @@ const MENUS = [
   ["quests", "📜", "Daily quests (Q)"],
   ["journey", "🗺️", "75-day journey"],
   ["weekly", "📊", "Weekly review"],
+  ["study", "📚", "Notes & quiz"],
   ["ai", "🤖", "Four Wins AI"],
   ["goals", "🗓️", "Goals & calendar"],
   ["achievements", "🏆", "Trophies"],

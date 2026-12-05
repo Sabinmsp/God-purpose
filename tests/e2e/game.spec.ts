@@ -460,6 +460,47 @@ test("weekly review: counts the week from recorded progress and points at the ne
   await expect(page.getByRole("dialog").first()).toBeVisible();
 });
 
+test("study: write a linked note, turn it into flashcards, take the quiz and log it", async ({ page }) => {
+  await login(page);
+  await page.getByRole("button", { name: "Notes & quiz" }).click();
+  await page.getByRole("button", { name: "+ New note" }).click();
+  await page.getByLabel("Title", { exact: true }).fill("Money basics");
+  await page.getByRole("textbox", { name: /^Note Link notes/ }).fill("APR :: Annual percentage rate\nSee [[Habits]] too");
+  await page.getByLabel("Tags (comma separated)").fill("Finance, #money");
+  await page.getByRole("button", { name: "Save note" }).click();
+  await expect(page.getByTestId("note-title")).toHaveText("Money basics");
+  await expect(page.getByTestId("note-text")).toContainText("See Habits too");
+  await expect(page.getByTestId("note-cards")).toContainText("This note has 1 flashcard");
+  await page.getByRole("button", { name: "Add 1 to my quiz" }).click();
+  await expect(page.getByTestId("note-cards")).toContainText("1 already added");
+
+  await page.getByRole("button", { name: "← All notes" }).click();
+  await page.getByLabel("Search notes").fill("percentage");
+  await expect(page.getByTestId("note-list").getByRole("listitem")).toHaveCount(1);
+  await page.getByLabel("Search notes").fill("nothing like this");
+  await expect(page.getByTestId("note-list")).toHaveCount(0);
+
+  await page.getByRole("tab", { name: /Quiz/ }).click();
+  await expect(page.getByTestId("quiz-due-today")).toHaveText("1");
+  await page.getByTestId("quiz-start").click();
+  await expect(page.getByTestId("quiz-front")).toHaveText("APR");
+  await page.getByRole("button", { name: "Show answer" }).click();
+  await expect(page.getByTestId("quiz-back")).toHaveText("Annual percentage rate");
+  await page.getByRole("button", { name: "I knew it" }).click();
+  await expect(page.getByTestId("quiz-done")).toContainText("1/1 correct");
+  await page.getByRole("button", { name: "Log this as learning" }).click();
+  await expect(page.getByRole("button", { name: /Logged as learning/ })).toBeVisible();
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByTestId("quiz-due-today")).toHaveText("0");
+  await expect(page.getByTestId("quiz-start")).toBeDisabled();
+
+  // It all persists on the server.
+  const res = await page.request.get("/api/notes");
+  const data = await res.json();
+  expect(data.notes[0]).toMatchObject({ title: "Money basics", tags: ["finance", "money"] });
+  expect(data.cards[0]).toMatchObject({ front: "APR", box: 1 });
+});
+
 test("logout ends the session on the server", async ({ page }) => {
   await login(page);
   await page.getByRole("button", { name: "Settings" }).click();
