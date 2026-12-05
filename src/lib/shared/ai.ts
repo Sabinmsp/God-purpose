@@ -74,6 +74,7 @@ export const AI_LIMITS = {
   historyTurns: 12,
   maxMissionProposals: 4,
   maxMemoryProposals: 3,
+  maxPanelLinks: 3,
 };
 
 // ── Request bodies ────────────────────────────────────────────────────────
@@ -102,6 +103,24 @@ export const proposalDecisionSchema = z.object({
   repeat: z.boolean().default(false),
 });
 
+/** Places in the app the guide may point the player to. Navigation only: the player taps to go. */
+export const APP_PANELS = [
+  { id: "quests", label: "Daily quests", what: "today's missions across the four pillars; complete, skip or add them" },
+  { id: "journey", label: "75-day journey", what: "the campaign map: which days were won and the buildings it grows" },
+  { id: "weekly", label: "Weekly review", what: "the last 7 days counted from records, with a focus pillar" },
+  { id: "study", label: "Notes & quiz", what: "linked notes and flashcards with a spaced-repetition quiz" },
+  { id: "goals", label: "Goals & calendar", what: "goals with deadlines, and the calendar of past days" },
+  { id: "achievements", label: "Trophies", what: "achievements earned and still locked" },
+  { id: "mental", label: "Mind Temple", what: "Mental pillar: mental quests, a learning log and goals" },
+  { id: "physical", label: "Strength Arena", what: "Physical pillar: training, body log and weigh-ins, recovery" },
+  { id: "spiritual", label: "Spirit Sanctuary", what: "Spiritual pillar: gratitude, reflection and goals" },
+  { id: "financial", label: "Wealth Kingdom Bank", what: "Financial pillar: savings vaults, income and spending" },
+  { id: "profile", label: "Character sheet", what: "levels, stats and what the player has equipped" },
+  { id: "settings", label: "Settings", what: "reminders, rest days, privacy, export and account" },
+] as const;
+export type AppPanelId = (typeof APP_PANELS)[number]["id"];
+export const APP_PANEL_IDS = APP_PANELS.map((p) => p.id) as [AppPanelId, ...AppPanelId[]];
+
 // ── What the model must return (structured output) ────────────────────────
 
 export const aiReplySchema = z.object({
@@ -124,6 +143,10 @@ export const aiReplySchema = z.object({
       }),
     )
     .describe("Facts the player explicitly told you that are worth remembering. Never your own guesses."),
+  open_panels: z
+    .array(z.enum(APP_PANEL_IDS))
+    .optional()
+    .describe("Up to 3 places in the app to offer as buttons (e.g. \"study\" when suggesting a quiz). Empty unless a screen would genuinely help."),
 });
 export type AiReply = z.infer<typeof aiReplySchema>;
 

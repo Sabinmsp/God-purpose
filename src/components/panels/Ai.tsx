@@ -7,6 +7,7 @@ import { aiBot } from "@/game/art/companion";
 import { play } from "@/game/audio";
 import {
   AI_LIMITS,
+  APP_PANELS,
   COACH_PRESETS,
   MEMORY_CATEGORIES,
   MEMORY_LABELS,
@@ -16,6 +17,7 @@ import {
   type AiMessageView,
   type AiProposalView,
   type AiStatus,
+  type AppPanelId,
   type MemoryCategory,
 } from "@/lib/shared/ai";
 import { getLocation, setLocation, useLocation } from "@/client/location";
@@ -179,10 +181,14 @@ function ProposalCard({ p, onDecide }: { p: AiProposalView; onDecide: (p: AiProp
 function Message({
   m,
   proposals,
+  jumps = [],
+  onOpen,
   onDecide,
 }: {
   m: AiMessageView;
   proposals: AiProposalView[];
+  jumps?: AppPanelId[];
+  onOpen?: (id: AppPanelId) => void;
   onDecide: (p: AiProposalView, decision: "approve" | "dismiss", repeat?: boolean) => Promise<void>;
 }) {
   if (m.role === "user") {
@@ -201,6 +207,15 @@ function Message({
         <div className="px-card whitespace-pre-wrap px-3 py-2 text-sm leading-relaxed" data-testid="ai-reply">
           {m.content}
         </div>
+        {jumps.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-1.5" data-testid="ai-jumps">
+            {jumps.map((id) => (
+              <button key={id} className="px-btn secondary small" onClick={() => onOpen?.(id)}>
+                Open {APP_PANELS.find((p) => p.id === id)?.label ?? id} →
+              </button>
+            ))}
+          </div>
+        )}
         {proposals
           .filter((p) => p.messageId === m.id)
           .map((p) => (
@@ -237,6 +252,8 @@ function ChatTab({
   const [shareLocation, setShareLocation] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const location = useLocation();
+  const { openPanel } = useGame();
+  const [jumps, setJumps] = useState<Record<string, AppPanelId[]>>({});
   const canShare = s.player.settings.locationAwareness && location !== null;
 
   useEffect(() => {
@@ -251,11 +268,13 @@ function ChatTab({
     setDraft("");
     try {
       const here = getLocation();
-      const res = await api<{ messages: AiMessageView[]; proposals: AiProposalView[]; status: AiStatus }>("/api/ai/chat", {
+      const res = await api<{ messages: AiMessageView[]; proposals: AiProposalView[]; panels?: AppPanelId[]; status: AiStatus }>("/api/ai/chat", {
         body: { message, location: shareLocation && here ? approximate(here.lat, here.lon) : null },
       });
       setMessages((m) => [...m, ...res.messages]);
       setProposals((p) => [...res.proposals, ...p]);
+      const reply = res.messages.find((m) => m.role === "assistant");
+      if (reply && res.panels?.length) setJumps((j) => ({ ...j, [reply.id]: res.panels! }));
       setStatus(res.status);
       play("xp");
     } catch (err) {
@@ -293,11 +312,11 @@ function ChatTab({
     <div className="flex min-h-full flex-col">
       <div className="flex-1 space-y-3" aria-live="polite" data-testid="ai-messages">
         {messages.slice(0, briefAt).map((m) => (
-          <Message key={m.id} m={m} proposals={proposals} onDecide={onDecide} />
+          <Message key={m.id} m={m} proposals={proposals} jumps={jumps[m.id]} onOpen={openPanel} onDecide={onDecide} />
         ))}
         <DailyBriefCard />
         {messages.slice(briefAt).map((m) => (
-          <Message key={m.id} m={m} proposals={proposals} onDecide={onDecide} />
+          <Message key={m.id} m={m} proposals={proposals} jumps={jumps[m.id]} onOpen={openPanel} onDecide={onDecide} />
         ))}
         {pending && (
           <>

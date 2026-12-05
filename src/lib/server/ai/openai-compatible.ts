@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { MEMORY_CATEGORIES, type AiReply } from "@/lib/shared/ai";
+import { APP_PANEL_IDS, MEMORY_CATEGORIES, type AiReply } from "@/lib/shared/ai";
 import { PILLARS } from "@/lib/shared/pillars";
 import { AiError, type AiProvider, type AiRequest } from "./provider";
 
@@ -28,8 +28,8 @@ const JSON_INSTRUCTIONS = `
 
 Output format (required):
 Reply with one JSON object and nothing else, no markdown fences, in exactly this shape:
-{"reply": string, "proposed_missions": [{"pillar": ${PILLARS.map((p) => `"${p}"`).join(" | ")}, "title": string, "xp": number, "reason": string}], "proposed_memories": [{"category": ${MEMORY_CATEGORIES.map((c) => `"${c}"`).join(" | ")}, "content": string}]}
-"reply" is the plain-text message shown to the player. Use empty arrays when you are not proposing missions or memories.`;
+{"reply": string, "proposed_missions": [{"pillar": ${PILLARS.map((p) => `"${p}"`).join(" | ")}, "title": string, "xp": number, "reason": string}], "proposed_memories": [{"category": ${MEMORY_CATEGORIES.map((c) => `"${c}"`).join(" | ")}, "content": string}], "open_panels": [${APP_PANEL_IDS.map((c) => `"${c}"`).join(" | ")}]}
+"reply" is the plain-text message shown to the player. Use empty arrays when you are not proposing missions, memories or app screens.`;
 
 const missionSchema = z.object({ pillar: z.enum(PILLARS), title: z.string().min(1), xp: z.coerce.number().int(), reason: z.string().default("") });
 const memorySchema = z.object({ category: z.enum(MEMORY_CATEGORIES), content: z.string().min(1) });
@@ -58,6 +58,7 @@ export function readCompatibleReply(raw: string): AiReply | null {
           reply: obj.reply.trim(),
           proposed_missions: keepValid(missionSchema, obj.proposed_missions),
           proposed_memories: keepValid(memorySchema, obj.proposed_memories),
+          open_panels: keepValid(z.enum(APP_PANEL_IDS), obj.open_panels),
         };
       }
     } catch {
