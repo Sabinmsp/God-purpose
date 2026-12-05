@@ -6,6 +6,7 @@ import { formatAud } from "@/lib/shared/money";
 import { PILLARS, PILLAR_META } from "@/lib/shared/pillars";
 import { addDays, daysBetween, formatLongDate, formatShortDate } from "@/lib/shared/time";
 import type { GameState } from "@/lib/shared/types";
+import { weeklyReview } from "@/lib/shared/weekly";
 import { WELLBEING_FIELDS, WELLBEING_META, formatWellbeing } from "@/lib/shared/wellbeing";
 
 /**
@@ -51,6 +52,13 @@ export function buildAiContext(
   lines.push(`Pillars won today: ${won.length ? won.map((p) => PILLAR_META[p].name).join(", ") : "none"} (${won.length}/4).`);
   if (s.today.rest.all) lines.push("The player marked today as a full rest day.");
   else if (s.today.rest.physical) lines.push("The player marked today as a training rest day.");
+
+  const wk = weeklyReview(s);
+  lines.push(
+    "",
+    `Last 7 days (weekly review, counted from records): ${wk.headline}. Active on ${wk.activeDays}/7 days, ${wk.quests} quests, ${wk.xp} XP, ${wk.fourWinsDays} Four Wins day${wk.fourWinsDays === 1 ? "" : "s"}, ${wk.restDays} rest day${wk.restDays === 1 ? "" : "s"}, ${wk.workouts} workout${wk.workouts === 1 ? "" : "s"}.`,
+    `Days won per pillar this week: ${PILLARS.map((p) => `${PILLAR_META[p].name} ${wk.pillarWins[p]}`).join(", ")}. Weakest pillar: ${PILLAR_META[wk.focus].name}.${wk.best ? ` Best day: ${wk.best.date} (${wk.best.xp} XP).` : ""}`,
+  );
 
   lines.push("", "Levels and XP:");
   for (const p of PILLARS) {
