@@ -21,7 +21,7 @@ export const unproject = (x: number, y: number) => {
 
 const OUT = "#1b1424";
 
-function shade(hex: string, amount: number): string {
+export function shade(hex: string, amount: number): string {
   const n = parseInt(hex.slice(1, 7), 16);
   const ch = (shift: number) => {
     const c = (n >> shift) & 255;
@@ -39,10 +39,10 @@ interface Faces {
   left?: string;
   right?: string;
 }
-const faces = (base: string): Required<Faces> => ({ top: shade(base, 0.12), left: shade(base, -0.16), right: shade(base, -0.34) });
+export const faces = (base: string): Required<Faces> => ({ top: shade(base, 0.12), left: shade(base, -0.16), right: shade(base, -0.34) });
 
 /** Draws boxes (and little details) for one piece of furniture, in cell units relative to its corner. */
-class IsoCanvas {
+export class IsoCanvas {
   readonly px: Pixels;
   private lx: number;
   private ly: number;
@@ -259,7 +259,7 @@ export function isoRug(): Pixels {
 }
 
 /** Wall decoration drawn on the wall plane, in (a along the wall, b up) pixels. */
-function wallSprite(side: "right" | "left", aLen: number, bLen: number, paint: (rect: (a: number, b: number, w: number, h: number, color: string) => void) => void, key: string): Pixels {
+export function wallSprite(side: "right" | "left", aLen: number, bLen: number, paint: (rect: (a: number, b: number, w: number, h: number, color: string) => void) => void, key: string): Pixels {
   const px = new Pixels(aLen + 2, bLen + Math.ceil(aLen / 2) + 2);
   const base = bLen + 1; // canvas row of (a=0, b=0)
   const put = (a: number, b: number, color: string) => {
@@ -337,18 +337,42 @@ export function isoDoor(): Pixels {
   );
 }
 
+export interface RoomTheme {
+  key: string;
+  floorA: string;
+  floorB: string;
+  seam: string;
+  pattern: "planks" | "tiles" | "tatami" | "rubber";
+  wallRight: string;
+  wallLeft: string;
+  /** Skirting along the bottom of both walls. */
+  skirt: string;
+  trim: string;
+  slabRight: string;
+  slabLeft: string;
+}
+
+export const THEMES: Record<string, RoomTheme> = {
+  home: { key: "iso-room-home", floorA: "#b6834f", floorB: "#a8774a", seam: "#8a5a36", pattern: "planks", wallRight: "#d9c3a0", wallLeft: "#b89f7c", skirt: "#8a6a4a", trim: "#f2e8d0", slabRight: "#4a2f1c", slabLeft: "#5e3d24" },
+  temple: { key: "iso-room-temple", floorA: "#7b87a8", floorB: "#6a7698", seam: "#505b7a", pattern: "tiles", wallRight: "#9aa6c8", wallLeft: "#7d89ab", skirt: "#3e4868", trim: "#d8def0", slabRight: "#2c3350", slabLeft: "#3a4466" },
+  arena: { key: "iso-room-arena", floorA: "#3e3e4a", floorB: "#363642", seam: "#2a2a34", pattern: "rubber", wallRight: "#a0a4b0", wallLeft: "#82869a", skirt: "#c25a5a", trim: "#d9dce6", slabRight: "#22222c", slabLeft: "#2c2c38" },
+  sanctuary: { key: "iso-room-sanctuary", floorA: "#cdbd8a", floorB: "#c0af7c", seam: "#9c8c5e", pattern: "tatami", wallRight: "#efe3c4", wallLeft: "#d9ccaa", skirt: "#6b4a2e", trim: "#8a5a36", slabRight: "#4a2f1c", slabLeft: "#5e3d24" },
+  bank: { key: "iso-room-bank", floorA: "#ddd6c4", floorB: "#c9c1ab", seam: "#a69e88", pattern: "tiles", wallRight: "#5f8070", wallLeft: "#4c6a5c", skirt: "#3a2f22", trim: "#e4c35a", slabRight: "#2e4036", slabLeft: "#3a5246" },
+};
+
 /** Floor, two back walls and the room's slab edge, in one image. */
-export function isoRoom(): Pixels {
+export function isoRoom(theme: RoomTheme = THEMES.home): Pixels {
   const p = new Pixels(ROOM.width, ROOM.height);
   const { U, V, wallH, ox, oy } = ROOM;
+  const trimTop = theme.trim;
 
   // Walls: right wall along v = 0, left wall along u = 0.
   for (let a = 0; a < U * 16; a++) {
     const yb = oy + Math.floor(a / 2);
     const panelEdge = a % 32 === 0;
     for (let b = 0; b < wallH; b++) {
-      let c = b < 5 ? "#8a6a4a" : b === 5 ? "#a8845a" : b >= wallH - 2 ? "#f2e8d0" : "#d9c3a0";
-      if (b >= 5 && b < wallH - 2 && panelEdge) c = "#c4ac88";
+      let c = b < 5 ? theme.skirt : b === 5 ? shade(theme.skirt, 0.25) : b >= wallH - 2 ? trimTop : theme.wallRight;
+      if (b >= 5 && b < wallH - 2 && panelEdge) c = shade(theme.wallRight, -0.1);
       p.set(ox + a, yb - b, c);
     }
   }
@@ -356,27 +380,45 @@ export function isoRoom(): Pixels {
     const yb = oy + Math.floor(a / 2);
     const panelEdge = a % 32 === 0;
     for (let b = 0; b < wallH; b++) {
-      let c = b < 5 ? "#6e533a" : b === 5 ? "#8a6a48" : b >= wallH - 2 ? "#e0d4b8" : "#b89f7c";
-      if (b >= 5 && b < wallH - 2 && panelEdge) c = "#a38a68";
+      let c = b < 5 ? shade(theme.skirt, -0.2) : b === 5 ? theme.skirt : b >= wallH - 2 ? shade(trimTop, -0.08) : theme.wallLeft;
+      if (b >= 5 && b < wallH - 2 && panelEdge) c = shade(theme.wallLeft, -0.1);
       p.set(ox - a - 1, yb - b, c);
     }
   }
   // Wall corner and the cut ends of both walls.
-  for (let b = 0; b < wallH; b++) p.set(ox, oy - b, "#f2e8d0");
-  for (let b = 0; b < wallH; b++) for (const x of [ox + U * 16 - 1, ox - V * 16]) p.set(x, oy + (x > ox ? U : V) * 8 - b, "#f2e8d0");
+  for (let b = 0; b < wallH; b++) p.set(ox, oy - b, trimTop);
+  for (let b = 0; b < wallH; b++) for (const x of [ox + U * 16 - 1, ox - V * 16]) p.set(x, oy + (x > ox ? U : V) * 8 - b, trimTop);
 
-  // Floor planks.
+  // Floor.
   for (let y = 0; y < ROOM.height; y++)
     for (let x = 0; x < ROOM.width; x++) {
       const { u, v } = unproject(x + 0.5, y + 0.5);
       if (u < 0 || v < 0 || u >= U || v >= V) continue;
-      const row = Math.floor(v * 2);
-      const seam = Math.abs(v * 2 - row) < 0.06;
-      const stagger = (Math.floor(u * 1.5 + (row % 3) * 0.7) % 2) as 0 | 1;
-      const joint = Math.abs(((u * 1.5 + (row % 3) * 0.7) % 1) - 0) < 0.05;
-      let c = row % 2 ? "#a8774a" : "#b6834f";
-      if (stagger) c = shade(c, -0.05);
-      if (seam || joint) c = "#8a5a36";
+      let c: string;
+      if (theme.pattern === "planks") {
+        const row = Math.floor(v * 2);
+        const seam = Math.abs(v * 2 - row) < 0.06;
+        const stagger = Math.floor(u * 1.5 + (row % 3) * 0.7) % 2;
+        const joint = Math.abs((u * 1.5 + (row % 3) * 0.7) % 1) < 0.05;
+        c = row % 2 ? theme.floorB : theme.floorA;
+        if (stagger) c = shade(c, -0.05);
+        if (seam || joint) c = theme.seam;
+      } else if (theme.pattern === "tatami") {
+        // Straw mats two cells by one, alternating direction.
+        const mu = Math.floor(u / 2);
+        const mv = Math.floor(v / 2);
+        const horizontal = (mu + mv) % 2 === 0;
+        const lu = horizontal ? u - mu * 2 : v - mv * 2;
+        const lv = horizontal ? v - mv * 2 : u - mu * 2;
+        c = Math.floor(lv * 6) % 2 ? theme.floorA : theme.floorB;
+        if (lu < 0.05 || lu > 1.95 || lv < 0.05) c = theme.seam;
+      } else {
+        const cu = Math.floor(u);
+        const cv = Math.floor(v);
+        c = (cu + cv) % 2 ? theme.floorA : theme.floorB;
+        const line = theme.pattern === "rubber" ? 0.04 : 0.035;
+        if (Math.abs(u - Math.round(u)) < line || Math.abs(v - Math.round(v)) < line) c = theme.seam;
+      }
       p.set(x, y, c);
     }
   // The slab's front edges, so the room reads as a block.
@@ -384,11 +426,11 @@ export function isoRoom(): Pixels {
     for (let i = 0; i < len; i++) {
       const x = x0 + i;
       const y = y0 + dir * Math.floor(i / 2);
-      for (let t = 0; t < 5; t++) p.set(x, y + t, t < 4 ? base : "#3a2616");
+      for (let t = 0; t < 5; t++) p.set(x, y + t, t < 4 ? base : shade(base, -0.4));
     }
   };
-  edge(ox - V * 16, oy + V * 8, U * 16, 1, "#5e3d24");
-  edge(ox + (U - V) * 16, oy + (U + V) * 8, V * 16, -1, "#4a2f1c");
+  edge(ox - V * 16, oy + V * 8, U * 16, 1, theme.slabLeft);
+  edge(ox + (U - V) * 16, oy + (U + V) * 8, V * 16, -1, theme.slabRight);
   p.outline(OUT);
   return p;
 }

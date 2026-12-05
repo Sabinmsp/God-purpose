@@ -5,7 +5,7 @@ import { PILLAR_META, type Pillar } from "@/lib/shared/pillars";
 import type { GameEvent, GameState } from "@/lib/shared/types";
 import { UNLOCKS_BY_KEY, nextUnlocks } from "@/lib/shared/unlocks";
 import { play } from "../audio";
-import { bridge, type Dialog, type Focus } from "../bridge";
+import { bridge, type Dialog, type Focus, type SceneName } from "../bridge";
 import type { Activity, Facing } from "../objects/Actor";
 import { Npc } from "../objects/Npc";
 import { Player } from "../objects/Player";
@@ -30,7 +30,7 @@ export abstract class WorldScene extends Phaser.Scene {
   private focus: Interactable | null = null;
   private focusArrow!: Phaser.GameObjects.Image;
   private unsubscribers: (() => void)[] = [];
-  abstract readonly sceneName: "village" | "home";
+  abstract readonly sceneName: SceneName;
 
   protected abstract buildWorld(): { width: number; height: number };
   protected abstract spawnPoint(): { x: number; y: number; facing: Facing };

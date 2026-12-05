@@ -1,6 +1,6 @@
 import { rng } from "../art/paint";
 import { T, TILE } from "../art/tiles";
-import type { PanelId } from "../bridge";
+import type { PanelId, SceneName } from "../bridge";
 
 export const VILLAGE_W = 64;
 export const VILLAGE_H = 48;
@@ -18,7 +18,7 @@ export interface Prop {
 
 export type InteractAction =
   | { type: "panel"; panel: PanelId }
-  | { type: "scene"; scene: "home" | "village" }
+  | { type: "scene"; scene: SceneName }
   | { type: "npc"; npc: string }
   | { type: "talk"; speaker: string; lines: string[] }
   | { type: "chest" }
@@ -230,10 +230,10 @@ export function buildVillage() {
   // Interactables
   interact.push(
     { id: "home", ...SPOTS.home, y: SPOTS.home.y + 10, r: 22, label: "Your Home", verb: "Enter", action: { type: "scene", scene: "home" } },
-    { id: "temple", ...SPOTS.temple, y: SPOTS.temple.y + 10, r: 26, label: "Mind Temple", verb: "Enter", action: { type: "panel", panel: "mental" } },
-    { id: "arena", ...SPOTS.arena, y: SPOTS.arena.y + 10, r: 26, label: "Strength Arena", verb: "Enter", action: { type: "panel", panel: "physical" } },
-    { id: "sanctuary", ...SPOTS.sanctuary, y: SPOTS.sanctuary.y + 10, r: 26, label: "Spirit Sanctuary", verb: "Enter", action: { type: "panel", panel: "spiritual" } },
-    { id: "bank", ...SPOTS.bank, y: SPOTS.bank.y + 10, r: 26, label: "Wealth Kingdom Bank", verb: "Enter", action: { type: "panel", panel: "financial" } },
+    { id: "temple", ...SPOTS.temple, y: SPOTS.temple.y + 10, r: 26, label: "Mind Temple", verb: "Enter", action: { type: "scene", scene: "temple" } },
+    { id: "arena", ...SPOTS.arena, y: SPOTS.arena.y + 10, r: 26, label: "Strength Arena", verb: "Enter", action: { type: "scene", scene: "arena" } },
+    { id: "sanctuary", ...SPOTS.sanctuary, y: SPOTS.sanctuary.y + 10, r: 26, label: "Spirit Sanctuary", verb: "Enter", action: { type: "scene", scene: "sanctuary" } },
+    { id: "bank", ...SPOTS.bank, y: SPOTS.bank.y + 10, r: 26, label: "Wealth Kingdom Bank", verb: "Enter", action: { type: "scene", scene: "bank" } },
     { id: "vault", ...SPOTS.vault, y: SPOTS.vault.y + 10, r: 26, label: "Tuition Vault", verb: "Open", action: { type: "panel", panel: "financial" } },
     { id: "garage", ...SPOTS.garage, y: SPOTS.garage.y + 10, r: 28, label: "Car Garage", verb: "Open", action: { type: "panel", panel: "financial" } },
     { id: "board", ...SPOTS.board, y: SPOTS.board.y + 10, r: 26, label: "Daily Quest Board", verb: "Read", action: { type: "panel", panel: "quests" } },
