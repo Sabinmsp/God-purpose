@@ -501,6 +501,35 @@ test("study: write a linked note, turn it into flashcards, take the quiz and log
   expect(data.cards[0]).toMatchObject({ front: "APR", box: 1 });
 });
 
+test("the four pillar buildings open as interiors you can walk around in", async ({ page }) => {
+  await login(page);
+  const origin = new URL(page.url()).origin;
+  const buildings = [
+    { name: "Mind Temple", scene: "temple", x: 208, y: 234 },
+    { name: "Strength Arena", scene: "arena", x: 816, y: 234 },
+    { name: "Spirit Sanctuary", scene: "sanctuary", x: 208, y: 554 },
+    { name: "Wealth Kingdom Bank", scene: "bank", x: 800, y: 554 },
+  ];
+  for (const b of buildings) {
+    // Stand just below the door, in the village.
+    await page.request.post("/api/player/position", { headers: { origin }, data: { scene: "village", x: b.x, y: b.y + 8, facing: "up" } });
+    await page.reload();
+    await worldReady(page);
+    await expect(page.getByTestId("focus-prompt")).toContainText(b.name, { timeout: 10_000 });
+    await page.keyboard.press("e");
+    await expect(page.getByTestId("focus-prompt").filter({ hasText: b.name })).toHaveCount(0, { timeout: 5000 });
+    // Walking inside saves the position in the new scene.
+    await page.keyboard.down("ArrowUp");
+    let scene = "village";
+    for (let i = 0; i < 30 && scene !== b.scene; i++) {
+      await page.waitForTimeout(1000);
+      scene = (await state(page)).player.position.scene;
+    }
+    await page.keyboard.up("ArrowUp");
+    expect(scene, b.name).toBe(b.scene);
+  }
+});
+
 test("logout ends the session on the server", async ({ page }) => {
   await login(page);
   await page.getByRole("button", { name: "Settings" }).click();

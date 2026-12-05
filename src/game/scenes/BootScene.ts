@@ -1,5 +1,5 @@
 import * as Phaser from "phaser";
-import { bridge } from "../bridge";
+import { bridge, isSceneName } from "../bridge";
 import { queuePackSprites, registerPackSprites } from "../packSprites";
 import { queuePixelLab, registerPixelLab } from "../pixellab";
 import { buildAllTextures } from "../textures";
@@ -21,7 +21,8 @@ export class BootScene extends Phaser.Scene {
     buildAllTextures(this);
     registerPixelLab(this);
     registerPackSprites(this);
-    const scene = bridge.state?.player.position.scene === "home" ? "home" : "village";
+    const saved = bridge.state?.player.position.scene;
+    const scene = isSceneName(saved) ? saved : "village";
     this.scene.start(scene);
   }
 }

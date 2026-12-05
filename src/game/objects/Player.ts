@@ -1,7 +1,7 @@
 import * as Phaser from "phaser";
 import type { GameState } from "@/lib/shared/types";
 import { playerLook } from "../art/character";
-import { bridge, touchInput } from "../bridge";
+import { bridge, touchInput, type SceneName } from "../bridge";
 import { PIXELLAB_KEY, hasPixelLab } from "../pixellab";
 import { registerCharacter } from "../textures";
 import { Actor, facingFrom, type Facing } from "./Actor";
@@ -108,7 +108,7 @@ export class Player extends Actor {
     x: number,
     y: number,
     facing: Facing,
-    private sceneName: "village" | "home",
+    private sceneName: SceneName,
   ) {
     const art = playerArt(scene, bridge.state);
     super(scene, art.main, x, y);

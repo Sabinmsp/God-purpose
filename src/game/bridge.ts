@@ -16,6 +16,12 @@ export type PanelId =
   | "study"
   | "ai";
 
+/** Every explorable scene: the village and the isometric interiors you can walk into. */
+export const INTERIOR_SCENES = ["home", "temple", "arena", "sanctuary", "bank"] as const;
+export type InteriorScene = (typeof INTERIOR_SCENES)[number];
+export type SceneName = "village" | InteriorScene;
+export const isSceneName = (v: unknown): v is SceneName => v === "village" || (INTERIOR_SCENES as readonly unknown[]).includes(v);
+
 export interface Focus {
   id: string;
   label: string;
@@ -38,8 +44,8 @@ type Events = {
   "open-panel": [PanelId];
   focus: [Focus | null];
   dialog: [Dialog];
-  position: [{ scene: "village" | "home"; x: number; y: number; facing: "up" | "down" | "left" | "right" }];
-  scene: ["village" | "home"];
+  position: [{ scene: SceneName; x: number; y: number; facing: "up" | "down" | "left" | "right" }];
+  scene: [SceneName];
   ready: [];
   /** Visible growth currently in the world (decorations, lanterns, building stages). */
   world: [{ decorations: number; lanterns: number; stages: Record<string, number> }];

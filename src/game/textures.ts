@@ -5,6 +5,7 @@ import { disciplineRing, fourCrest } from "./art/evolution";
 import { FONT_CELL, FONT_CHARS, buildFont } from "./art/font";
 import * as F from "./art/furniture";
 import * as I from "./art/iso";
+import { buildBuildingArt } from "./art/isoBuildings";
 import * as X from "./art/fx";
 import { packFrames, type Pixels } from "./art/paint";
 import * as P from "./art/props";
@@ -91,7 +92,7 @@ export function buildAllTextures(scene: Phaser.Scene) {
   for (let n = 0; n <= 10; n++) addPixels(scene, `trophies-${n}`, F.trophyShelf(n));
 
   // Isometric home: the room shell, furniture (+ ghosts) and wall decorations.
-  addPixels(scene, "iso-room", I.isoRoom());
+  for (const theme of Object.values(I.THEMES)) addPixels(scene, theme.key, I.isoRoom(theme));
   const isoFurniture: Record<string, Pixels> = {
     "iso-bed": I.isoBed(),
     "iso-desk-basic": I.isoDesk(false, false),
@@ -114,6 +115,7 @@ export function buildAllTextures(scene: Phaser.Scene) {
     addPixels(scene, key, px);
     addPixels(scene, `${key}-ghost`, F.ghost(px));
   }
+  for (const [key, px] of Object.entries(buildBuildingArt())) addPixels(scene, key, px);
   addPixels(scene, "iso-window-day", I.isoWindow(false));
   addPixels(scene, "iso-window-night", I.isoWindow(true));
   addPixels(scene, "iso-door", I.isoDoor());

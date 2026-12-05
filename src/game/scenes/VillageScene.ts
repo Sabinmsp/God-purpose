@@ -51,6 +51,10 @@ export class VillageScene extends WorldScene {
   protected spawnPoint(): { x: number; y: number; facing: Facing } {
     const pos = bridge.state?.player.position;
     if (this.from === "home") return { x: SPOTS.spawn.x, y: SPOTS.spawn.y + 4, facing: "down" };
+    // Stepping out of a pillar building puts you on the path in front of its door.
+    if (this.from === "temple" || this.from === "arena" || this.from === "sanctuary" || this.from === "bank") {
+      return { x: SPOTS[this.from].x, y: SPOTS[this.from].y + 42, facing: "down" };
+    }
     if (pos && pos.scene === "village" && pos.x != null && pos.y != null) {
       return { x: pos.x, y: pos.y, facing: (pos.facing as Facing) ?? "down" };
     }

@@ -165,7 +165,7 @@ export const goalUpdateSchema = z.object({
 });
 
 export const positionSchema = z.object({
-  scene: z.enum(["village", "home"]),
+  scene: z.enum(["village", "home", "temple", "arena", "sanctuary", "bank"]),
   x: z.number().int().min(0).max(10_000),
   y: z.number().int().min(0).max(10_000),
   facing: z.enum(["up", "down", "left", "right"]),
