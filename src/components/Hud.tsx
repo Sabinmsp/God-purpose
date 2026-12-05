@@ -123,6 +123,7 @@ function DateCard() {
 const MENUS = [
   ["quests", "📜", "Daily quests (Q)"],
   ["journey", "🗺️", "75-day journey"],
+  ["weekly", "📊", "Weekly review"],
   ["ai", "🤖", "Four Wins AI"],
   ["goals", "🗓️", "Goals & calendar"],
   ["achievements", "🏆", "Trophies"],
