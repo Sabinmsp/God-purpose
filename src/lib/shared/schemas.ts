@@ -223,3 +223,16 @@ export const setPinSchema = z.object({
 export const guideSchema = z.object({
   question: z.enum(["focus_today", "gym_consistency", "tuition_progress", "neglected_habit", "improve_week"]),
 });
+
+export const noteSchema = z.object({
+  title: text(80).min(1),
+  body: text(4000).default(""),
+  tags: z.array(text(24).min(1)).max(8).default([]),
+});
+
+export const cardsCreateSchema = z.object({
+  noteId: z.uuid().nullable().optional(),
+  cards: z.array(z.object({ front: text(300).min(1), back: text(600).min(1) })).min(1).max(30),
+});
+
+export const cardAnswerSchema = z.object({ correct: z.boolean() });
