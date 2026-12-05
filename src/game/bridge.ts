@@ -13,6 +13,7 @@ export type PanelId =
   | "guide"
   | "journey"
   | "weekly"
+  | "study"
   | "ai";
 
 export interface Focus {

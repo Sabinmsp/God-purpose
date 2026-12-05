@@ -23,6 +23,8 @@ export async function exportPlayerData(q: Q, playerId: string) {
     "ai_messages",
     "ai_proposals",
     "wellbeing_checkins",
+    "notes",
+    "flashcards",
     "nudges",
   ] as const;
   const [player] = await q`

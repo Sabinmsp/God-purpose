@@ -17,6 +17,7 @@ import { AchievementsPanel, GoalsPanel, GuidePanel, ProfilePanel, SettingsPanel 
 import { MindPanel, SanctuaryPanel } from "./panels/MindSpirit";
 import { QuestBoardPanel } from "./panels/QuestBoard";
 import { StrengthPanel } from "./panels/Strength";
+import { StudyPanel } from "./panels/Study";
 import { WealthPanel } from "./panels/Wealth";
 import { WeeklyPanel } from "./panels/Weekly";
 import { Hotbar, Hud } from "./Hud";
@@ -226,6 +227,8 @@ function PanelHost() {
       return <SettingsPanel onClose={close} />;
     case "journey":
       return <JourneyPanel onClose={close} />;
+    case "study":
+      return <StudyPanel onClose={close} />;
     case "weekly":
       return <WeeklyPanel onClose={close} />;
     case "guide":
