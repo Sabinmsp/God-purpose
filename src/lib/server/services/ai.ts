@@ -1,6 +1,8 @@
 import "server-only";
 import {
   AI_LIMITS,
+  APP_PANEL_IDS,
+  type AppPanelId,
   SLASH_COMMANDS,
   type AiMemoryView,
   type AiMessageView,
@@ -22,6 +24,7 @@ import { AppError, conflict, notFound } from "../errors";
 import { getPlayer, settingsOf } from "./player";
 import { mutate, type Ctx } from "./progress";
 import { insertQuestDef } from "./quests";
+import { listCards, listNotes } from "./notes";
 import { buildState } from "./state";
 
 const MAX_MEMORIES = 100;
@@ -86,6 +89,12 @@ function snapXp(xp: number): number {
   return ALLOWED_QUEST_XP.reduce((best, v) => (Math.abs(v - xp) < Math.abs(best - xp) ? v : best), ALLOWED_QUEST_XP[0]);
 }
 
+/** Navigation suggestions: known screens only, no repeats, a few at most. */
+export function sanitizePanels(panels: readonly string[] | undefined): AppPanelId[] {
+  const known = new Set<string>(APP_PANEL_IDS);
+  return [...new Set((panels ?? []).filter((p) => known.has(p)))].slice(0, AI_LIMITS.maxPanelLinks) as AppPanelId[];
+}
+
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
 
 /**
@@ -143,12 +152,15 @@ export async function sendChat(ctx: Ctx, input: { message: string; location?: { 
   // Coordinates are rounded to ~1 km and used for this one request only; they are never stored.
   const location = input.location ? { lat: Math.round(input.location.lat * 100) / 100, lon: Math.round(input.location.lon * 100) / 100 } : null;
 
+  const [notes, cards] = await Promise.all([listNotes(ctx.sql, ctx.playerId), listCards(ctx.sql, ctx.playerId)]);
+  const study = { notes: notes.length, cards: cards.length, due: cards.filter((c) => c.dueOn <= state.now.date).length };
+
   let reply: AiReply;
   try {
     reply = await provider.reply({
       system: SYSTEM_PROMPT,
       history,
-      context: buildAiContext(state, { memories, location, restDates }),
+      context: buildAiContext(state, { memories, location, restDates, study }),
       message: SLASH_COMMANDS[input.message.trim().toLowerCase()] ?? input.message,
     });
   } catch (err) {
@@ -159,6 +171,7 @@ export async function sendChat(ctx: Ctx, input: { message: string; location?: { 
 
   const questTitles = [...state.today.quests.map((q) => q.title), ...state.questLibrary.map((q) => q.title)];
   const { missions, memories: memoryProposals } = sanitizeProposals(reply, questTitles, (memories ?? []).map((m) => m.content), memoryEnabled);
+  const panels = sanitizePanels(reply.open_panels);
   const text = reply.reply.trim().slice(0, 11000) || "I couldn't put an answer together — could you ask that another way?";
 
   return ctx.sql.begin(async (tx) => {
@@ -190,6 +203,7 @@ export async function sendChat(ctx: Ctx, input: { message: string; location?: { 
         { id: assistant.id, role: "assistant" as const, content: text, createdAt: new Date(ctx.now.getTime() + 1).toISOString() },
       ],
       proposals,
+      panels,
     };
   });
 }

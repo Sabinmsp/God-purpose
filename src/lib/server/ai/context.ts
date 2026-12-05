@@ -20,6 +20,8 @@ export function buildAiContext(
     location?: { lat: number; lon: number } | null;
     /** Full rest days in the record window; without it only the days already in the state are known. */
     restDates?: string[];
+    /** Study counts, when the caller has them. */
+    study?: { notes: number; cards: number; due: number } | null;
   },
 ): string {
   const lines: string[] = [];
@@ -59,6 +61,11 @@ export function buildAiContext(
     `Last 7 days (weekly review, counted from records): ${wk.headline}. Active on ${wk.activeDays}/7 days, ${wk.quests} quests, ${wk.xp} XP, ${wk.fourWinsDays} Four Wins day${wk.fourWinsDays === 1 ? "" : "s"}, ${wk.restDays} rest day${wk.restDays === 1 ? "" : "s"}, ${wk.workouts} workout${wk.workouts === 1 ? "" : "s"}.`,
     `Days won per pillar this week: ${PILLARS.map((p) => `${PILLAR_META[p].name} ${wk.pillarWins[p]}`).join(", ")}. Weakest pillar: ${PILLAR_META[wk.focus].name}.${wk.best ? ` Best day: ${wk.best.date} (${wk.best.xp} XP).` : ""}`,
   );
+
+  if (opts.study) {
+    const st = opts.study;
+    lines.push("", `Study (notes & quiz): ${st.notes} note${st.notes === 1 ? "" : "s"}, ${st.cards} flashcard${st.cards === 1 ? "" : "s"}, ${st.due} due for review today.`);
+  }
 
   lines.push("", "Levels and XP:");
   for (const p of PILLARS) {

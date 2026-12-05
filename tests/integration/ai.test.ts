@@ -52,6 +52,22 @@ describe("/weekly-report", () => {
   });
 });
 
+describe("guiding the player around the app", () => {
+  it("tells the AI about study cards that are due and returns only real screens as buttons", async () => {
+    provider.next = {
+      reply: "Your cards are due — a quick quiz will help.",
+      proposed_missions: [],
+      proposed_memories: [],
+      open_panels: ["study", "study", "not-a-screen" as never, "weekly", "goals", "settings"],
+    };
+    const res = await chat("What should I do next?");
+    const body = await res.json();
+    expect(provider.calls[0].context).toContain("Study (notes & quiz): 0 notes, 0 flashcards, 0 due for review today.");
+    expect(provider.calls[0].system).toContain("study: Notes & quiz");
+    expect(body.panels).toEqual(["study", "weekly", "goals"]);
+  });
+});
+
 describe("authentication and validation", () => {
   it("requires a session for every AI endpoint", async () => {
     expect((await postChat(apiRequest("/api/ai/chat", { body: { message: "hi" } }))).status).toBe(401);
