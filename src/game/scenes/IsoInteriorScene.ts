@@ -99,12 +99,6 @@ export abstract class IsoInteriorScene extends WorldScene {
     this.cameras.main.fadeIn(250, 11, 16, 48);
   }
 
-  protected fitZoom() {
-    const { width, height } = this.scale;
-    const zoom = Phaser.Math.Clamp(Math.floor(Math.min(width / 330, height / 236)), 2, 5);
-    this.cameras.main.setZoom(zoom);
-  }
-
   /** Keeps the player on the floor and out of the furniture (the room is collided in floor space). */
   private constrain() {
     const sprite = this.player.sprite;

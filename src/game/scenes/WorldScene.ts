@@ -13,6 +13,11 @@ import { DayNight } from "../systems/DayNight";
 import { burst, coinShower, fireworks, floatText, levelUpFx, pillarColor } from "../systems/effects";
 import type { InteractAction, Interactable } from "../world/village";
 
+/** Below this canvas width the world is laid out for a phone: whole place in one screen, HUD above, thumbs below. */
+export const COMPACT_WIDTH = 600;
+const COMPACT_TOP = 176;
+const COMPACT_BOTTOM = 300;
+
 const ACTIVITY_FOR: Record<Pillar, Activity> = {
   mental: "read",
   physical: "exercise",
@@ -50,6 +55,7 @@ export abstract class WorldScene extends Phaser.Scene {
     this.interactables = [];
     this.solids = this.physics.add.staticGroup();
     const { width, height } = this.buildWorld();
+    this.worldSize = { w: width, h: height };
     this.physics.world.setBounds(0, 0, width, height);
 
     const spawn = this.spawnPoint();
@@ -102,10 +108,24 @@ export abstract class WorldScene extends Phaser.Scene {
   /** Minimum world area (px) kept in view; the camera zooms by whole steps to fit it. */
   protected viewSize = { w: 420, h: 330 };
 
+  /** The whole world in pixels; on a phone the camera shows all of it at once. */
+  protected worldSize = { w: 0, h: 0 };
+
   protected fitZoom() {
     const { width, height } = this.scale;
-    const zoom = Phaser.Math.Clamp(Math.floor(Math.min(width / this.viewSize.w, height / this.viewSize.h)), 2, 5);
-    this.cameras.main.setZoom(zoom);
+    const cam = this.cameras.main;
+    if (width < COMPACT_WIDTH) {
+      // Phone: one screen shows the whole place. The camera sits between the HUD (top) and the thumb controls (bottom).
+      const top = COMPACT_TOP;
+      const bottom = COMPACT_BOTTOM;
+      const h = Math.max(120, height - top - bottom);
+      cam.setViewport(0, top, width, h);
+      const fit = { w: this.worldSize.w || this.viewSize.w, h: this.worldSize.h || this.viewSize.h };
+      cam.setZoom(Math.max(0.25, Math.floor(Math.min(width / fit.w, h / fit.h) * 100) / 100));
+      return;
+    }
+    cam.setViewport(0, 0, width, height);
+    cam.setZoom(Phaser.Math.Clamp(Math.floor(Math.min(width / this.viewSize.w, height / this.viewSize.h)), 2, 5));
   }
 
   protected addSolid(x: number, y: number, w: number, h: number) {
