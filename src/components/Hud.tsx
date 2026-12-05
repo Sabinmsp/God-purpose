@@ -14,7 +14,8 @@ import { PILLARS, PILLAR_META, type Pillar } from "@/lib/shared/pillars";
 import { localClock } from "@/lib/shared/time";
 import { UNLOCKS_BY_KEY, nextUnlocks, type UnlockDef } from "@/lib/shared/unlocks";
 import { PixelArt } from "./panels/common";
-import { Bar, PillarChip, Portrait } from "./ui";
+import { nextSteps } from "@/lib/shared/brief";
+import { Bar, PillarChip, Portrait, useBusy } from "./ui";
 
 function useDarwinClock() {
   const [clock, setClock] = useState(() => localClock());
@@ -42,14 +43,74 @@ export function Hud() {
         </div>
         <div className="pointer-events-auto flex flex-col items-end gap-1.5 lg:gap-2">
           <DateCard />
-          <NavBar />
+          <NavBar className="hidden sm:flex" />
         </div>
       </div>
+      {/* Phones: the menu is one row under the status, so it never covers the world. */}
+      <div className="pointer-events-auto absolute inset-x-2 top-[calc(7.4rem+env(safe-area-inset-top))] z-20 sm:hidden">
+        <NavBar className="justify-between" />
+      </div>
+      <PhoneStrip />
       <div className="pointer-events-none absolute inset-x-3 bottom-3 z-20 hidden items-end gap-3 pb-[env(safe-area-inset-bottom)] md:flex">
         <LocationCard />
         <CharacterBar />
       </div>
     </>
+  );
+}
+
+/** Phones only: today's wins and the next step sit under the map, so one screen shows the world and what to do in it. */
+function PhoneStrip() {
+  const s = useGameState();
+  const { act, openPanel } = useGame();
+  const { busy, run } = useBusy();
+  const q = nextSteps(s)[0];
+  const won = PILLARS.filter((p) => s.today.quests.some((x) => x.pillar === p && x.status === "done"));
+  return (
+    <div className="px-panel pointer-events-auto absolute inset-x-3 bottom-[calc(12.75rem+env(safe-area-inset-bottom))] z-20 !rounded-md p-2.5 sm:hidden" data-testid="phone-strip">
+      <div className="flex items-center gap-2">
+        <span className="font-pixel text-sm text-gold" aria-label={`${won.length} of 4 wins today`}>
+          {won.length}/4
+        </span>
+        <div className="flex gap-1" aria-hidden>
+          {PILLARS.map((p) => (
+            <span key={p} className="grid h-6 w-6 place-items-center rounded text-sm" style={{ background: won.includes(p) ? PILLAR_META[p].color : "#12183a", opacity: won.includes(p) ? 1 : 0.7 }}>
+              {PILLAR_META[p].icon}
+            </span>
+          ))}
+        </div>
+        <div className="min-w-0 flex-1 truncate text-right text-xs text-cream-dim">{s.today.fourWins ? "All four wins today 🌿" : q ? "Next step" : "Board is clear"}</div>
+      </div>
+      {q && !s.today.fourWins && (
+        <div className="mt-2 flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm font-semibold">{q.title}</div>
+            <div className="text-xs" style={{ color: PILLAR_META[q.pillar].color }}>
+              {PILLAR_META[q.pillar].name} · +{q.xp} XP
+            </div>
+          </div>
+          {q.autoOnly ? (
+            <button className="px-btn small" onClick={() => openPanel(q.pillar)}>
+              Log it
+            </button>
+          ) : (
+            <button
+              className="px-btn small"
+              disabled={busy}
+              aria-label={`Mark ${q.title} done`}
+              onClick={() =>
+                run(async () => {
+                  play("click");
+                  await act("/api/quests/complete", { dailyQuestId: q.id });
+                })
+              }
+            >
+              Done ✓
+            </button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -131,10 +192,10 @@ const MENUS = [
   ["settings", "⚙️", "Settings"],
 ] as const;
 
-function NavBar() {
+function NavBar({ className = "" }: { className?: string }) {
   const { openPanel } = useGame();
   return (
-    <nav className="flex flex-col gap-1 sm:flex-row lg:gap-1.5" aria-label="Menus">
+    <nav className={`flex flex-row gap-1 lg:gap-1.5 ${className}`} aria-label="Menus">
       <button className="px-btn secondary !h-9 !w-9 !p-0 text-lg lg:!h-11 lg:!w-11 lg:text-xl" onClick={() => (play("click"), setView("today"))} aria-label="Today view" title="Today view" data-testid="to-today">
         ◉
       </button>

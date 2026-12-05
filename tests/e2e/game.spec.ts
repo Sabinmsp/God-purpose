@@ -190,7 +190,12 @@ test("another device sees the same character, goals, balances and unlocks", asyn
   expect(s.today.quests.find((q: { title: string }) => q.title === "Read for 20 minutes").status).toBe("done");
   expect(s.goals.find((g: { linkedSource: string }) => g.linkedSource === "savings:tuition").currentValue).toBeCloseTo(1300.01);
 
-  // Mobile layout: touch joystick + action button, no horizontal scroll.
+  // Mobile layout: the whole world and today's next step share one screen.
+  await expect(page.getByTestId("phone-strip")).toBeVisible();
+  const strip = await page.getByTestId("phone-strip").boundingBox();
+  const stick = await page.getByTestId("joystick").boundingBox();
+  expect(strip!.y + strip!.height).toBeLessThanOrEqual(stick!.y + 1);
+  // Touch joystick + action button, no horizontal scroll.
   await expect(page.getByTestId("joystick")).toBeVisible();
   await expect(page.getByTestId("action-button")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

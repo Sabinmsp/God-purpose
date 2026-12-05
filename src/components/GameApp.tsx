@@ -293,7 +293,7 @@ function FocusPrompt() {
   useEffect(() => bridge.on("focus", setFocus), []);
   if (!focus || panel || dialog) return null;
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-24 z-20 flex justify-center md:bottom-28">
+    <div className="pointer-events-none absolute inset-x-0 bottom-[19.5rem] z-20 flex justify-center sm:bottom-24 md:bottom-28">
       <button
         className="px-panel font-pixel pointer-events-auto flex items-center gap-2 !rounded-md px-3 py-2 anim-pop"
         onClick={() => bridge.emit("interact")}
