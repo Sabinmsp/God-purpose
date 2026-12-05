@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useScene } from "@/client/scene";
 import { setView } from "@/client/view";
+import { bridge } from "@/game/bridge";
 import { useGame, useGameState } from "@/client/store";
 import { setLocation, useLocation } from "@/client/location";
 import type { Pixels } from "@/game/art/paint";
@@ -64,10 +66,11 @@ function PhoneStrip() {
   const s = useGameState();
   const { act, openPanel } = useGame();
   const { busy, run } = useBusy();
+  const scene = useScene();
   const q = nextSteps(s)[0];
   const won = PILLARS.filter((p) => s.today.quests.some((x) => x.pillar === p && x.status === "done"));
   return (
-    <div className="px-panel pointer-events-auto absolute inset-x-3 bottom-[calc(12.75rem+env(safe-area-inset-bottom))] z-20 !rounded-md p-2.5 sm:hidden" data-testid="phone-strip">
+    <div className={`px-panel pointer-events-auto absolute inset-x-3 ${scene === "rooms" ? "bottom-[calc(0.75rem+env(safe-area-inset-bottom))]" : "bottom-[calc(12.75rem+env(safe-area-inset-bottom))]"} z-20 !rounded-md p-2.5 sm:hidden`} data-testid="phone-strip">
       <div className="flex items-center gap-2">
         <span className="font-pixel text-sm text-gold" aria-label={`${won.length} of 4 wins today`}>
           {won.length}/4
@@ -80,6 +83,11 @@ function PhoneStrip() {
           ))}
         </div>
         <div className="min-w-0 flex-1 truncate text-right text-xs text-cream-dim">{s.today.fourWins ? "All four wins today 🌿" : q ? "Next step" : "Board is clear"}</div>
+        {scene && (
+          <button className="px-btn secondary small shrink-0" onClick={() => (play("click"), bridge.emit("go", scene === "rooms" ? "village" : "rooms"))} data-testid="switch-place">
+            {scene === "rooms" ? "🌳 Village" : "🏠 Rooms"}
+          </button>
+        )}
       </div>
       {q && !s.today.fourWins && (
         <div className="mt-2 flex items-center gap-2">

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/client/api";
 import { GameProvider, useGame, useGameState } from "@/client/store";
+import { useScene } from "@/client/scene";
 import { useView } from "@/client/view";
 import { play, startMusic } from "@/game/audio";
 import { bridge, touchInput, type Focus } from "@/game/bridge";
@@ -49,6 +50,7 @@ function Shell() {
   // The world (and its Phaser canvas) only mounts when it is on screen, so the
   // today view stays light on battery.
   const world = view === "world";
+  const overview = useScene() === "rooms";
 
   return (
     <main className="fixed inset-0 flex overflow-hidden bg-navy-950">
@@ -61,8 +63,8 @@ function Shell() {
           {state && world && (
             <>
               <Hud />
-              <FocusPrompt />
-              <TouchControls />
+              {!overview && <FocusPrompt />}
+              {!overview && <TouchControls />}
               <AiHost />
               <ReminderCard floating />
             </>

@@ -190,8 +190,13 @@ test("another device sees the same character, goals, balances and unlocks", asyn
   expect(s.today.quests.find((q: { title: string }) => q.title === "Read for 20 minutes").status).toBe("done");
   expect(s.goals.find((g: { linkedSource: string }) => g.linkedSource === "savings:tuition").currentValue).toBeCloseTo(1300.01);
 
-  // Mobile layout: the whole world and today's next step share one screen.
+  // Mobile layout: all the rooms side by side with today's next step on one screen; the joystick is for walking, so it waits in the village.
   await expect(page.getByTestId("phone-strip")).toBeVisible();
+  await expect(page.getByTestId("joystick")).toHaveCount(0);
+  await expect(page.getByTestId("switch-place")).toHaveText(/Village/);
+  await page.getByTestId("switch-place").click();
+  await expect(page.getByTestId("joystick")).toBeVisible();
+  await expect(page.getByTestId("switch-place")).toHaveText(/Rooms/);
   const strip = await page.getByTestId("phone-strip").boundingBox();
   const stick = await page.getByTestId("joystick").boundingBox();
   expect(strip!.y + strip!.height).toBeLessThanOrEqual(stick!.y + 1);

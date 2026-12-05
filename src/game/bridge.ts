@@ -40,12 +40,14 @@ type Events = {
   events: [GameEvent[]];
   "ui-blocking": [boolean];
   interact: [];
+  /** Phones: switch between the rooms overview and the village. */
+  go: ["rooms" | "village"];
   // Phaser → React
   "open-panel": [PanelId];
   focus: [Focus | null];
   dialog: [Dialog];
   position: [{ scene: SceneName; x: number; y: number; facing: "up" | "down" | "left" | "right" }];
-  scene: [SceneName];
+  scene: [SceneName | "rooms"];
   ready: [];
   /** Visible growth currently in the world (decorations, lanterns, building stages). */
   world: [{ decorations: number; lanterns: number; stages: Record<string, number> }];

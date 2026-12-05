@@ -8,7 +8,7 @@ import type { Facing } from "../objects/Actor";
 import { Npc } from "../objects/Npc";
 import { ROOMS, has, type Furniture, type RoomConfig } from "../world/interiors";
 import type { InteractAction } from "../world/village";
-import { WorldScene } from "./WorldScene";
+import { COMPACT_WIDTH, WorldScene } from "./WorldScene";
 
 const WALL_MARGIN = 0.45;
 const BODY = 0.3;
@@ -38,7 +38,7 @@ export abstract class IsoInteriorScene extends WorldScene {
 
   protected spawnPoint(): { x: number; y: number; facing: Facing } {
     const pos = bridge.state?.player.position;
-    if (this.from !== "village" && pos?.scene === this.sceneName && pos.x != null && pos.y != null) {
+    if (!this.from && pos?.scene === this.sceneName && pos.x != null && pos.y != null) {
       return { x: pos.x, y: pos.y, facing: (pos.facing as Facing) ?? "up" };
     }
     return { ...at(this.cfg.spawn), facing: "left" };
@@ -86,7 +86,9 @@ export abstract class IsoInteriorScene extends WorldScene {
       this.npcs.push(new Npc(this, { id: n.id, look: n.id, name: n.name, x: p.x, y: p.y, wander: 0, activity: n.activity }));
     }
     const exit = at(cfg.door.at);
-    this.interactables.push({ id: "door", x: exit.x, y: exit.y, r: 22, label: "Village", verb: "Exit to", action: { type: "scene", scene: "village" }, arrow: 40 });
+    // On a phone the way out leads back to the all-rooms overview.
+    const phone = this.scale.width < COMPACT_WIDTH;
+    this.interactables.push({ id: "door", x: exit.x, y: exit.y, r: 22, label: phone ? "Rooms" : "Village", verb: "Exit to", action: { type: "scene", scene: phone ? "rooms" : "village" }, arrow: 40 });
     return { width: ROOM.width, height: ROOM.height };
   }
 

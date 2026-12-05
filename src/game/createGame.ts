@@ -2,6 +2,7 @@ import * as Phaser from "phaser";
 import { BootScene } from "./scenes/BootScene";
 import { ArenaScene, BankScene, SanctuaryScene, TempleScene } from "./scenes/BuildingScenes";
 import { HomeScene } from "./scenes/HomeScene";
+import { RoomsScene } from "./scenes/RoomsScene";
 import { VillageScene } from "./scenes/VillageScene";
 
 export function createGame(parent: HTMLElement) {
@@ -17,6 +18,6 @@ export function createGame(parent: HTMLElement) {
     input: { keyboard: { capture: [] } },
     fps: { target: 60, smoothStep: true },
     banner: false,
-    scene: [BootScene, VillageScene, HomeScene, TempleScene, ArenaScene, SanctuaryScene, BankScene],
+    scene: [BootScene, RoomsScene, VillageScene, HomeScene, TempleScene, ArenaScene, SanctuaryScene, BankScene],
   });
 }

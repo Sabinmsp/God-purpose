@@ -15,8 +15,8 @@ import type { InteractAction, Interactable } from "../world/village";
 
 /** Below this canvas width the world is laid out for a phone: whole place in one screen, HUD above, thumbs below. */
 export const COMPACT_WIDTH = 600;
-const COMPACT_TOP = 176;
-const COMPACT_BOTTOM = 300;
+export const COMPACT_TOP = 176;
+export const COMPACT_BOTTOM = 300;
 
 const ACTIVITY_FOR: Record<Pillar, Activity> = {
   mental: "read",
@@ -89,6 +89,10 @@ export abstract class WorldScene extends Phaser.Scene {
       bridge.on("state", (s) => this.applyState(s)),
       bridge.on("events", (ev) => this.playEvents(ev)),
       bridge.on("interact", () => this.interact()),
+      bridge.on("go", (to) => {
+        this.player.savePosition();
+        this.scene.start(to, { from: this.sceneName });
+      }),
     );
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.teardown());
     if (bridge.state) this.applyState(bridge.state);
