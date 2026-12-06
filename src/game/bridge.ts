@@ -32,6 +32,8 @@ export interface Dialog {
   speaker: string;
   lines: string[];
   action?: { label: string; panel: PanelId };
+  /** Opens the AI chat with this pillar mentor. */
+  ask?: { label: string; mentor: "iris" | "rafa" | "hana" | "otto" };
 }
 
 type Events = {
@@ -40,12 +42,14 @@ type Events = {
   events: [GameEvent[]];
   "ui-blocking": [boolean];
   interact: [];
+  /** Phones: switch between the rooms overview and the village. */
+  go: ["rooms" | "village"];
   // Phaser → React
   "open-panel": [PanelId];
   focus: [Focus | null];
   dialog: [Dialog];
   position: [{ scene: SceneName; x: number; y: number; facing: "up" | "down" | "left" | "right" }];
-  scene: [SceneName];
+  scene: [SceneName | "rooms"];
   ready: [];
   /** Visible growth currently in the world (decorations, lanterns, building stages). */
   world: [{ decorations: number; lanterns: number; stages: Record<string, number> }];

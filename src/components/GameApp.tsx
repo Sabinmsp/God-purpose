@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/client/api";
 import { GameProvider, useGame, useGameState } from "@/client/store";
+import { wantMentor } from "@/client/mentor";
+import { useScene } from "@/client/scene";
 import { useView } from "@/client/view";
 import { play, startMusic } from "@/game/audio";
 import { bridge, touchInput, type Focus } from "@/game/bridge";
@@ -49,6 +51,7 @@ function Shell() {
   // The world (and its Phaser canvas) only mounts when it is on screen, so the
   // today view stays light on battery.
   const world = view === "world";
+  const overview = useScene() === "rooms";
 
   return (
     <main className="fixed inset-0 flex overflow-hidden bg-navy-950">
@@ -61,8 +64,8 @@ function Shell() {
           {state && world && (
             <>
               <Hud />
-              <FocusPrompt />
-              <TouchControls />
+              {!overview && <FocusPrompt />}
+              {!overview && <TouchControls />}
               <AiHost />
               <ReminderCard floating />
             </>
@@ -273,6 +276,11 @@ function DialogContent({ dialog }: { dialog: NonNullable<ReturnType<typeof useGa
         <div className="font-pixel mb-1 text-gold">{dialog.speaker}</div>
         <p className="min-h-12 text-lg leading-snug">{dialog.lines[i]}</p>
         <div className="mt-3 flex items-center justify-end gap-2">
+          {dialog.ask && (
+            <button className="px-btn" onClick={() => (wantMentor(dialog.ask!.mentor), openPanel("ai"))}>
+              {dialog.ask.label}
+            </button>
+          )}
           {dialog.action && (
             <button className="px-btn" onClick={() => openPanel(dialog.action!.panel)}>
               {dialog.action.label}

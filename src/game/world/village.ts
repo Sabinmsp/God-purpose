@@ -18,7 +18,7 @@ export interface Prop {
 
 export type InteractAction =
   | { type: "panel"; panel: PanelId }
-  | { type: "scene"; scene: SceneName }
+  | { type: "scene"; scene: SceneName | "rooms" }
   | { type: "npc"; npc: string }
   | { type: "talk"; speaker: string; lines: string[] }
   | { type: "chest" }

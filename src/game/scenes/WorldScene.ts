@@ -15,8 +15,8 @@ import type { InteractAction, Interactable } from "../world/village";
 
 /** Below this canvas width the world is laid out for a phone: whole place in one screen, HUD above, thumbs below. */
 export const COMPACT_WIDTH = 600;
-const COMPACT_TOP = 176;
-const COMPACT_BOTTOM = 300;
+export const COMPACT_TOP = 176;
+export const COMPACT_BOTTOM = 300;
 
 const ACTIVITY_FOR: Record<Pillar, Activity> = {
   mental: "read",
@@ -89,6 +89,10 @@ export abstract class WorldScene extends Phaser.Scene {
       bridge.on("state", (s) => this.applyState(s)),
       bridge.on("events", (ev) => this.playEvents(ev)),
       bridge.on("interact", () => this.interact()),
+      bridge.on("go", (to) => {
+        this.player.savePosition();
+        this.scene.start(to, { from: this.sceneName });
+      }),
     );
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.teardown());
     if (bridge.state) this.applyState(bridge.state);
@@ -312,6 +316,7 @@ export function defaultNpcDialog(id: string, name: string, s: GameState): Dialog
         speaker: name,
         lines: [`Mental level ${lvl("mental")} · ${s.today.xpToday.mental} Mental XP earned today.`, nextLine("mental")],
         action: { label: "Enter Mind Temple", panel: "mental" },
+        ask: { label: "Ask Iris (AI)", mentor: "iris" },
       };
     case "coach": {
       const b = s.body;
@@ -322,7 +327,7 @@ export function defaultNpcDialog(id: string, name: string, s: GameState): Dialog
       ];
       if (s.today.rest.physical || s.today.rest.all) lines.push("Rest day today — recovery builds strength too.");
       else lines.push(nextLine("physical"));
-      return { speaker: name, lines, action: { label: "Enter Strength Arena", panel: "physical" } };
+      return { speaker: name, lines, action: { label: "Enter Strength Arena", panel: "physical" }, ask: { label: "Ask Rafa (AI)", mentor: "rafa" } };
     }
     case "keeper":
       return {
@@ -332,6 +337,7 @@ export function defaultNpcDialog(id: string, name: string, s: GameState): Dialog
           "Rest days never break a streak here. Breathe.",
         ],
         action: { label: "Enter Sanctuary", panel: "spiritual" },
+        ask: { label: "Ask Hana (AI)", mentor: "hana" },
       };
     case "banker": {
       const t = s.savings.goals.find((g) => g.key === "tuition");
@@ -344,6 +350,7 @@ export function defaultNpcDialog(id: string, name: string, s: GameState): Dialog
           "Only balances you record count here.",
         ].filter(Boolean),
         action: { label: "Enter the Bank", panel: "financial" },
+        ask: { label: "Ask Otto (AI)", mentor: "otto" },
       };
     }
     default:

@@ -190,8 +190,13 @@ test("another device sees the same character, goals, balances and unlocks", asyn
   expect(s.today.quests.find((q: { title: string }) => q.title === "Read for 20 minutes").status).toBe("done");
   expect(s.goals.find((g: { linkedSource: string }) => g.linkedSource === "savings:tuition").currentValue).toBeCloseTo(1300.01);
 
-  // Mobile layout: the whole world and today's next step share one screen.
+  // Mobile layout: all the rooms side by side with today's next step on one screen; the joystick is for walking, so it waits in the village.
   await expect(page.getByTestId("phone-strip")).toBeVisible();
+  await expect(page.getByTestId("joystick")).toHaveCount(0);
+  await expect(page.getByTestId("switch-place")).toHaveText(/Village/);
+  await page.getByTestId("switch-place").click();
+  await expect(page.getByTestId("joystick")).toBeVisible();
+  await expect(page.getByTestId("switch-place")).toHaveText(/Rooms/);
   const strip = await page.getByTestId("phone-strip").boundingBox();
   const stick = await page.getByTestId("joystick").boundingBox();
   expect(strip!.y + strip!.height).toBeLessThanOrEqual(stick!.y + 1);
@@ -451,6 +456,34 @@ test("one-page HUD: attributes, hotbar and a wellbeing check-in that persists", 
   await expect(page.getByTestId("wellbeing").getByTestId("wellbeing-sleepMinutes")).toHaveText("7.5h");
   const after = await state(page);
   expect(after.stats.overall.totalXp).toBe(s.stats.overall.totalXp);
+});
+
+test("pillar mentors: pick Coach Rafa, see his intro, and the message goes to him", async ({ page }) => {
+  await login(page);
+  let sent: { message: string; mentor?: string } | null = null;
+  await page.route("**/api/ai/chat", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    sent = route.request().postDataJSON();
+    await route.fulfill({
+      json: {
+        ok: true,
+        messages: [
+          { id: crypto.randomUUID(), role: "user", content: sent!.message, createdAt: new Date().toISOString() },
+          { id: crypto.randomUUID(), role: "assistant", content: "PHYSICAL: one 20-minute walk today.", createdAt: new Date().toISOString() },
+        ],
+        proposals: [],
+        status: { configured: true, provider: "anthropic", model: "test", memoryEnabled: true, remainingToday: 149 },
+      },
+    });
+  });
+  await page.getByRole("button", { name: "Four Wins AI", exact: true }).click();
+  const chat = page.getByRole("dialog", { name: "Four Wins AI" });
+  await chat.getByTestId("mentor-picker").getByRole("button", { name: /Rafa/ }).click();
+  const rafa = page.getByRole("dialog", { name: "Coach Rafa" });
+  await expect(rafa.getByTestId("mentor-intro")).toContainText("Physical growth");
+  await rafa.getByRole("button", { name: "Give me a 20-minute home workout." }).click();
+  await expect(rafa.getByTestId("ai-reply")).toContainText("20-minute walk");
+  expect(sent).toMatchObject({ mentor: "rafa", message: "Give me a 20-minute home workout." });
 });
 
 test("weekly review: counts the week from recorded progress and points at the next step", async ({ page }) => {
