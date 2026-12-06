@@ -458,6 +458,34 @@ test("one-page HUD: attributes, hotbar and a wellbeing check-in that persists", 
   expect(after.stats.overall.totalXp).toBe(s.stats.overall.totalXp);
 });
 
+test("pillar mentors: pick Coach Rafa, see his intro, and the message goes to him", async ({ page }) => {
+  await login(page);
+  let sent: { message: string; mentor?: string } | null = null;
+  await page.route("**/api/ai/chat", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    sent = route.request().postDataJSON();
+    await route.fulfill({
+      json: {
+        ok: true,
+        messages: [
+          { id: crypto.randomUUID(), role: "user", content: sent!.message, createdAt: new Date().toISOString() },
+          { id: crypto.randomUUID(), role: "assistant", content: "PHYSICAL: one 20-minute walk today.", createdAt: new Date().toISOString() },
+        ],
+        proposals: [],
+        status: { configured: true, provider: "anthropic", model: "test", memoryEnabled: true, remainingToday: 149 },
+      },
+    });
+  });
+  await page.getByRole("button", { name: "Four Wins AI", exact: true }).click();
+  const chat = page.getByRole("dialog", { name: "Four Wins AI" });
+  await chat.getByTestId("mentor-picker").getByRole("button", { name: /Rafa/ }).click();
+  const rafa = page.getByRole("dialog", { name: "Coach Rafa" });
+  await expect(rafa.getByTestId("mentor-intro")).toContainText("Physical growth");
+  await rafa.getByRole("button", { name: "Give me a 20-minute home workout." }).click();
+  await expect(rafa.getByTestId("ai-reply")).toContainText("20-minute walk");
+  expect(sent).toMatchObject({ mentor: "rafa", message: "Give me a 20-minute home workout." });
+});
+
 test("weekly review: counts the week from recorded progress and points at the next step", async ({ page }) => {
   await login(page);
   await page.getByRole("button", { name: "Weekly review" }).click();

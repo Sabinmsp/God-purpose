@@ -316,6 +316,7 @@ export function defaultNpcDialog(id: string, name: string, s: GameState): Dialog
         speaker: name,
         lines: [`Mental level ${lvl("mental")} · ${s.today.xpToday.mental} Mental XP earned today.`, nextLine("mental")],
         action: { label: "Enter Mind Temple", panel: "mental" },
+        ask: { label: "Ask Iris (AI)", mentor: "iris" },
       };
     case "coach": {
       const b = s.body;
@@ -326,7 +327,7 @@ export function defaultNpcDialog(id: string, name: string, s: GameState): Dialog
       ];
       if (s.today.rest.physical || s.today.rest.all) lines.push("Rest day today — recovery builds strength too.");
       else lines.push(nextLine("physical"));
-      return { speaker: name, lines, action: { label: "Enter Strength Arena", panel: "physical" } };
+      return { speaker: name, lines, action: { label: "Enter Strength Arena", panel: "physical" }, ask: { label: "Ask Rafa (AI)", mentor: "rafa" } };
     }
     case "keeper":
       return {
@@ -336,6 +337,7 @@ export function defaultNpcDialog(id: string, name: string, s: GameState): Dialog
           "Rest days never break a streak here. Breathe.",
         ],
         action: { label: "Enter Sanctuary", panel: "spiritual" },
+        ask: { label: "Ask Hana (AI)", mentor: "hana" },
       };
     case "banker": {
       const t = s.savings.goals.find((g) => g.key === "tuition");
@@ -348,6 +350,7 @@ export function defaultNpcDialog(id: string, name: string, s: GameState): Dialog
           "Only balances you record count here.",
         ].filter(Boolean),
         action: { label: "Enter the Bank", panel: "financial" },
+        ask: { label: "Ask Otto (AI)", mentor: "otto" },
       };
     }
     default:

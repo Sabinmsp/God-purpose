@@ -77,6 +77,53 @@ export const AI_LIMITS = {
   maxPanelLinks: 3,
 };
 
+/**
+ * The four pillar mentors: AI agents that each look after one pillar of the
+ * player's growth. They live in the village's rooms and share the player's
+ * records and approved memories, but keep their own conversations.
+ */
+export const MENTORS = [
+  {
+    id: "iris",
+    name: "Librarian Iris",
+    pillar: "mental",
+    icon: "📚",
+    role: "Mind mentor",
+    focus: "learning, focus, study habits and building skills that lead to work",
+    starters: ["What should I learn this week?", "Turn my study notes into a plan.", "I can't focus. Help me."],
+  },
+  {
+    id: "rafa",
+    name: "Coach Rafa",
+    pillar: "physical",
+    icon: "💪",
+    role: "Strength mentor",
+    focus: "training, sleep, recovery, energy and building a body that lasts",
+    starters: ["Plan my training this week.", "I have no energy. What do I change?", "Give me a 20-minute home workout."],
+  },
+  {
+    id: "hana",
+    name: "Keeper Hana",
+    pillar: "spiritual",
+    icon: "🧘",
+    role: "Spirit mentor",
+    focus: "calm, reflection, gratitude, values and how the player treats themselves",
+    starters: ["Help me reflect on my week.", "I feel stuck and unmotivated.", "Give me a 5-minute reset."],
+  },
+  {
+    id: "otto",
+    name: "Banker Otto",
+    pillar: "financial",
+    icon: "💰",
+    role: "Wealth mentor",
+    focus: "earning, the job hunt, spending, saving and money habits",
+    starters: ["How do I earn money this week?", "Help me find work.", "Review my savings goals."],
+  },
+] as const;
+export type MentorId = (typeof MENTORS)[number]["id"];
+export const MENTOR_IDS = MENTORS.map((m) => m.id) as [MentorId, ...MentorId[]];
+export const MENTORS_BY_ID = Object.fromEntries(MENTORS.map((m) => [m.id, m])) as Record<MentorId, (typeof MENTORS)[number]>;
+
 // ── Request bodies ────────────────────────────────────────────────────────
 
 /** Approximate location, sent only on messages where the player ticked "share". */
@@ -88,6 +135,8 @@ export const approxLocationSchema = z.object({
 export const aiChatSchema = z.object({
   message: z.string().trim().min(1).max(AI_LIMITS.messageChars),
   location: approxLocationSchema.nullable().optional(),
+  /** Which mentor is answering; omitted or null is the all-round companion. */
+  mentor: z.enum(MENTOR_IDS).nullable().optional(),
 });
 
 export const memoryInputSchema = z.object({

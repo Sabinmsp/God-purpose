@@ -3,11 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api } from "@/client/api";
 import { useGame, useGameState } from "@/client/store";
+import { takeMentor } from "@/client/mentor";
 import { aiBot } from "@/game/art/companion";
 import { play } from "@/game/audio";
 import {
   AI_LIMITS,
   APP_PANELS,
+  MENTORS,
+  MENTORS_BY_ID,
   COACH_PRESETS,
   MEMORY_CATEGORIES,
   MEMORY_LABELS,
@@ -18,6 +21,7 @@ import {
   type AiProposalView,
   type AiStatus,
   type AppPanelId,
+  type MentorId,
   type MemoryCategory,
 } from "@/lib/shared/ai";
 import { getLocation, setLocation, useLocation } from "@/client/location";
@@ -228,6 +232,7 @@ function Message({
 
 function ChatTab({
   status,
+  mentor,
   messages,
   proposals,
   setMessages,
@@ -237,6 +242,7 @@ function ChatTab({
   onClear,
 }: {
   status: AiStatus | null;
+  mentor: MentorId | null;
   messages: AiMessageView[];
   proposals: AiProposalView[];
   setMessages: (fn: (m: AiMessageView[]) => AiMessageView[]) => void;
@@ -269,7 +275,7 @@ function ChatTab({
     try {
       const here = getLocation();
       const res = await api<{ messages: AiMessageView[]; proposals: AiProposalView[]; panels?: AppPanelId[]; status: AiStatus }>("/api/ai/chat", {
-        body: { message, location: shareLocation && here ? approximate(here.lat, here.lon) : null },
+        body: { message, ...(mentor ? { mentor } : {}), location: shareLocation && here ? approximate(here.lat, here.lon) : null },
       });
       setMessages((m) => [...m, ...res.messages]);
       setProposals((p) => [...res.proposals, ...p]);
@@ -290,7 +296,7 @@ function ChatTab({
   if (status && !status.configured) {
     return (
       <div className="space-y-3">
-        <DailyBriefCard />
+        {!mentor && <DailyBriefCard />}
         <div className="px-card p-4" data-testid="ai-not-configured">
           <p className="font-pixel mb-1 text-gold">💤 Chat is sleeping</p>
           <p className="text-sm text-cream-dim">
@@ -314,7 +320,17 @@ function ChatTab({
         {messages.slice(0, briefAt).map((m) => (
           <Message key={m.id} m={m} proposals={proposals} jumps={jumps[m.id]} onOpen={openPanel} onDecide={onDecide} />
         ))}
-        <DailyBriefCard />
+        {!mentor && <DailyBriefCard />}
+        {mentor && messages.length === 0 && !pending && (
+          <div className="px-card p-3 text-sm" data-testid="mentor-intro">
+            <p className="font-pixel mb-1" style={{ color: PILLAR_META[MENTORS_BY_ID[mentor].pillar].color }}>
+              {MENTORS_BY_ID[mentor].icon} {MENTORS_BY_ID[mentor].name}
+            </p>
+            <p className="text-cream-dim">
+              I look after your {PILLAR_META[MENTORS_BY_ID[mentor].pillar].name} growth: {MENTORS_BY_ID[mentor].focus}. I read only what you&apos;ve recorded, and I can suggest missions, but you decide what goes on your board.
+            </p>
+          </div>
+        )}
         {messages.slice(briefAt).map((m) => (
           <Message key={m.id} m={m} proposals={proposals} jumps={jumps[m.id]} onOpen={openPanel} onDecide={onDecide} />
         ))}
@@ -339,7 +355,7 @@ function ChatTab({
 
       <div className="sticky bottom-0 mt-3 bg-navy-900 pt-2">
         <div className="mb-2 flex gap-1.5 overflow-x-auto pb-1">
-          {SUGGESTED_QUESTIONS.map((q) => (
+          {(mentor ? MENTORS_BY_ID[mentor].starters : SUGGESTED_QUESTIONS).map((q) => (
             <button key={q} className="px-btn secondary small shrink-0" disabled={Boolean(pending)} onClick={() => send(q)}>
               {q}
             </button>
@@ -676,11 +692,13 @@ export function AiPanel({ onClose }: { onClose: () => void }) {
   const [proposals, setProposals] = useState<AiProposalView[]>([]);
   const [memories, setMemories] = useState<AiMemoryView[]>([]);
   const [loadError, setLoadError] = useState("");
+  // A keeper's "Ask … (AI)" button opens the chat on that mentor.
+  const [mentor, setMentor] = useState<MentorId | null>(() => takeMentor());
 
   useEffect(() => {
     let alive = true;
     Promise.all([
-      api<{ status: AiStatus; messages: AiMessageView[]; proposals: AiProposalView[] }>("/api/ai/chat"),
+      api<{ status: AiStatus; messages: AiMessageView[]; proposals: AiProposalView[] }>(`/api/ai/chat?mentor=${mentor ?? "guide"}`),
       api<{ memories: AiMemoryView[] }>("/api/ai/memories"),
     ])
       .then(([c, m]) => {
@@ -694,7 +712,14 @@ export function AiPanel({ onClose }: { onClose: () => void }) {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [mentor]);
+
+  const pickMentor = (next: MentorId | null) => {
+    if (next === mentor) return;
+    setMessages([]);
+    setProposals([]);
+    setMentor(next);
+  };
 
   const decide = useCallback(
     async (p: AiProposalView, decision: "approve" | "dismiss", repeat = false) => {
@@ -721,13 +746,33 @@ export function AiPanel({ onClose }: { onClose: () => void }) {
   );
 
   const clear = useCallback(async () => {
-    await api("/api/ai/chat", { method: "DELETE" });
+    await api(`/api/ai/chat?mentor=${mentor ?? "guide"}`, { method: "DELETE" });
     setMessages([]);
     setProposals([]);
-  }, []);
+  }, [mentor]);
 
+  const m = mentor ? MENTORS_BY_ID[mentor] : null;
   return (
-    <Sheet title="Four Wins AI" subtitle="Your Personal Guide" icon={<BotAvatar size={1} />} accent="#5ff0e0" onClose={onClose} variant="float">
+    <Sheet
+      title={m ? m.name : "Four Wins AI"}
+      subtitle={m ? `${m.role} · ${PILLAR_META[m.pillar].name}` : "Your Personal Guide"}
+      icon={m ? m.icon : <BotAvatar size={1} />}
+      accent={m ? PILLAR_META[m.pillar].color : "#5ff0e0"}
+      onClose={onClose}
+      variant="float"
+    >
+      {tab === "chat" && (
+        <div className="mb-2 flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Choose who to talk to" data-testid="mentor-picker">
+          <button className={`px-btn small shrink-0 ${mentor === null ? "" : "secondary"}`} aria-pressed={mentor === null} onClick={() => pickMentor(null)}>
+            🤖 Guide
+          </button>
+          {MENTORS.map((x) => (
+            <button key={x.id} className={`px-btn small shrink-0 ${mentor === x.id ? "" : "secondary"}`} aria-pressed={mentor === x.id} onClick={() => pickMentor(x.id)} title={`${x.role}: ${x.focus}`}>
+              {x.icon} {x.name.split(" ")[1]}
+            </button>
+          ))}
+        </div>
+      )}
       <Tabs
         tabs={[
           { id: "chat", label: "Chat" },
@@ -742,6 +787,7 @@ export function AiPanel({ onClose }: { onClose: () => void }) {
       {tab === "chat" && (
         <ChatTab
           status={status}
+          mentor={mentor}
           messages={messages}
           proposals={proposals}
           setMessages={setMessages}

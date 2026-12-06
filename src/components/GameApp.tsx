@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/client/api";
 import { GameProvider, useGame, useGameState } from "@/client/store";
+import { wantMentor } from "@/client/mentor";
 import { useScene } from "@/client/scene";
 import { useView } from "@/client/view";
 import { play, startMusic } from "@/game/audio";
@@ -275,6 +276,11 @@ function DialogContent({ dialog }: { dialog: NonNullable<ReturnType<typeof useGa
         <div className="font-pixel mb-1 text-gold">{dialog.speaker}</div>
         <p className="min-h-12 text-lg leading-snug">{dialog.lines[i]}</p>
         <div className="mt-3 flex items-center justify-end gap-2">
+          {dialog.ask && (
+            <button className="px-btn" onClick={() => (wantMentor(dialog.ask!.mentor), openPanel("ai"))}>
+              {dialog.ask.label}
+            </button>
+          )}
           {dialog.action && (
             <button className="px-btn" onClick={() => openPanel(dialog.action!.panel)}>
               {dialog.action.label}

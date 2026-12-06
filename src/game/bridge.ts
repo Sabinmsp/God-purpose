@@ -32,6 +32,8 @@ export interface Dialog {
   speaker: string;
   lines: string[];
   action?: { label: string; panel: PanelId };
+  /** Opens the AI chat with this pillar mentor. */
+  ask?: { label: string; mentor: "iris" | "rafa" | "hana" | "otto" };
 }
 
 type Events = {

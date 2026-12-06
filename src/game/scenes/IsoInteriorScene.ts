@@ -84,6 +84,8 @@ export abstract class IsoInteriorScene extends WorldScene {
     for (const n of cfg.npcs) {
       const p = at(n);
       this.npcs.push(new Npc(this, { id: n.id, look: n.id, name: n.name, x: p.x, y: p.y, wander: 0, activity: n.activity }));
+      // The keeper in each room is that pillar's AI mentor: talking opens their dialog with "Ask … (AI)".
+      this.interactables.push({ id: `npc-${n.id}`, x: p.x, y: p.y + 6, r: 26, label: n.name, verb: "Talk to", action: { type: "npc", npc: n.id }, arrow: 44 });
     }
     const exit = at(cfg.door.at);
     // On a phone the way out leads back to the all-rooms overview.
