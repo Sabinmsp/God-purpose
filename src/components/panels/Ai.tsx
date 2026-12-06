@@ -230,6 +230,21 @@ function Message({
   );
 }
 
+/** Suggestions the player's connected Claude made through the connector (they belong to no chat message). */
+function ClaudeSuggestions({ proposals, onDecide }: { proposals: AiProposalView[]; onDecide: (p: AiProposalView, decision: "approve" | "dismiss", repeat?: boolean) => Promise<void> }) {
+  const waiting = proposals.filter((p) => p.messageId === null && p.status === "pending");
+  if (waiting.length === 0) return null;
+  return (
+    <div className="px-card p-3" data-testid="claude-suggestions">
+      <p className="font-pixel mb-1 text-gold">🔗 Suggestions from Claude</p>
+      <p className="mb-2 text-xs text-cream-faint">Your connected Claude suggested these. Nothing is added until you approve.</p>
+      {waiting.map((p) => (
+        <ProposalCard key={p.id} p={p} onDecide={onDecide} />
+      ))}
+    </div>
+  );
+}
+
 function ChatTab({
   status,
   mentor,
@@ -297,6 +312,7 @@ function ChatTab({
     return (
       <div className="space-y-3">
         {!mentor && <DailyBriefCard />}
+        {!mentor && <ClaudeSuggestions proposals={proposals} onDecide={onDecide} />}
         <div className="px-card p-4" data-testid="ai-not-configured">
           <p className="font-pixel mb-1 text-gold">💤 Chat is sleeping</p>
           <p className="text-sm text-cream-dim">
@@ -321,6 +337,7 @@ function ChatTab({
           <Message key={m.id} m={m} proposals={proposals} jumps={jumps[m.id]} onOpen={openPanel} onDecide={onDecide} />
         ))}
         {!mentor && <DailyBriefCard />}
+        {!mentor && <ClaudeSuggestions proposals={proposals} onDecide={onDecide} />}
         {mentor && messages.length === 0 && !pending && (
           <div className="px-card p-3 text-sm" data-testid="mentor-intro">
             <p className="font-pixel mb-1" style={{ color: PILLAR_META[MENTORS_BY_ID[mentor].pillar].color }}>
