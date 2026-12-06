@@ -167,6 +167,14 @@ A hovering robot stands by your front path. Walk up and press **E**, click/tap i
 - **Location (optional, off by default):** turning on *location awareness* reveals a one-off **Check my location** button (browser permission, no tracking). Coordinates stay in the browser tab; the AI receives an approximate position (±1 km) only on messages where you tick the box, and it is never stored.
 - **Maps later:** `src/lib/location/places.ts` defines the `PlacesProvider` interface for nearby gyms, libraries, universities and workplaces (MapLibre or a restricted Google Maps key behind a server route).
 
+## Connect your own Claude (MCP connector)
+
+Settings → **Connect Claude** makes a private link (`/api/mcp/<secret>`) that you add to claude.ai (or the Claude desktop or phone app) as a custom connector. Claude can then read your dashboard and coach you as the four mentors: money (Otto), health (Rafa), connection with God (Hana) and mental health (Iris). See **[docs/claude-project.md](docs/claude-project.md)** for the step-by-step setup and the project prompt to paste.
+
+- **Tools:** `get_dashboard` (the same records-only `<game_data>` the in-app AI sees), `get_mentor`, `suggest_mission`, `suggest_memory`. Suggestions are sanitised like in-app ones and stored as pending. They show in Four Wins AI under **Suggestions from Claude**, and nothing changes until you approve them. At most 10 can wait at once.
+- **Security:** the link's secret is the credential. Only its SHA-256 hash is stored (`connector_tokens`). It doesn't use your session cookie, and making a new link or disconnecting stops the old one at once.
+- **Protocol:** stateless Streamable HTTP with JSON responses (`src/lib/server/mcp.ts`). It supports `initialize`, `ping`, `tools/list` and `tools/call`. GET returns 405.
+
 ## Art
 
 The village's natural ground and plants (grass, dirt roads, water, trees, bushes, rocks, bamboo) come from the

@@ -89,16 +89,16 @@ export const MENTORS = [
     pillar: "mental",
     icon: "📚",
     role: "Mind mentor",
-    focus: "learning, focus, study habits and building skills that lead to work",
-    starters: ["What should I learn this week?", "Turn my study notes into a plan.", "I can't focus. Help me."],
+    focus: "mental health (stress, mood, worry, rest for the mind), focus, learning and building skills that lead to work",
+    starters: ["I feel stressed. Help me today.", "What should I learn this week?", "I can't focus. Help me."],
   },
   {
     id: "rafa",
     name: "Coach Rafa",
     pillar: "physical",
     icon: "💪",
-    role: "Strength mentor",
-    focus: "training, sleep, recovery, energy and building a body that lasts",
+    role: "Health mentor",
+    focus: "good health: movement, training, sleep, food, water, recovery and energy",
     starters: ["Plan my training this week.", "I have no energy. What do I change?", "Give me a 20-minute home workout."],
   },
   {
@@ -107,16 +107,16 @@ export const MENTORS = [
     pillar: "spiritual",
     icon: "🧘",
     role: "Spirit mentor",
-    focus: "calm, reflection, gratitude, values and how the player treats themselves",
-    starters: ["Help me reflect on my week.", "I feel stuck and unmotivated.", "Give me a 5-minute reset."],
+    focus: "connection with God: prayer, scripture or sacred reading, worship, gratitude, reflection, values and calm",
+    starters: ["Help me pray and reflect today.", "I feel far from God. Where do I start?", "Give me a 10-minute quiet time."],
   },
   {
     id: "otto",
     name: "Banker Otto",
     pillar: "financial",
     icon: "💰",
-    role: "Wealth mentor",
-    focus: "earning, the job hunt, spending, saving and money habits",
+    role: "Money mentor",
+    focus: "money: earning, the job hunt, spending, saving, debt and money habits",
     starters: ["How do I earn money this week?", "Help me find work.", "Review my savings goals."],
   },
 ] as const;
@@ -165,7 +165,7 @@ export const APP_PANELS = [
   { id: "spiritual", label: "Spirit Sanctuary", what: "Spiritual pillar: gratitude, reflection and goals" },
   { id: "financial", label: "Wealth Kingdom Bank", what: "Financial pillar: savings vaults, income and spending" },
   { id: "profile", label: "Character sheet", what: "levels, stats and what the player has equipped" },
-  { id: "settings", label: "Settings", what: "reminders, rest days, privacy, export and account" },
+  { id: "settings", label: "Settings", what: "reminders, rest days, privacy, Connect Claude (use your own Claude as your coach), export and account" },
 ] as const;
 export type AppPanelId = (typeof APP_PANELS)[number]["id"];
 export const APP_PANEL_IDS = APP_PANELS.map((p) => p.id) as [AppPanelId, ...AppPanelId[]];

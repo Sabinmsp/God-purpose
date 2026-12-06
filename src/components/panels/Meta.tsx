@@ -12,6 +12,7 @@ import { Bar, Field, Portrait, Section, Sheet, Tabs, useBusy } from "../ui";
 import { GoalCard, GoalEditor } from "./common";
 import { RemindersSection } from "../Reminders";
 import { TwoFactorSection } from "./TwoFactor";
+import { ConnectClaudeSection } from "./ConnectClaude";
 
 const SLOT_LABEL: Record<EquipSlot, string> = { outfit: "Outfit", hat: "Headwear", aura: "Aura", companion: "Companion" };
 
@@ -357,6 +358,9 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
           </button>
         </form>
         <TwoFactorSection />
+      </Section>
+      <Section title="Connect Claude">
+        <ConnectClaudeSection />
       </Section>
       <Section title="Your data">
         <p className="mb-2 text-sm text-cream-dim">Download a full JSON backup of your quests, XP, workouts, measurements, journal, money and goals.</p>

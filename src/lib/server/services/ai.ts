@@ -129,6 +129,22 @@ export function sanitizeProposals(reply: AiReply, existingQuestTitles: string[],
   return { missions, memories };
 }
 
+/** Everything the AI is allowed to know this turn, from stored records only. */
+export async function gatherContext(ctx: Ctx) {
+  const state = await buildState(ctx);
+  const memoryEnabled = state.player.settings.aiMemory;
+  const memories = memoryEnabled ? await listMemories(ctx.sql, ctx.playerId) : null;
+  const restDates = (
+    await ctx.sql<{ local_date: string }[]>`
+      select distinct local_date from rest_days
+      where player_id = ${ctx.playerId} and scope = 'all' and local_date between ${addDays(state.now.date, -(RECORD_DAYS - 1))} and ${state.now.date}
+    `
+  ).map((r) => r.local_date);
+  const [notes, cards] = await Promise.all([listNotes(ctx.sql, ctx.playerId), listCards(ctx.sql, ctx.playerId)]);
+  const study = { notes: notes.length, cards: cards.length, due: cards.filter((c) => c.dueOn <= state.now.date).length };
+  return { state, memories, memoryEnabled, restDates, study };
+}
+
 export async function sendChat(ctx: Ctx, input: { message: string; location?: { lat: number; lon: number } | null; mentor?: MentorId | null }) {
   const mentor = input.mentor ?? null;
   const provider = getAiProvider();
@@ -142,23 +158,13 @@ export async function sendChat(ctx: Ctx, input: { message: string; location?: { 
     throw new AppError(429, "You've sent a lot of messages — give Four Wins AI a few minutes to rest.", "AI_RATE_LIMITED");
   }
 
-  const state = await buildState(ctx);
-  const memoryEnabled = state.player.settings.aiMemory;
-  const memories = memoryEnabled ? await listMemories(ctx.sql, ctx.playerId) : null;
-  const restDates = (
-    await ctx.sql<{ local_date: string }[]>`
-      select distinct local_date from rest_days
-      where player_id = ${ctx.playerId} and scope = 'all' and local_date between ${addDays(state.now.date, -(RECORD_DAYS - 1))} and ${state.now.date}
-    `
-  ).map((r) => r.local_date);
+  const { state, memories, memoryEnabled, restDates, study } = await gatherContext(ctx);
   const recent = await listMessages(ctx.sql, ctx.playerId, AI_LIMITS.historyTurns, mentor);
   const firstUser = recent.findIndex((m) => m.role === "user");
   const history: AiTurn[] = (firstUser >= 0 ? recent.slice(firstUser) : []).map((m) => ({ role: m.role, content: m.content }));
   // Coordinates are rounded to ~1 km and used for this one request only; they are never stored.
   const location = input.location ? { lat: Math.round(input.location.lat * 100) / 100, lon: Math.round(input.location.lon * 100) / 100 } : null;
 
-  const [notes, cards] = await Promise.all([listNotes(ctx.sql, ctx.playerId), listCards(ctx.sql, ctx.playerId)]);
-  const study = { notes: notes.length, cards: cards.length, due: cards.filter((c) => c.dueOn <= state.now.date).length };
 
   let reply: AiReply;
   try {
