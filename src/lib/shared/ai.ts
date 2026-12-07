@@ -164,6 +164,8 @@ export const APP_PANELS = [
   { id: "physical", label: "Strength Arena", what: "Physical pillar: training, body log and weigh-ins, recovery" },
   { id: "spiritual", label: "Spirit Sanctuary", what: "Spiritual pillar: gratitude, reflection and goals" },
   { id: "financial", label: "Wealth Kingdom Bank", what: "Financial pillar: savings vaults, income and spending" },
+  { id: "focus", label: "Research Desk", what: "a focus timer for deep work, coding or study that ends by marking a Mental mission done, plus a learning note" },
+  { id: "altar", label: "Shrine", what: "prayer timer, sacred reading (e.g. Bhagavad Gita chapter and verse) with a reflection, and three gratitude notes" },
   { id: "profile", label: "Character sheet", what: "levels, stats and what the player has equipped" },
   { id: "settings", label: "Settings", what: "reminders, rest days, privacy, Connect Claude (use your own Claude as your coach), export and account" },
 ] as const;

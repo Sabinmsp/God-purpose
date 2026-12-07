@@ -76,7 +76,7 @@ export abstract class IsoInteriorScene extends WorldScene {
         y: spot.y,
         r: f.wall ? 30 : 24,
         label: f.label,
-        verb: f.panel ? "Open" : f.activity ? "Use" : "Look",
+        verb: f.activity ? "Use" : f.panel ? "Open" : "Look",
         action: { type: "talk", speaker: f.label, lines: [] },
         arrow: 40,
       });
@@ -160,11 +160,13 @@ export abstract class IsoInteriorScene extends WorldScene {
       });
       return;
     }
-    if (f.panel) {
+    // A station plays its activity and opens the screen where the real work is logged.
+    if (f.panel && !f.activity) {
       bridge.emit("open-panel", f.panel);
       return;
     }
     if (f.activity) {
+      if (f.panel) bridge.emit("open-panel", f.panel);
       if (f.use) {
         const to = at(f.use);
         this.player.sprite.setPosition(to.x, to.y);
