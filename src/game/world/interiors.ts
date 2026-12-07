@@ -1,6 +1,7 @@
 import type { InteriorScene } from "../bridge";
 import type { Activity } from "../objects/Actor";
 import type { GameState } from "@/lib/shared/types";
+import { ROOM_UPGRADES_BY_ID, upgradeDays } from "@/lib/shared/rooms";
 import { UNLOCKS_BY_KEY } from "@/lib/shared/unlocks";
 import type { PanelId } from "../bridge";
 
@@ -9,6 +10,15 @@ export function has(s: GameState, key: string) {
   const def = UNLOCKS_BY_KEY[key];
   return def ? s.stats.pillars[def.pillar].level >= def.level : false;
 }
+
+/** True once a room upgrade's pillar has been won on enough days. */
+export function built(s: GameState, upgradeId: string) {
+  const u = ROOM_UPGRADES_BY_ID[upgradeId];
+  return u ? s.campaign.progress.pillarDays[u.pillar] >= upgradeDays(u) : false;
+}
+
+/** Whether a piece of furniture is really there yet (otherwise it is drawn as a ghost). */
+export const available = (s: GameState, f: Furniture) => (!f.unlock || has(s, f.unlock)) && (!f.upgrade || built(s, f.upgrade));
 
 export interface Furniture {
   id: string;
@@ -23,6 +33,8 @@ export interface Furniture {
   solid?: boolean;
   /** Shown as a faint ghost until this unlock is reached. */
   unlock?: string;
+  /** A room upgrade (`ROOM_UPGRADES`): a ghost until its pillar is won on enough days. */
+  upgrade?: string;
   flat?: boolean;
   /** Hangs on the right (v = 0) or left (u = 0) back wall, `z` pixels above the floor. */
   wall?: { side: "right" | "left"; z: number };
@@ -110,6 +122,9 @@ const TEMPLE: Furniture[] = [
   { id: "globe", tex: "iso-t-globe", u: 8.5, v: 3.3, du: 0.8, dv: 0.8, solid: true, label: "Globe", lines: ["It spins, a little too easily."], at: { u: 7.9, v: 3.9 } },
   { id: "counter", tex: "iso-t-counter", u: 6.4, v: 6.8, du: 2.6, dv: 0.9, solid: true, decor: true, label: "Librarian's Desk", at: { u: 7.5, v: 6.4 } },
   { id: "plant", tex: "iso-plant", u: 0.3, v: 7.0, du: 0.6, dv: 0.6, solid: true, decor: true, label: "Plant", at: { u: 1, v: 7 } },
+  { id: "up-lamp", tex: "iso-up-t-lamp", u: 2.4, v: 2.3, du: 0.5, dv: 0.5, solid: true, upgrade: "t-lamp", label: "Reading Lamp", activity: "read", at: { u: 2.6, v: 3.2 } },
+  { id: "up-coding", tex: "iso-up-t-coding", u: 5.9, v: 2.0, du: 1.8, dv: 1.0, solid: true, upgrade: "t-coding", label: "Coding Station", panel: "focus", activity: "work", at: { u: 6.8, v: 3.4 }, use: { u: 6.8, v: 3.4 } },
+  { id: "up-ailab", tex: "iso-up-t-ailab", u: 0.9, v: 5.3, du: 1.6, dv: 1.4, solid: true, upgrade: "t-ailab", label: "AI Laboratory", panel: "ai", activity: "work", at: { u: 2.9, v: 6.0 }, use: { u: 2.9, v: 6.0 } },
 ];
 
 const ARENA: Furniture[] = [
@@ -125,6 +140,9 @@ const ARENA: Furniture[] = [
   { id: "mat", tex: "iso-a-mat", u: 5.6, v: 5.4, flat: true, label: "Stretch Mat", panel: "physical", activity: "exercise", at: { u: 6.8, v: 6.2 }, use: { u: 6.8, v: 6.2 } },
   { id: "cooler", tex: "iso-a-cooler", u: 7.7, v: 0.2, du: 0.6, dv: 0.6, solid: true, label: "Water Cooler", lines: ["Cold water. Drink some."], at: { u: 7.6, v: 1.5 } },
   { id: "counter", tex: "iso-a-counter", u: 7.2, v: 6.9, du: 2.0, dv: 0.9, solid: true, decor: true, label: "Coach's Desk", at: { u: 8.2, v: 6.5 } },
+  { id: "up-kettlebells", tex: "iso-up-a-kettlebells", u: 5.7, v: 2.2, du: 0.8, dv: 0.5, solid: true, upgrade: "a-kettlebells", label: "Kettlebells", panel: "physical", activity: "exercise", at: { u: 6.1, v: 3.0 }, use: { u: 6.1, v: 3.0 } },
+  { id: "up-pullup", tex: "iso-up-a-pullup", u: 4.0, v: 6.8, du: 1.8, dv: 0.9, solid: true, upgrade: "a-pullup", label: "Pull-up Rig", panel: "physical", activity: "exercise", at: { u: 4.9, v: 6.5 }, use: { u: 4.9, v: 6.5 } },
+  { id: "up-podium", tex: "iso-up-a-podium", u: 0.6, v: 6.4, du: 1.6, dv: 1.2, solid: true, upgrade: "a-podium", label: "Champion's Podium", panel: "achievements", at: { u: 2.6, v: 6.9 } },
 ];
 
 const SANCTUARY: Furniture[] = [
@@ -141,6 +159,9 @@ const SANCTUARY: Furniture[] = [
   { id: "basin", tex: "iso-s-basin", u: 1.3, v: 4.4, du: 1.4, dv: 1.4, solid: true, label: "Water Basin", lines: ["Still water. Notice your own reflection and your breath."], at: { u: 2.9, v: 5.1 } },
   { id: "tea", tex: "iso-s-tea", u: 7.3, v: 5.9, du: 1.6, dv: 1.0, solid: true, label: "Tea Table", lines: ["Green tea, still warm. Someone is expecting you."], at: { u: 7.0, v: 5.2 } },
   { id: "lantern", tex: "iso-s-lantern", u: 1.2, v: 2.2, du: 0.7, dv: 0.7, solid: true, decor: true, label: "Stone Lantern", at: { u: 2, v: 2.5 } },
+  { id: "up-bell", tex: "iso-up-s-bell", u: 7.1, v: 0.2, du: 0.6, dv: 0.6, solid: true, upgrade: "s-bell", label: "Prayer Bell", panel: "altar", at: { u: 7.4, v: 1.4 } },
+  { id: "up-pond", tex: "iso-up-s-pond", u: 1.8, v: 6.4, du: 1.8, dv: 1.2, solid: true, upgrade: "s-pond", label: "Lotus Pond", lines: ["The lotus grows from mud and still opens clean. So can you."], at: { u: 2.7, v: 6.1 } },
+  { id: "up-tree", tex: "iso-up-s-tree", u: 5.6, v: 0.1, du: 1.0, dv: 0.9, solid: true, upgrade: "s-tree", label: "Tree of Light", lines: (s) => [`${s.campaign.progress.pillarDays.spiritual} leaves of light: one for every day you showed up for your spirit.`], at: { u: 6.1, v: 1.6 } },
 ];
 
 const BANK: Furniture[] = [
@@ -153,6 +174,9 @@ const BANK: Furniture[] = [
   { id: "bench", tex: "iso-b-bench", u: 3.6, v: 6.9, du: 2.4, dv: 0.8, solid: true, label: "Waiting Bench", lines: ["Everyone waits here eventually. The trick is what you do while you wait."], at: { u: 4.8, v: 6.4 } },
   { id: "plant", tex: "iso-plant", u: 8.4, v: 6.8, du: 0.6, dv: 0.6, solid: true, decor: true, label: "Plant", at: { u: 8.7, v: 6.5 } },
   { id: "desk", tex: "iso-desk-basic", u: 6.6, v: 0.05, du: 2, dv: 1.2, solid: true, label: "Loan Desk", lines: ["No loans here. Just the balances you recorded, kept honestly."], at: { u: 7.5, v: 2.0 } },
+  { id: "up-coins", tex: "iso-up-b-coins", u: 1.0, v: 1.4, du: 0.8, dv: 0.6, solid: true, upgrade: "b-coins", label: "Coin Stacks", panel: "financial", at: { u: 1.4, v: 2.3 } },
+  { id: "up-ticker", tex: "iso-up-b-ticker", u: 7.6, v: 4.8, du: 1.0, dv: 0.7, solid: true, upgrade: "b-ticker", label: "Market Screen", panel: "financial", at: { u: 7.6, v: 5.8 } },
+  { id: "up-gold", tex: "iso-up-b-gold", u: 0.8, v: 2.6, du: 1.4, dv: 1.0, solid: true, upgrade: "b-gold", label: "Gold Reserve", panel: "goals", at: { u: 2.6, v: 3.1 } },
 ];
 
 export const ROOMS: Record<InteriorScene, RoomConfig> = {

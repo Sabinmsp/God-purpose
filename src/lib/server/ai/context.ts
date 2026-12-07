@@ -3,10 +3,18 @@ import { ACHIEVEMENTS_BY_KEY } from "@/lib/shared/achievements";
 import type { AiMemoryView } from "@/lib/shared/ai";
 import { EVOLUTION, STAGE_NAMES, chapterFor, isFourWinsDay } from "@/lib/shared/campaign";
 import { formatAud } from "@/lib/shared/money";
-import { PILLARS, PILLAR_META } from "@/lib/shared/pillars";
+import { PILLARS, PILLAR_META, type Pillar } from "@/lib/shared/pillars";
 import { addDays, daysBetween, formatLongDate, formatShortDate } from "@/lib/shared/time";
 import type { GameState } from "@/lib/shared/types";
+import { nextRoomUpgrade, roomUpgradesBuilt } from "@/lib/shared/rooms";
 import { weeklyReview } from "@/lib/shared/weekly";
+
+/** What the pillar's room has gained so far and what comes next. */
+function roomLine(p: Pillar, days: number) {
+  const built = roomUpgradesBuilt(p, days).map((u) => u.name);
+  const next = nextRoomUpgrade(p, days);
+  return `; room: ${built.length ? built.join(", ") : "no upgrades yet"}${next ? `, next ${next.upgrade.name} in ${next.daysLeft} more day${next.daysLeft === 1 ? "" : "s"} won` : ""}`;
+}
 import { WELLBEING_FIELDS, WELLBEING_META, formatWellbeing } from "@/lib/shared/wellbeing";
 
 /**
@@ -74,7 +82,7 @@ export function buildAiContext(
   for (const p of PILLARS) {
     const st = s.stats.pillars[p];
     lines.push(
-      `- ${PILLAR_META[p].name}: level ${st.level}, ${st.xp} XP total (${st.into}/${st.needed} to next level), ${s.today.xpToday[p]} XP today (daily cap ${s.today.dailyCap}), ${s.stats.pillarStreaks[p]}-day streak, building: ${STAGE_NAMES[p][c.progress.stages[p]]} (${c.progress.pillarDays[p]} campaign days won)`,
+      `- ${PILLAR_META[p].name}: level ${st.level}, ${st.xp} XP total (${st.into}/${st.needed} to next level), ${s.today.xpToday[p]} XP today (daily cap ${s.today.dailyCap}), ${s.stats.pillarStreaks[p]}-day streak, building: ${STAGE_NAMES[p][c.progress.stages[p]]} (${c.progress.pillarDays[p]} campaign days won)${roomLine(p, c.progress.pillarDays[p])}`,
     );
   }
   lines.push(`Overall streak: ${s.stats.streak.current} days (best ${s.stats.streak.best}). Rest days don't break streaks.`);

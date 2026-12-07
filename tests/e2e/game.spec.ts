@@ -334,6 +334,9 @@ test("winning all four pillars grows the village, celebrates, and is recorded in
   const journey = page.getByRole("dialog", { name: "75-Day Journey" });
   await expect(journey.getByTestId("journey-day-number")).toHaveText("Day 1 of 75");
   await expect(journey.getByTestId("journey-fourwins")).toContainText("1 Four Wins day");
+  // Story chapter and each room's next upgrade, counted from days won.
+  await expect(journey.getByTestId("journey-chapters").locator("[aria-current=step]")).toContainText("Awakening");
+  await expect(journey.getByTestId("journey-room-mental")).toContainText("next Reading Lamp in 2 days");
   await expect(journey.getByTestId("journey-day-1")).toHaveAccessibleName("Day 1, Four Wins");
   await expect(journey.getByTestId("journey-changes")).toContainText("Victory lantern #1 lit in the plaza");
   await expect(journey.getByTestId("journey-changes")).toContainText("You evolved into Initiate");
@@ -619,6 +622,15 @@ test("room stations: the shrine's prayer timer and sacred reading, and the resea
   await expect(page.getByTestId("station-timer")).toContainText(/Focus · 50 min/);
   await page.getByTestId("station-stop").click();
   await expect(page.getByTestId("station-setup")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // A room upgrade that isn't built yet stands as a ghost and says how many days are left.
+  await page.request.post("/api/player/position", { headers: { origin }, data: { scene: "temple", x: 198, y: 154, facing: "up" } });
+  await page.reload();
+  await worldReady(page);
+  await expect(page.getByTestId("focus-prompt")).toContainText("Coding Station", { timeout: 10_000 });
+  await page.keyboard.press("e");
+  await expect(page.getByText(/Win Mental on \d+ more days? \(14 in all\) and the Coding Station appears here/)).toBeVisible();
 });
 
 test("logout ends the session on the server", async ({ page }) => {

@@ -10,7 +10,7 @@ This is an audit of the current app against the "make it feel like a game" revie
 | Character progression | ✅ Built | Titles from Four Wins days (`EVOLUTION`). Outfits, headwear, auras, companions and home furniture unlock by pillar level (`unlocks.ts`). |
 | Rooms you can walk around | ✅ Built | Five isometric interiors with keeper NPCs (`world/interiors.ts`, `IsoInteriorScene`). On a phone there's an overview of all rooms (`RoomsScene`). |
 | Interactive room objects | ✅ **Built (phase 2)** | Stations do real work. The research desk (Mind Temple and home) runs a focus timer that ends with you marking a Mental mission done. The shrine has a prayer timer, sacred reading (Bhagavad Gita by default) saved as your reflection, and gratitude notes. Arena equipment opens the workout log, and the bank's teller counter opens money. Decorative objects still show a line of text. |
-| Rooms that evolve | 🟡 Partly | Home furniture appears as you unlock it (shown as a ghost before that). The four pillar rooms look the same at stage 1 and stage 6. |
+| Rooms that evolve | ✅ **Built (phase 3)** | Each pillar room gains three upgrades, after 3, 14 and 30 days won (`ROOM_UPGRADES`, `shared/rooms.ts`). Until then they stand as ghosts that say how many days are left. The Journey and the AI know what's built and what's next. |
 | 75-day campaign | ✅ Built | Journey panel with a replay of every day, building stages and titles. |
 | Story chapters | ✅ **Built now** | Five chapters (`CHAPTERS`, `chapterFor`), shown on Today, in the Journey and in the AI's context. |
 | Daily mission board | ✅ **Built now** | "Daily Four Wins" on Today: one mission per pillar with its motto, XP, a one-tap tick, XP earned against XP on offer, and what a Four Wins day unlocks. |
@@ -42,7 +42,7 @@ Each phase ships on its own, with tests, without losing data.
 
 1. **Story and mission board.** ✅ Done in this change.
 2. **Room objects that do real things.** ✅ Done. In the Mind Temple, the research desk starts a focus timer that completes your coding or study mission. In the Arena, the stations open the workout log. In the Sanctuary, the altar opens prayer, gratitude and reflection and logs your Spirit mission. At the Bank counter you record income and savings. Each object ties to a mission that already exists.
-3. **Rooms that grow.** Each pillar room gets upgrades at building stages 2–6, the same way home furniture works now. Example: the Mind Temple's AI lab appears after 30 Mental days won. Upgrades show as ghosts with the number of days still needed.
+3. **Rooms that grow.** ✅ Done. Each pillar room gets upgrades at building stages 2–6, the same way home furniture works now. Example: the Mind Temple's AI lab appears after 30 Mental days won. Upgrades show as ghosts with the number of days still needed.
 4. **One pixel-art look.** Procedural pixel icons for the four pillars, navigation and rewards replace emoji in the HUD, the Today screen and the panels. Emoji stay only inside chat text.
 5. **Weekly boss.** Each week the boss is your weakest pillar from the weekly review (for example *The Fog of Distraction* for Mental). Win that pillar on 4 of 7 days to beat it. A beaten boss leaves a trophy in your home. Losing costs nothing.
 6. **Polish.** Building-upgrade animation in the village, haptics on mission ticks (already partly done), and a review of reduced-motion settings.

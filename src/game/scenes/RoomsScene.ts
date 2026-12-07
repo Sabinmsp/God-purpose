@@ -3,7 +3,7 @@ import type { GameState } from "@/lib/shared/types";
 import { ROOM, isoOrigin, project } from "../art/iso";
 import { bridge, INTERIOR_SCENES, type InteriorScene } from "../bridge";
 import { Npc } from "../objects/Npc";
-import { ROOMS, has, type Furniture } from "../world/interiors";
+import { ROOMS, available, type Furniture } from "../world/interiors";
 import { COMPACT_TOP, COMPACT_WIDTH } from "./WorldScene";
 
 const NAMES: Record<InteriorScene, string> = {
@@ -129,8 +129,7 @@ export class RoomsScene extends Phaser.Scene {
     const night = state.now.hour < 6 || state.now.hour >= 18;
     for (const { f, img } of this.items) {
       const tex = typeof f.tex === "string" ? f.tex : f.tex(state, night);
-      const unlocked = !f.unlock || has(state, f.unlock);
-      img.setTexture(unlocked || f.wall || f.decor ? tex : `${tex}-ghost`);
+      img.setTexture(available(state, f) || f.wall || f.decor ? tex : `${tex}-ghost`);
     }
   }
 

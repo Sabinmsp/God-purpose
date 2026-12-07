@@ -1,12 +1,13 @@
 import * as Phaser from "phaser";
 import { PILLAR_META } from "@/lib/shared/pillars";
 import type { GameState } from "@/lib/shared/types";
+import { ROOM_UPGRADES_BY_ID, upgradeDays } from "@/lib/shared/rooms";
 import { UNLOCKS_BY_KEY } from "@/lib/shared/unlocks";
 import { ROOM, isoOrigin, project, unproject } from "../art/iso";
 import { bridge, type InteriorScene } from "../bridge";
 import type { Facing } from "../objects/Actor";
 import { Npc } from "../objects/Npc";
-import { ROOMS, has, type Furniture, type RoomConfig } from "../world/interiors";
+import { ROOMS, available, built, has, type Furniture, type RoomConfig } from "../world/interiors";
 import type { InteractAction } from "../world/village";
 import { COMPACT_WIDTH, WorldScene } from "./WorldScene";
 
@@ -142,8 +143,7 @@ export abstract class IsoInteriorScene extends WorldScene {
       const img = this.items[f.id];
       if (!img) continue;
       const tex = typeof f.tex === "string" ? f.tex : f.tex(state, night);
-      const unlocked = !f.unlock || has(state, f.unlock);
-      img.setTexture(unlocked || f.wall || f.decor ? tex : `${tex}-ghost`);
+      img.setTexture(available(state, f) || f.wall || f.decor ? tex : `${tex}-ghost`);
     }
   }
 
@@ -157,6 +157,18 @@ export abstract class IsoInteriorScene extends WorldScene {
       bridge.emit("dialog", {
         speaker: f.label,
         lines: [`Not yet. Reach ${PILLAR_META[def.pillar].name} level ${def.level} to unlock the ${def.name}.`, def.description],
+      });
+      return;
+    }
+    if (f.upgrade && !built(state, f.upgrade)) {
+      const up = ROOM_UPGRADES_BY_ID[f.upgrade];
+      const left = upgradeDays(up) - state.campaign.progress.pillarDays[up.pillar];
+      bridge.emit("dialog", {
+        speaker: up.name,
+        lines: [
+          `Not built yet. Win ${PILLAR_META[up.pillar].name} on ${left} more day${left === 1 ? "" : "s"} (${upgradeDays(up)} in all) and the ${up.name} appears here.`,
+          up.description,
+        ],
       });
       return;
     }

@@ -404,3 +404,133 @@ export function buildBuildingArt(): Arts {
   keys.forEach((k, i) => (out[k] = list[i]));
   return out;
 }
+
+// ───────── Room upgrades (built as each pillar's building grows) ─────────
+
+const GREEN = { top: "#7ad9a0", left: "#4fb27c", right: "#3a8a5e" };
+const SCREEN = { top: "#1c2a44", left: "#5fd0ff", right: "#2a8ab8" };
+const GOLD = { top: "#ffe27a", left: "#e4c35a", right: "#b08a2a" };
+
+function readingLamp(): Pixels {
+  const c = new IsoCanvas(0.5, 0.5, 48);
+  c.box(0.1, 0.1, 0, 0.3, 0.3, 2, METAL);
+  c.box(0.21, 0.21, 2, 0.08, 0.08, 34, METAL);
+  c.box(0.02, 0.02, 34, 0.46, 0.46, 9, { top: "#fff1b0", left: "#f2c14e", right: "#c9942e" });
+  return c.done("iso-up-t-lamp");
+}
+
+function codingStation(): Pixels {
+  const c = new IsoCanvas(1.8, 1.0, 40);
+  for (const [u, v] of [[0.1, 0.1], [1.6, 0.1], [0.1, 0.8], [1.6, 0.8]]) c.box(u, v, 0, 0.1, 0.1, 14, METAL);
+  c.box(0, 0, 14, 1.8, 1.0, 2.5, "#2e3444");
+  for (let i = 0; i < 3; i++) {
+    c.box(0.15 + i * 0.55, 0.15, 16.5, 0.45, 0.08, 15, SCREEN);
+    c.box(0.33 + i * 0.55, 0.25, 16.5, 0.1, 0.1, 3, METAL);
+  }
+  c.box(0.6, 0.55, 16.5, 0.6, 0.25, 1, "#d9d2c0"); // keyboard
+  return c.done("iso-up-t-coding");
+}
+
+function aiLab(): Pixels {
+  const c = new IsoCanvas(1.6, 1.4, 52);
+  for (let i = 0; i < 2; i++) {
+    c.box(0.05 + i * 0.8, 0.05, 0, 0.7, 0.6, 46, "#2a2e3a");
+    for (let row = 0; row < 6; row++) {
+      c.dot(0.25 + i * 0.8, 0.65, 8 + row * 6, row % 2 ? "#7ad9a0" : "#5fd0ff");
+      c.dot(0.45 + i * 0.8, 0.65, 8 + row * 6, row % 3 ? "#f2c14e" : "#7ad9a0");
+    }
+  }
+  c.box(0.3, 0.85, 0, 1.0, 0.5, 14, "#3a3a46");
+  c.box(0.45, 0.9, 14, 0.7, 0.08, 10, { top: "#1c2a44", left: "#b48cff", right: "#7a5ad0" });
+  return c.done("iso-up-t-ailab");
+}
+
+function kettlebells(): Pixels {
+  const c = new IsoCanvas(0.8, 0.5, 14);
+  for (let i = 0; i < 3; i++) {
+    c.box(0.05 + i * 0.26, 0.12, 0, 0.22, 0.22, 7 - i, "#3a3a46");
+    c.box(0.1 + i * 0.26, 0.17, 7 - i, 0.12, 0.12, 3, METAL);
+  }
+  return c.done("iso-up-a-kettlebells");
+}
+
+function pullupRig(): Pixels {
+  const c = new IsoCanvas(1.8, 0.9, 46);
+  for (const [u, v] of [[0.05, 0.05], [1.65, 0.05], [0.05, 0.75], [1.65, 0.75]]) c.box(u, v, 0, 0.1, 0.1, 42, "#c25a5a");
+  c.box(0, 0.05, 42, 1.8, 0.1, 3, METAL);
+  c.box(0, 0.75, 42, 1.8, 0.1, 3, METAL);
+  c.box(0.6, 0.4, 24, 0.08, 0.08, 18, "#d9d2c0");
+  c.box(1.1, 0.4, 24, 0.08, 0.08, 18, "#d9d2c0");
+  c.box(0.55, 0.35, 20, 0.18, 0.18, 4, "#5e3d24");
+  c.box(1.05, 0.35, 20, 0.18, 0.18, 4, "#5e3d24");
+  return c.done("iso-up-a-pullup");
+}
+
+function podium(): Pixels {
+  const c = new IsoCanvas(1.6, 1.2, 40);
+  c.box(0.55, 0.1, 0, 0.5, 1.0, 16, GOLD);
+  c.box(0.05, 0.1, 0, 0.5, 1.0, 10, { top: "#e8eef6", left: "#b8c4d2", right: "#8a98aa" });
+  c.box(1.05, 0.1, 0, 0.5, 1.0, 7, { top: "#e0a070", left: "#c27a4a", right: "#94582e" });
+  c.box(0.7, 0.45, 16, 0.2, 0.2, 6, "#5e3d24");
+  c.box(0.62, 0.38, 22, 0.36, 0.36, 8, GOLD); // trophy cup
+  return c.done("iso-up-a-podium");
+}
+
+function prayerBell(): Pixels {
+  const c = new IsoCanvas(0.6, 0.6, 48);
+  c.box(0.05, 0.25, 0, 0.1, 0.1, 44, DARK);
+  c.box(0.45, 0.25, 0, 0.1, 0.1, 44, DARK);
+  c.box(0, 0.22, 44, 0.6, 0.16, 3, DARK);
+  c.box(0.18, 0.18, 22, 0.24, 0.24, 18, GOLD);
+  c.box(0.27, 0.27, 18, 0.06, 0.06, 4, BRASS);
+  return c.done("iso-up-s-bell");
+}
+
+function lotusPond(): Pixels {
+  const c = new IsoCanvas(1.8, 1.2, 12);
+  c.box(0, 0, 0, 1.8, 1.2, 4, { top: "#8a8478", left: "#6a6458", right: "#4e4a40" });
+  c.box(0.12, 0.12, 4, 1.56, 0.96, 0.5, { top: "#3f7fb8", left: "#2f6a9e", right: "#2f6a9e" });
+  for (const [u, v] of [[0.4, 0.3], [1.0, 0.6], [1.3, 0.25]]) {
+    c.box(u, v, 4.5, 0.3, 0.25, 0.5, GREEN);
+    c.box(u + 0.08, v + 0.06, 5, 0.14, 0.12, 3, { top: "#ffd6e8", left: "#f2a0c8", right: "#d07aa8" });
+  }
+  return c.done("iso-up-s-pond");
+}
+
+function treeOfLight(): Pixels {
+  const c = new IsoCanvas(1.0, 1.0, 64);
+  c.box(0.1, 0.1, 0, 0.8, 0.8, 5, { top: "#8a8478", left: "#6a6458", right: "#4e4a40" });
+  c.box(0.42, 0.42, 5, 0.16, 0.16, 26, "#8a5a36");
+  c.box(0.05, 0.05, 28, 0.9, 0.9, 16, { top: "#b8f0d0", left: "#7ad9a0", right: "#4fb27c" });
+  c.box(0.2, 0.2, 44, 0.6, 0.6, 12, { top: "#d8fff0", left: "#9ae8c0", right: "#6fc49a" });
+  for (const [u, v, z] of [[0.1, 0.9, 34], [0.9, 0.3, 38], [0.5, 0.95, 46], [0.85, 0.85, 30]]) c.dot(u, v, z, "#fff1b0");
+  return c.done("iso-up-s-tree");
+}
+
+function coinStacks(): Pixels {
+  const c = new IsoCanvas(0.8, 0.6, 20);
+  [6, 12, 9, 15].forEach((h, i) => c.box(0.05 + (i % 2) * 0.38, 0.05 + Math.floor(i / 2) * 0.28, 0, 0.3, 0.24, h, GOLD));
+  return c.done("iso-up-b-coins");
+}
+
+function marketScreen(): Pixels {
+  const c = new IsoCanvas(1.0, 0.7, 50);
+  c.box(0.4, 0.3, 0, 0.2, 0.2, 22, METAL);
+  c.box(0.05, 0.25, 22, 0.9, 0.1, 24, { top: "#1c2a44", left: "#0f1a2e", right: "#2a8ab8" });
+  for (let i = 0; i < 5; i++) c.dot(0.15 + i * 0.16, 0.36, 28 + ((i * 7) % 12), i % 2 ? "#7ad9a0" : "#5fd0ff");
+  return c.done("iso-up-b-ticker");
+}
+
+function goldReserve(): Pixels {
+  const c = new IsoCanvas(1.4, 1.0, 30);
+  c.box(0, 0, 0, 1.4, 1.0, 10, "#3a3a46");
+  for (let row = 0; row < 3; row++) for (let i = 0; i < 3 - row; i++) c.box(0.15 + i * 0.4 + row * 0.2, 0.25, 10 + row * 5, 0.35, 0.5, 5, GOLD);
+  return c.done("iso-up-b-gold");
+}
+
+/** The upgrade sprites, by key (`iso-up-<id>`). */
+export function buildUpgradeArt(): Arts {
+  const list = [readingLamp(), codingStation(), aiLab(), kettlebells(), pullupRig(), podium(), prayerBell(), lotusPond(), treeOfLight(), coinStacks(), marketScreen(), goldReserve()];
+  const keys = ["t-lamp", "t-coding", "t-ailab", "a-kettlebells", "a-pullup", "a-podium", "s-bell", "s-pond", "s-tree", "b-coins", "b-ticker", "b-gold"];
+  return Object.fromEntries(keys.map((k, i) => [`iso-up-${k}`, list[i]]));
+}
