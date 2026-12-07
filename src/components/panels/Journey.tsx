@@ -20,7 +20,8 @@ import {
   type CampaignDay,
 } from "@/lib/shared/campaign";
 import { carStage, formatAud } from "@/lib/shared/money";
-import { PILLARS, PILLAR_META } from "@/lib/shared/pillars";
+import { nextRoomUpgrade, roomUpgradesBuilt } from "@/lib/shared/rooms";
+import { PILLARS, PILLAR_META, type Pillar } from "@/lib/shared/pillars";
 import { formatLongDate } from "@/lib/shared/time";
 import { UNLOCKS_BY_KEY } from "@/lib/shared/unlocks";
 import { Bar, Empty, Section, Sheet, Tabs } from "../ui";
@@ -294,6 +295,7 @@ export function JourneyPanel({ onClose }: { onClose: () => void }) {
                 <p className="mt-1 text-xs text-cream-faint">
                   {days} day{days === 1 ? "" : "s"} won{next ? ` · ${next.remaining} more → ${next.name}` : " · fully evolved"}
                 </p>
+                <RoomUpgrades pillar={p} days={days} />
               </li>
             );
           })}
@@ -350,5 +352,22 @@ function Chapters({ day, total }: { day: number; total: number }) {
         );
       })}
     </ol>
+  );
+}
+
+/** The room inside each building: upgrades built so far and the next one to come. */
+function RoomUpgrades({ pillar, days }: { pillar: Pillar; days: number }) {
+  const builtList = roomUpgradesBuilt(pillar, days);
+  const next = nextRoomUpgrade(pillar, days);
+  return (
+    <p className="mt-1 text-xs text-cream-dim" data-testid={`journey-room-${pillar}`}>
+      Room: {builtList.length ? builtList.map((u) => u.name).join(", ") : "nothing added yet"}
+      {next && (
+        <span className="text-cream-faint">
+          {" "}
+          · next {next.upgrade.name} in {next.daysLeft} day{next.daysLeft === 1 ? "" : "s"}
+        </span>
+      )}
+    </p>
   );
 }
