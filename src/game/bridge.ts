@@ -14,6 +14,8 @@ export type PanelId =
   | "journey"
   | "weekly"
   | "study"
+  | "focus"
+  | "altar"
   | "ai";
 
 /** Every explorable scene: the village and the isometric interiors you can walk into. */

@@ -573,6 +573,54 @@ test("the four pillar buildings open as interiors you can walk around in", async
   }
 });
 
+test("room stations: the shrine's prayer timer and sacred reading, and the research desk, complete real missions", async ({ page }) => {
+  await login(page);
+  const origin = new URL(page.url()).origin;
+  const before = await state(page);
+  const meditate = before.today.quests.find((q: { title: string }) => q.title === "Meditate for 10 minutes");
+  // Earlier tests may have won it already; start from an open mission.
+  if (meditate.status === "done") await page.request.post("/api/quests/undo", { headers: { origin }, data: { dailyQuestId: meditate.id } });
+  // A prayer session that has already run its course (the timer lives in this browser only).
+  await page.evaluate((id) => localStorage.setItem("fw-station-session", JSON.stringify({ pillar: "spiritual", questId: id, minutes: 5, endsAt: Date.now() - 1000 })), meditate.id);
+
+  // Stand at the shrine in the Spirit Sanctuary and use it.
+  await page.request.post("/api/player/position", { headers: { origin }, data: { scene: "sanctuary", x: 189, y: 120, facing: "up" } });
+  await page.reload();
+  await worldReady(page);
+  await expect(page.getByTestId("focus-prompt")).toContainText("Shrine", { timeout: 10_000 });
+  await page.keyboard.press("e");
+  await expect(page.getByRole("heading", { name: "Shrine" })).toBeVisible();
+  await expect(page.getByTestId("station-timer")).toContainText("Session complete");
+  await page.getByTestId("station-mark-done").click();
+  await expect(page.getByTestId("station-setup")).toBeVisible();
+  expect((await state(page)).today.quests.find((q: { id: string }) => q.id === meditate.id).status).toBe("done");
+
+  // Sacred reading is saved as today's reflection, which completes "Evening reflection".
+  await page.getByRole("tab", { name: "Reading" }).click();
+  const reading = page.getByTestId("sacred-reading");
+  await reading.getByLabel("Chapter").fill("2");
+  await reading.getByLabel("Verse").fill("47");
+  await reading.getByLabel("What does it say to me today?").fill("Do the work and let go of the result.");
+  await reading.getByRole("button", { name: /Save reading/ }).click();
+  await expect(reading.getByLabel("Verse")).toHaveValue("48");
+  const after = await state(page);
+  expect(after.today.journal.map((j: { body: string }) => j.body)).toContain("Bhagavad Gita 2.47: Do the work and let go of the result.");
+  expect(after.today.quests.find((q: { title: string }) => q.title === "Evening reflection").status).toBe("done");
+  await page.keyboard.press("Escape");
+
+  // The research desk in the Mind Temple opens a focus session for a Mental mission.
+  await page.request.post("/api/player/position", { headers: { origin }, data: { scene: "temple", x: 173, y: 178, facing: "up" } });
+  await page.reload();
+  await worldReady(page);
+  await expect(page.getByTestId("focus-prompt")).toContainText("Research Desk", { timeout: 10_000 });
+  await page.keyboard.press("e");
+  await expect(page.getByRole("heading", { name: "Research Desk" })).toBeVisible();
+  await page.getByTestId("station-start").click();
+  await expect(page.getByTestId("station-timer")).toContainText(/Focus · 50 min/);
+  await page.getByTestId("station-stop").click();
+  await expect(page.getByTestId("station-setup")).toBeVisible();
+});
+
 test("logout ends the session on the server", async ({ page }) => {
   await login(page);
   await page.getByRole("button", { name: "Settings" }).click();

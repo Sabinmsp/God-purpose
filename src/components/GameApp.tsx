@@ -13,6 +13,7 @@ import { EVOLUTION, STAGE_NAMES } from "@/lib/shared/campaign";
 import { formatAud } from "@/lib/shared/money";
 import { PILLARS, PILLAR_META } from "@/lib/shared/pillars";
 import { UNLOCKS_BY_KEY } from "@/lib/shared/unlocks";
+import { AltarPanel, FocusPanel } from "./panels/Stations";
 import { AiPanel } from "./panels/Ai";
 import { JourneyPanel } from "./panels/Journey";
 import { AchievementsPanel, GoalsPanel, GuidePanel, ProfilePanel, SettingsPanel } from "./panels/Meta";
@@ -236,6 +237,10 @@ function PanelHost() {
       return <WeeklyPanel onClose={close} />;
     case "guide":
       return <GuidePanel onClose={close} />;
+    case "focus":
+      return <FocusPanel onClose={close} />;
+    case "altar":
+      return <AltarPanel onClose={close} />;
     default:
       return null;
   }

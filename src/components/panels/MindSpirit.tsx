@@ -23,7 +23,7 @@ function Entries({ kind }: { kind: JournalEntryView["kind"] }) {
   );
 }
 
-function JournalBox({ kind, label, placeholder, cta }: { kind: JournalEntryView["kind"]; label: string; placeholder: string; cta: string }) {
+export function JournalBox({ kind, label, placeholder, cta }: { kind: JournalEntryView["kind"]; label: string; placeholder: string; cta: string }) {
   const { act } = useGame();
   const { busy, run } = useBusy();
   const [text, setText] = useState("");
@@ -83,7 +83,7 @@ export function MindPanel({ onClose }: { onClose: () => void }) {
   );
 }
 
-function GratitudeForm() {
+export function GratitudeForm() {
   const { act } = useGame();
   const s = useGameState();
   const { busy, run } = useBusy();
