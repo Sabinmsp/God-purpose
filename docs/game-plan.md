@@ -1,0 +1,50 @@
+# Four Wins: from habit tracker to RPG
+
+This is an audit of the current app against the "make it feel like a game" review, and the order we're building the rest in. The rule throughout: **rewards come only from real recorded effort, and progress is never taken away.**
+
+## 1. Audit: what's already built
+
+| Review point | Status | Where it lives |
+|---|---|---|
+| Village evolves with real life | ✅ Built | Each pillar building has 6 stages, reached after 0, 3, 7, 14, 30 and 50 days won (`STAGE_THRESHOLDS`, `campaign.ts`). Every won day also adds decorations to that district (`world/growth.ts`). |
+| Character progression | ✅ Built | Titles from Four Wins days (`EVOLUTION`). Outfits, headwear, auras, companions and home furniture unlock by pillar level (`unlocks.ts`). |
+| Rooms you can walk around | ✅ Built | Five isometric interiors with keeper NPCs (`world/interiors.ts`, `IsoInteriorScene`). On a phone there's an overview of all rooms (`RoomsScene`). |
+| Interactive room objects | 🟡 Partly | Objects open panels (wardrobe → profile, learning board → Mental) or play an activity (read, train, meditate, sleep). Most objects in the pillar rooms only show a line of text and record nothing. |
+| Rooms that evolve | 🟡 Partly | Home furniture appears as you unlock it (shown as a ghost before that). The four pillar rooms look the same at stage 1 and stage 6. |
+| 75-day campaign | ✅ Built | Journey panel with a replay of every day, building stages and titles. |
+| Story chapters | ✅ **Built now** | Five chapters (`CHAPTERS`, `chapterFor`), shown on Today, in the Journey and in the AI's context. |
+| Daily mission board | ✅ **Built now** | "Daily Four Wins" on Today: one mission per pillar with its motto, XP, a one-tap tick, XP earned against XP on offer, and what a Four Wins day unlocks. |
+| Rest without punishment | ✅ Built | Rest days and "skip — no penalty". Streaks bridge rest days. Earned XP and stages are never removed. |
+| AI mentor | ✅ Built | A companion plus four pillar mentors (Iris, Rafa, Hana, Otto) in the rooms. Weekly report, memory you approve, and missions only after you approve them. Works without an AI key. Your own Claude connects through the MCP connector. |
+| Mobile layout | ✅ Built | Calm Today app (Today / Progress / AI / World), a world that fits one screen, and the rooms overview. |
+| Consistent pixel-art icons | ❌ Missing | The HUD and Today screen still use emoji for pillars and some buttons. |
+| Weekly boss challenges | ❌ Missing | — |
+| Currency and skill trees | ❌ Not planned yet | These risk rewarding screen taps instead of real effort. Revisit after the phases below. |
+
+## 2. Architecture in one picture
+
+```
+Phone / browser
+  ├─ React (src/components)  Today app, panels, HUD ──┐
+  └─ Phaser (src/game)       village, rooms, art   ───┤ bridge.ts (events)
+                                                      │
+Next.js API routes (src/app/api)  ← session cookie, same-origin checks
+  └─ services (src/lib/server/services)  quests, campaign, money, AI, connector
+       └─ Postgres (db/migrations)  the only source of truth
+Shared rules (src/lib/shared)  XP, stages, chapters, weekly review: used by both sides
+AI (src/lib/server/ai)  prompt + <game_data> context → proposals that wait for approval
+Claude connector (/api/mcp/<secret>)  read + suggest only
+```
+
+## 3. Phases
+
+Each phase ships on its own, with tests, without losing data.
+
+1. **Story and mission board.** ✅ Done in this change.
+2. **Room objects that do real things.** In the Mind Temple, the research desk starts a focus timer that completes your coding or study mission. In the Arena, the stations open the workout log. In the Sanctuary, the altar opens prayer, gratitude and reflection and logs your Spirit mission. At the Bank counter you record income and savings. Each object ties to a mission that already exists.
+3. **Rooms that grow.** Each pillar room gets upgrades at building stages 2–6, the same way home furniture works now. Example: the Mind Temple's AI lab appears after 30 Mental days won. Upgrades show as ghosts with the number of days still needed.
+4. **One pixel-art look.** Procedural pixel icons for the four pillars, navigation and rewards replace emoji in the HUD, the Today screen and the panels. Emoji stay only inside chat text.
+5. **Weekly boss.** Each week the boss is your weakest pillar from the weekly review (for example *The Fog of Distraction* for Mental). Win that pillar on 4 of 7 days to beat it. A beaten boss leaves a trophy in your home. Losing costs nothing.
+6. **Polish.** Building-upgrade animation in the village, haptics on mission ticks (already partly done), and a review of reduced-motion settings.
+
+**Design principle:** don't just track your life — build a world that grows as you grow.

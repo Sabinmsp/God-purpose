@@ -3,7 +3,7 @@ export type Pillar = (typeof PILLARS)[number];
 
 export const PILLAR_META: Record<
   Pillar,
-  { name: string; world: string; icon: string; color: string; soft: string; blurb: string }
+  { name: string; world: string; icon: string; color: string; soft: string; blurb: string; /** The pillar's line on the daily mission board. */ motto: string }
 > = {
   mental: {
     name: "Mental",
@@ -12,6 +12,7 @@ export const PILLAR_META: Record<
     color: "#8f7cf0",
     soft: "#2c2550",
     blurb: "Mindset, focus, discipline, learning",
+    motto: "Build your future",
   },
   physical: {
     name: "Physical",
@@ -20,6 +21,7 @@ export const PILLAR_META: Record<
     color: "#e0794f",
     soft: "#4a2418",
     blurb: "Training, body, sleep, nutrition",
+    motto: "Forge your strength",
   },
   spiritual: {
     name: "Spiritual",
@@ -28,6 +30,7 @@ export const PILLAR_META: Record<
     color: "#5fc4a4",
     soft: "#163a33",
     blurb: "Reflection, gratitude, meditation, peace",
+    motto: "Feed your spirit",
   },
   financial: {
     name: "Financial",
@@ -36,6 +39,7 @@ export const PILLAR_META: Record<
     color: "#f2c14e",
     soft: "#40330f",
     blurb: "Savings, budgeting, financial freedom",
+    motto: "Build your freedom",
   },
 };
 

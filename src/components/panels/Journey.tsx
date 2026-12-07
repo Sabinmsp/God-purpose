@@ -8,9 +8,11 @@ import { renderVillage, type SnapshotState } from "@/game/snapshot";
 import { worldStages } from "@/game/world/growth";
 import { ACHIEVEMENTS_BY_KEY } from "@/lib/shared/achievements";
 import {
+  CHAPTERS,
   DECORATION_NAMES,
   EVOLUTION,
   STAGE_NAMES,
+  chapterFor,
   isFourWinsDay,
   nextStage,
   progressOn,
@@ -266,6 +268,7 @@ export function JourneyPanel({ onClose }: { onClose: () => void }) {
           </div>
         </div>
         <Bar value={Math.max(0, Math.min(c.dayNumber, c.totalDays)) / c.totalDays} className="mt-2" label="Campaign progress" />
+        <Chapters day={c.dayNumber} total={c.totalDays} />
         <p className="mt-2 text-sm">
           <span className="text-gold">{tier.title}</span>
           <span className="text-cream-dim">
@@ -320,5 +323,32 @@ export function JourneyPanel({ onClose }: { onClose: () => void }) {
       )}
       {tab === "compare" && <BeforeAfter />}
     </Sheet>
+  );
+}
+
+/** The five story chapters, with the current one highlighted. */
+function Chapters({ day, total }: { day: number; total: number }) {
+  const now = day >= 1 && day <= total ? chapterFor(day, total).index : day > total ? CHAPTERS.length : -1;
+  return (
+    <ol className="mt-3 grid grid-cols-5 gap-1" data-testid="journey-chapters" aria-label="Story chapters">
+      {CHAPTERS.map((ch, i) => {
+        const span = chapterFor(Math.floor((i * total) / CHAPTERS.length) + 1, total);
+        const state = i < now ? "done" : i === now ? "now" : "later";
+        return (
+          <li
+            key={ch.numeral}
+            aria-current={state === "now" ? "step" : undefined}
+            className={`rounded border-2 px-1 py-1.5 text-center ${state === "now" ? "border-gold bg-gold/10" : state === "done" ? "border-[#04061a] bg-navy-700" : "border-[#04061a] opacity-60"}`}
+            title={`${ch.title}: ${ch.tagline}`}
+          >
+            <div className={`font-pixel text-sm ${state === "now" ? "text-gold" : "text-cream-dim"}`}>{state === "done" ? "✓" : ch.numeral}</div>
+            <div className="text-[10px] leading-tight text-cream-dim [overflow-wrap:anywhere]">{ch.short}</div>
+            <div className="text-[10px] text-cream-faint">
+              {span.firstDay}–{span.lastDay}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
