@@ -14,6 +14,7 @@ import { RemindersSection } from "../Reminders";
 import { TwoFactorSection } from "./TwoFactor";
 import { ConnectClaudeSection } from "./ConnectClaude";
 import { PillarIcon } from "@/components/PixelIcon";
+import { haptic, hapticsOn, HAPTICS, setHaptics } from "@/client/haptics";
 
 const SLOT_LABEL: Record<EquipSlot, string> = { outfit: "Outfit", hat: "Headwear", aura: "Aura", companion: "Companion" };
 
@@ -233,6 +234,26 @@ export function AchievementsPanel({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** Phones only, and per device: a short buzz when a win is recorded. */
+function VibrationToggle() {
+  const [on, setOn] = useState(hapticsOn);
+  if (typeof navigator === "undefined" || !("vibrate" in navigator)) return null;
+  return (
+    <button
+      className="px-btn secondary w-full !justify-start"
+      aria-pressed={on}
+      onClick={() => {
+        setHaptics(!on);
+        setOn(!on);
+        if (!on) haptic(HAPTICS.win);
+      }}
+      data-testid="vibration-toggle"
+    >
+      {on ? "📳 Vibration on this phone: on" : "📳 Vibration on this phone: off"}
+    </button>
+  );
+}
+
 export function SettingsPanel({ onClose }: { onClose: () => void }) {
   const s = useGameState();
   const { act, toast } = useGame();
@@ -286,6 +307,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
               {label}
             </button>
           ))}
+          <VibrationToggle />
           <button
             className="px-btn secondary w-full !justify-start"
             disabled={busy}

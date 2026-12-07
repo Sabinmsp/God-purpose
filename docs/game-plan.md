@@ -18,7 +18,8 @@ This is an audit of the current app against the "make it feel like a game" revie
 | AI mentor | ✅ Built | A companion plus four pillar mentors (Iris, Rafa, Hana, Otto) in the rooms. Weekly report, memory you approve, and missions only after you approve them. Works without an AI key. Your own Claude connects through the MCP connector. |
 | Mobile layout | ✅ Built | Calm Today app (Today / Progress / AI / World), a world that fits one screen, and the rooms overview. |
 | Consistent pixel-art icons | ✅ **Built (phase 4)** | One set of 12×12 pixel icons (`components/PixelIcon.tsx`) for the four pillars, the streak, the menus and panel headers, used in the HUD, the Today screen and the panels. Emoji stay only in chat text and short text lines. |
-| Weekly boss challenges | ❌ Missing | — |
+| Weekly boss challenges | ✅ **Built (phase 5)** | Each Monday the boss is last week's weakest pillar (`shared/boss.ts`): *The Fog of Distraction*, *The Couch Golem*, *The Restless Shadow* or *The Impulse Imp*. Win that pillar on 4 of 7 days to beat it; rest days lower the bar. Shown on Today, in the weekly review and the desktop side panel; beaten bosses fill a plaque above the bed at home. Worked out from recorded missions, so nothing new is stored. |
+| A village you can see | ✅ **Built** | The world fills the phone screen and starts close up on your character, with zoom buttons, pinch, mouse wheel and a whole-map button (`game/camera.ts`). Rooms are centred on desktop, and the phone's rooms overview shows one room per row and scrolls. |
 | Currency and skill trees | ❌ Not planned yet | These risk rewarding screen taps instead of real effort. Revisit after the phases below. |
 
 ## 2. Architecture in one picture
@@ -44,7 +45,7 @@ Each phase ships on its own, with tests, without losing data.
 2. **Room objects that do real things.** ✅ Done. In the Mind Temple, the research desk starts a focus timer that completes your coding or study mission. In the Arena, the stations open the workout log. In the Sanctuary, the altar opens prayer, gratitude and reflection and logs your Spirit mission. At the Bank counter you record income and savings. Each object ties to a mission that already exists.
 3. **Rooms that grow.** ✅ Done. Each pillar room gets upgrades at building stages 2–6, the same way home furniture works now. Example: the Mind Temple's AI lab appears after 30 Mental days won. Upgrades show as ghosts with the number of days still needed.
 4. **One pixel-art look.** ✅ Done. Procedural pixel icons for the four pillars, navigation and rewards replace emoji in the HUD, the Today screen and the panels. Emoji stay only inside chat text.
-5. **Weekly boss.** Each week the boss is your weakest pillar from the weekly review (for example *The Fog of Distraction* for Mental). Win that pillar on 4 of 7 days to beat it. A beaten boss leaves a trophy in your home. Losing costs nothing.
-6. **Polish.** Building-upgrade animation in the village, haptics on mission ticks (already partly done), and a review of reduced-motion settings.
+5. **Weekly boss.** ✅ Done. Each week the boss is your weakest pillar from the weekly review (for example *The Fog of Distraction* for Mental). Win that pillar on 4 of 7 days to beat it. A beaten boss leaves a trophy in your home. Losing costs nothing.
+6. **Polish.** ✅ Done. A building upgrade pans the camera to the building, which rises out of a puff of dust; upgrades earned while you were on the Today screen play the next time you open the village. Short vibrations for a ticked mission, a pillar won, a Four Wins day and a beaten boss, with an on/off switch per phone in Settings. The world's effects now follow the phone's own reduce-motion setting as well as the in-game one.
 
 **Design principle:** don't just track your life — build a world that grows as you grow.

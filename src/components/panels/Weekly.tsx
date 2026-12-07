@@ -6,6 +6,7 @@ import { PILLARS, PILLAR_META } from "@/lib/shared/pillars";
 import { weeklyReview } from "@/lib/shared/weekly";
 import { Bar, Section, Sheet } from "../ui";
 import { PillarIcon, PixelIcon } from "@/components/PixelIcon";
+import { BossCard } from "../Boss";
 
 const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const dayName = (date: string) => DAY[new Date(`${date}T00:00:00Z`).getUTCDay()];
@@ -36,6 +37,10 @@ export function WeeklyPanel({ onClose }: { onClose: () => void }) {
             <div className="text-xs text-cream-dim">Four Wins days</div>
           </div>
         </div>
+      </div>
+
+      <div className="mb-4">
+        <BossCard className="px-card" />
       </div>
 
       <Section title="Day by day">

@@ -125,7 +125,8 @@ export class Player extends Actor {
     const art = playerArt(this.scene, state);
     this.fallbackKey = art.classic;
     if (art.main !== this.textureKey) this.setTextureKey(art.main);
-    this.reducedMotion = state.player.settings.reducedMotion;
+    // The in-game setting or the device's own "reduce motion" preference: either one calms the world's effects.
+    this.reducedMotion = state.player.settings.reducedMotion || (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true);
     this.applyEvolution(state.campaign.progress.tier);
 
     const aura = state.player.equipped.aura;

@@ -319,6 +319,31 @@ export function isoTrophies(n: number): Pixels {
   );
 }
 
+/** Above the bed at home: a plaque with one small trophy for each weekly boss beaten. */
+export function isoBossShelf(n: number): Pixels {
+  return wallSprite(
+    "right",
+    34,
+    22,
+    (r) => {
+      r(0, 0, 34, 22, "#3a2a1a");
+      r(1, 1, 32, 20, "#5a3f7a");
+      r(0, 6, 34, 2, "#3a2a1a");
+      // A banner strip with a tiny skull-shaped badge.
+      r(13, 16, 8, 4, "#d9d2c0");
+      r(14, 17, 2, 1, "#3a2a1a");
+      r(18, 17, 2, 1, "#3a2a1a");
+      const cups = ["#f2c14e", "#d9d2c0", "#e0794f", "#8fd3ff", "#f2c14e", "#b49be8"];
+      for (let i = 0; i < Math.min(n, 6); i++) {
+        const a = 3 + i * 5;
+        r(a, 10, 4, 4, cups[i]);
+        r(a + 1, 8, 2, 2, cups[i]);
+      }
+    },
+    `iso-boss-shelf-${n}`,
+  );
+}
+
 export function isoDoor(): Pixels {
   return wallSprite(
     "right",

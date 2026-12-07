@@ -10,11 +10,13 @@ import { EVOLUTION, chapterFor } from "@/lib/shared/campaign";
 import { PILLARS, PILLAR_META, type Pillar } from "@/lib/shared/pillars";
 import type { DailyQuest } from "@/lib/shared/types";
 import { AiPanel } from "./panels/Ai";
+import { BossCard } from "./Boss";
 import { WellbeingCard } from "./panels/Wellbeing";
 import { AUTO_HINT, QuestRow } from "./quests";
 import { ReminderCard } from "./Reminders";
 import { Bar, useBusy } from "./ui";
 import { PillarIcon, PixelIcon } from "@/components/PixelIcon";
+import { haptic, HAPTICS } from "@/client/haptics";
 
 type Tab = "today" | "progress";
 
@@ -188,6 +190,7 @@ function TodayScreen() {
         </ul>
         <BoardFooter />
       </section>
+      <BossCard />
       <ReminderCard />
     </div>
   );
@@ -373,7 +376,7 @@ function NextStep() {
   }, [endsAt]);
   const left = endsAt === null ? null : Math.max(0, Math.ceil((endsAt - now) / 1000));
   useEffect(() => {
-    if (left === 0) navigator.vibrate?.(200);
+    if (left === 0) haptic(HAPTICS.timer);
   }, [left]);
 
   if (s.today.fourWins || !q) {

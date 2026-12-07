@@ -6,6 +6,7 @@ import type { GameEvent, GameState } from "@/lib/shared/types";
 import { UNLOCKS_BY_KEY, nextUnlocks } from "@/lib/shared/unlocks";
 import { play } from "../audio";
 import { bridge, type Dialog, type Focus, type SceneName } from "../bridge";
+import { chooseZoom, clampUserZoom, frame, loadUserZoom, saveUserZoom, USER_ZOOM } from "../camera";
 import type { Activity, Facing } from "../objects/Actor";
 import { Npc } from "../objects/Npc";
 import { Player } from "../objects/Player";
@@ -13,10 +14,11 @@ import { DayNight } from "../systems/DayNight";
 import { burst, coinShower, fireworks, floatText, levelUpFx, pillarColor } from "../systems/effects";
 import type { InteractAction, Interactable } from "../world/village";
 
-/** Below this canvas width the world is laid out for a phone: whole place in one screen, HUD above, thumbs below. */
+/** Below this canvas width the world is laid out for a phone: the world fills the screen, HUD above, thumbs below. */
 export const COMPACT_WIDTH = 600;
-export const COMPACT_TOP = 176;
-export const COMPACT_BOTTOM = 300;
+/** Phone: pixels covered by the HUD at the top and by the next-step strip and joystick at the bottom. */
+export const COMPACT_TOP = 168;
+export const COMPACT_BOTTOM = 212;
 
 const ACTIVITY_FOR: Record<Pillar, Activity> = {
   mental: "read",
@@ -70,8 +72,11 @@ export abstract class WorldScene extends Phaser.Scene {
     cam.setBounds(0, 0, width, height);
     cam.startFollow(this.player.sprite, true, 0.15, 0.15);
     cam.setRoundPixels(true);
+    this.userZoom = loadUserZoom();
+    this.mapView = false;
     this.fitZoom();
     this.scale.on("resize", this.fitZoom, this);
+    this.setupZoomInput();
 
     this.dayNight = new DayNight(this);
     this.dayNight.onChange = (n) => this.player?.setNight(n);
@@ -89,6 +94,7 @@ export abstract class WorldScene extends Phaser.Scene {
       bridge.on("state", (s) => this.applyState(s)),
       bridge.on("events", (ev) => this.playEvents(ev)),
       bridge.on("interact", () => this.interact()),
+      bridge.on("zoom", (d) => (d === "map" ? this.toggleMap() : this.zoomBy(d === "in" ? USER_ZOOM.step : 1 / USER_ZOOM.step))),
       bridge.on("go", (to) => {
         this.player.savePosition();
         this.scene.start(to, { from: this.sceneName });
@@ -109,27 +115,89 @@ export abstract class WorldScene extends Phaser.Scene {
     bridge.emit("focus", null);
   }
 
-  /** Minimum world area (px) kept in view; the camera zooms by whole steps to fit it. */
-  protected viewSize = { w: 420, h: 330 };
+  /** World area (px) a desktop screen shows at the default zoom. */
+  protected viewSize = { w: 340, h: 260 };
 
-  /** The whole world in pixels; on a phone the camera shows all of it at once. */
+  /** The whole world in pixels. */
   protected worldSize = { w: 0, h: 0 };
 
-  protected fitZoom() {
+  /** The player's own zoom (buttons, pinch, wheel), remembered on this device. */
+  protected userZoom = 1;
+  /** Showing the whole place at once. */
+  protected mapView = false;
+
+  /** Comfortable zoom before the player's own: big enough to see the characters clearly. */
+  protected baseZoom(width: number, height: number, phone: boolean) {
+    if (phone) return 2;
+    return Math.max(2, Math.min(6, Math.floor(Math.min(width / this.viewSize.w, height / this.viewSize.h) * 2) / 2));
+  }
+
+  protected viewInsets() {
     const { width, height } = this.scale;
+    const phone = width < COMPACT_WIDTH;
+    return { width, height, phone, top: phone ? COMPACT_TOP : 0, bottom: phone ? COMPACT_BOTTOM : 0 };
+  }
+
+  protected fitZoom() {
+    const v = this.viewInsets();
     const cam = this.cameras.main;
-    if (width < COMPACT_WIDTH) {
-      // Phone: one screen shows the whole place. The camera sits between the HUD (top) and the thumb controls (bottom).
-      const top = COMPACT_TOP;
-      const bottom = COMPACT_BOTTOM;
-      const h = Math.max(120, height - top - bottom);
-      cam.setViewport(0, top, width, h);
-      const fit = { w: this.worldSize.w || this.viewSize.w, h: this.worldSize.h || this.viewSize.h };
-      cam.setZoom(Math.max(0.25, Math.floor(Math.min(width / fit.w, h / fit.h) * 100) / 100));
-      return;
+    const world = { w: this.worldSize.w || this.viewSize.w, h: this.worldSize.h || this.viewSize.h };
+    // The canvas fills the screen; the HUD and controls float over the world's edges.
+    cam.setViewport(0, 0, v.width, v.height);
+    const zoom = chooseZoom(this.baseZoom(v.width, v.height - v.top - v.bottom, v.phone), this.userZoom, v, world, this.mapView);
+    cam.setZoom(zoom);
+    const f = frame(v, world, zoom);
+    cam.setBounds(f.bounds.x, f.bounds.y, f.bounds.w, f.bounds.h);
+    cam.setFollowOffset(0, f.followOffsetY);
+    bridge.emit("zoomed", { map: this.mapView, canZoomIn: zoom < 7 && this.userZoom < USER_ZOOM.max, canZoomOut: !this.mapView });
+  }
+
+  protected zoomBy(factor: number) {
+    const before = this.cameras.main.zoom;
+    if (this.mapView && factor > 1) {
+      // Leaving the map returns to the player's normal zoom.
+      this.mapView = false;
+    } else {
+      this.userZoom = clampUserZoom(this.userZoom * factor);
+      saveUserZoom(this.userZoom);
     }
-    cam.setViewport(0, 0, width, height);
-    cam.setZoom(Phaser.Math.Clamp(Math.floor(Math.min(width / this.viewSize.w, height / this.viewSize.h)), 2, 5));
+    this.fitZoom();
+    // Zooming out past "whole world in view" means the map.
+    if (factor < 1 && this.cameras.main.zoom === before && !this.mapView) this.toggleMap();
+  }
+
+  protected toggleMap() {
+    this.mapView = !this.mapView;
+    this.fitZoom();
+  }
+
+  /** Mouse wheel and two-finger pinch on the world. */
+  private setupZoomInput() {
+    this.input.addPointer(1);
+    this.input.on("wheel", (_p: unknown, _o: unknown, _dx: number, dy: number) => {
+      if (bridge.blocked || dy === 0) return;
+      this.zoomBy(dy > 0 ? 1 / 1.1 : 1.1);
+    });
+    let pinch: number | null = null;
+    this.input.on("pointermove", () => {
+      const a = this.input.pointer1;
+      const b = this.input.pointer2;
+      // Both fingers on the world itself (not one on the joystick).
+      const canvas = this.game.canvas;
+      if (!a?.isDown || !b?.isDown || a.downElement !== canvas || b.downElement !== canvas) {
+        pinch = null;
+        return;
+      }
+      const d = Phaser.Math.Distance.Between(a.x, a.y, b.x, b.y);
+      if (pinch && d > 0 && Math.abs(d / pinch - 1) > 0.04) {
+        this.mapView = false;
+        this.userZoom = clampUserZoom(this.userZoom * (d / pinch));
+        saveUserZoom(this.userZoom);
+        this.fitZoom();
+        pinch = d;
+      } else if (!pinch) pinch = d;
+    });
+    this.input.on("pointerup", () => (pinch = null));
   }
 
   protected addSolid(x: number, y: number, w: number, h: number) {

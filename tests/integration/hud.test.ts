@@ -76,6 +76,14 @@ describe("Brain & Wellbeing check-in", () => {
     expect(buildAiContext(state, { memories: [] })).toContain("Wellbeing check-in today (self-reported): sleep 5.5h, energy 2/5.");
   });
 
+  it("gives the weekly boss to the state and the AI, worked out from recorded wins", async () => {
+    const state = await buildState(ctxAt(base, new Date()));
+    expect(state.boss.days).toHaveLength(7);
+    expect(state.boss.needed).toBeGreaterThanOrEqual(2);
+    expect(state.boss.hp).toBe(Math.max(0, state.boss.needed - state.boss.wins));
+    expect(buildAiContext(state, { memories: [] })).toContain(`Weekly boss: ${state.boss.name}`);
+  });
+
   it("counts completed missions per pillar for the character attributes", async () => {
     const ctx = ctxAt(base, new Date());
     let state = await buildState(ctx);
