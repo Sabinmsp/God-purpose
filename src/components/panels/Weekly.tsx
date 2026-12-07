@@ -5,6 +5,7 @@ import { useGame, useGameState } from "@/client/store";
 import { PILLARS, PILLAR_META } from "@/lib/shared/pillars";
 import { weeklyReview } from "@/lib/shared/weekly";
 import { Bar, Section, Sheet } from "../ui";
+import { PillarIcon, PixelIcon } from "@/components/PixelIcon";
 
 const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const dayName = (date: string) => DAY[new Date(`${date}T00:00:00Z`).getUTCDay()];
@@ -44,7 +45,7 @@ export function WeeklyPanel({ onClose }: { onClose: () => void }) {
               <span className="text-xs text-cream-dim">{dayName(d.date)}</span>
               <Bar value={d.xp / maxXp} className="!h-1.5 !border" label={`${d.xp} XP on ${d.date}`} />
               <span className="flex min-h-4 flex-wrap justify-center gap-px text-[10px] leading-none" aria-label={d.rest ? "Rest day" : `${d.pillars.length} pillars won`}>
-                {d.rest && d.pillars.length === 0 ? "💤" : d.pillars.map((p) => <span key={p}>{PILLAR_META[p].icon}</span>)}
+                {d.rest && d.pillars.length === 0 ? <PixelIcon name="rest" size={16} label="Rest day" /> : d.pillars.map((p) => <PillarIcon key={p} p={p} size={16} />)}
               </span>
             </li>
           ))}
@@ -57,7 +58,7 @@ export function WeeklyPanel({ onClose }: { onClose: () => void }) {
             <div key={p}>
               <div className="flex justify-between text-sm">
                 <span>
-                  {PILLAR_META[p].icon} {PILLAR_META[p].name}
+                  <PillarIcon p={p} /> {PILLAR_META[p].name}
                 </span>
                 <span className="text-cream-dim">{r.pillarWins[p]}/7 days</span>
               </div>
@@ -79,7 +80,7 @@ export function WeeklyPanel({ onClose }: { onClose: () => void }) {
 
       <Section title="Next week">
         <p className="px-card px-3 py-2 text-sm" data-testid="weekly-focus">
-          {r.pillarWins[r.focus] === 0 ? `${focus.icon} ${focus.name} had no wins this week.` : `${focus.icon} ${focus.name} had the fewest wins (${r.pillarWins[r.focus]}).`} A small win there is a good place to start.
+          <PillarIcon p={r.focus} size={16} /> {r.pillarWins[r.focus] === 0 ? `${focus.name} had no wins this week.` : `${focus.name} had the fewest wins (${r.pillarWins[r.focus]}).`} A small win there is a good place to start.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           <button className="px-btn" onClick={() => openPanel("quests")}>

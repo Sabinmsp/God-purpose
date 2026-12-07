@@ -7,6 +7,7 @@ import { play, startMusic } from "@/game/audio";
 import { bridge } from "@/game/bridge";
 import { PILLARS, PILLAR_META } from "@/lib/shared/pillars";
 import { Portrait } from "./ui";
+import { PillarIcon, PixelIcon } from "@/components/PixelIcon";
 
 /*
  * "Game feel" layer shared by the Today view and the world: the daily title
@@ -93,13 +94,13 @@ export function TitleScreen() {
               style={{ borderColor: won.has(p) ? PILLAR_META[p].color : "#04061a", background: PILLAR_META[p].soft, animationDelay: `${300 + i * 90}ms` }}
               aria-hidden
             >
-              {PILLAR_META[p].icon}
+              <PillarIcon p={p} size={28} />
             </span>
           ))}
         </div>
         <p className="mt-4 text-sm text-cream-dim">
           {s.player.name} · Level {s.stats.overall.level} · {day}
-          {s.stats.streak.current > 0 && <> · 🔥 {s.stats.streak.current}</>}
+          {s.stats.streak.current > 0 && <> · <PixelIcon name="streak" size={16} /> {s.stats.streak.current}</>}
         </p>
         <button className="px-btn title-cta mt-6 w-full text-xl" onClick={go} autoFocus>
           Continue ▸

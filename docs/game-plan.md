@@ -17,7 +17,7 @@ This is an audit of the current app against the "make it feel like a game" revie
 | Rest without punishment | ✅ Built | Rest days and "skip — no penalty". Streaks bridge rest days. Earned XP and stages are never removed. |
 | AI mentor | ✅ Built | A companion plus four pillar mentors (Iris, Rafa, Hana, Otto) in the rooms. Weekly report, memory you approve, and missions only after you approve them. Works without an AI key. Your own Claude connects through the MCP connector. |
 | Mobile layout | ✅ Built | Calm Today app (Today / Progress / AI / World), a world that fits one screen, and the rooms overview. |
-| Consistent pixel-art icons | ❌ Missing | The HUD and Today screen still use emoji for pillars and some buttons. |
+| Consistent pixel-art icons | ✅ **Built (phase 4)** | One set of 12×12 pixel icons (`components/PixelIcon.tsx`) for the four pillars, the streak, the menus and panel headers, used in the HUD, the Today screen and the panels. Emoji stay only in chat text and short text lines. |
 | Weekly boss challenges | ❌ Missing | — |
 | Currency and skill trees | ❌ Not planned yet | These risk rewarding screen taps instead of real effort. Revisit after the phases below. |
 
@@ -43,7 +43,7 @@ Each phase ships on its own, with tests, without losing data.
 1. **Story and mission board.** ✅ Done in this change.
 2. **Room objects that do real things.** ✅ Done. In the Mind Temple, the research desk starts a focus timer that completes your coding or study mission. In the Arena, the stations open the workout log. In the Sanctuary, the altar opens prayer, gratitude and reflection and logs your Spirit mission. At the Bank counter you record income and savings. Each object ties to a mission that already exists.
 3. **Rooms that grow.** ✅ Done. Each pillar room gets upgrades at building stages 2–6, the same way home furniture works now. Example: the Mind Temple's AI lab appears after 30 Mental days won. Upgrades show as ghosts with the number of days still needed.
-4. **One pixel-art look.** Procedural pixel icons for the four pillars, navigation and rewards replace emoji in the HUD, the Today screen and the panels. Emoji stay only inside chat text.
+4. **One pixel-art look.** ✅ Done. Procedural pixel icons for the four pillars, navigation and rewards replace emoji in the HUD, the Today screen and the panels. Emoji stay only inside chat text.
 5. **Weekly boss.** Each week the boss is your weakest pillar from the weekly review (for example *The Fog of Distraction* for Mental). Win that pillar on 4 of 7 days to beat it. A beaten boss leaves a trophy in your home. Losing costs nothing.
 6. **Polish.** Building-upgrade animation in the village, haptics on mission ticks (already partly done), and a review of reduced-motion settings.
 

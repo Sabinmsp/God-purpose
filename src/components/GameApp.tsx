@@ -30,6 +30,7 @@ import { TodayApp } from "./Today";
 import { QuestRow } from "./quests";
 import { WellbeingCard } from "./panels/Wellbeing";
 import { Bar, Portrait } from "./ui";
+import { PillarIcon, PixelIcon } from "@/components/PixelIcon";
 
 export default function GameApp() {
   return (
@@ -177,12 +178,12 @@ function DailyFour() {
         </button>
       </div>
       <div className="font-pixel -mt-1 text-xs text-cream-dim">
-        {done} won today · {PILLARS.reduce((a, p) => a + s.today.xpToday[p], 0)} XP · 🔥 {s.stats.streak.current} · ★ {s.campaign.progress.fourWinsDays}
+        {done} won today · {PILLARS.reduce((a, p) => a + s.today.xpToday[p], 0)} XP · <PixelIcon name="streak" size={14} /> {s.stats.streak.current} · ★ {s.campaign.progress.fourWinsDays}
       </div>
       {PILLARS.map((p) => (
         <section key={p}>
           <h3 className="font-pixel mb-1 text-sm" style={{ color: PILLAR_META[p].color }}>
-            {PILLAR_META[p].icon} {PILLAR_META[p].name.toUpperCase()}
+            <PillarIcon p={p} /> {PILLAR_META[p].name.toUpperCase()}
           </h3>
           <ul className="space-y-1">
             {s.today.quests
@@ -559,7 +560,7 @@ function Celebration() {
           <div className="font-pixel mt-1 text-lg">Day {celebration.day} complete</div>
           <div className="mt-2 flex justify-center gap-2 text-2xl" aria-hidden>
             {PILLARS.map((p) => (
-              <span key={p}>{PILLAR_META[p].icon}</span>
+              <PillarIcon key={p} p={p} size={16} />
             ))}
           </div>
           <div className="mt-2 text-sm text-cream-dim">

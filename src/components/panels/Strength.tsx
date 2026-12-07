@@ -10,6 +10,7 @@ import { PHYSIQUE_NAMES } from "@/lib/shared/unlocks";
 import { AddFromLibrary, QuestList } from "../quests";
 import { Bar, Empty, Field, Portrait, Section, Sheet, Stat, Tabs, useBusy } from "../ui";
 import { PillarGoals, PillarHeader, UnlockTrack } from "./common";
+import { PixelIcon } from "@/components/PixelIcon";
 
 const KINDS: WorkoutView["kind"][] = ["strength", "cardio", "mobility", "sport", "other"];
 
@@ -199,7 +200,7 @@ export function StrengthPanel({ onClose }: { onClose: () => void }) {
           <div className="mb-4 grid grid-cols-3 gap-2">
             <Stat label="This week" value={`${b.workoutsThisWeek}${trainingGoal?.targetValue ? `/${trainingGoal.targetValue}` : ""}`} sub="workouts" color={PILLAR_META.physical.color} />
             <Stat label="All time" value={b.workoutsTotal} sub="workouts" />
-            <Stat label="Streak" value={`🔥 ${s.stats.pillarStreaks.physical}`} sub="days" />
+            <Stat label="Streak" value={<><PixelIcon name="streak" size={18} /> {s.stats.pillarStreaks.physical}</>} sub="days" />
           </div>
           <Section title="Today's physical quests">
             <QuestList pillar="physical" />

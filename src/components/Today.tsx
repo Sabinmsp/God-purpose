@@ -14,6 +14,7 @@ import { WellbeingCard } from "./panels/Wellbeing";
 import { AUTO_HINT, QuestRow } from "./quests";
 import { ReminderCard } from "./Reminders";
 import { Bar, useBusy } from "./ui";
+import { PillarIcon, PixelIcon } from "@/components/PixelIcon";
 
 type Tab = "today" | "progress";
 
@@ -102,7 +103,7 @@ function Header() {
             className={`rounded-full px-2.5 py-1 text-sm font-semibold ${streak > 0 ? "bg-physical/15 text-physical" : "bg-white/5 text-cream-faint"}`}
             aria-label={`${streak} day streak`}
           >
-            🔥 {streak}
+            <PixelIcon name="streak" size={16} /> {streak}
           </span>
           <span className="rounded-full bg-gold/15 px-2.5 py-1 text-sm font-semibold text-gold" aria-label={`Level ${s.stats.overall.level}`}>
             Lv {s.stats.overall.level}
@@ -234,7 +235,7 @@ function WinsRing({ won, fresh }: { won: Set<Pillar>; fresh: Pillar | null }) {
           className={`absolute -ml-[18px] -mt-[18px] grid h-9 w-9 place-items-center rounded-full border-2 text-base transition ${won.has(p) ? "" : "grayscale-[.6]"} ${fresh === p ? "badge-pop" : ""}`}
           style={{ left: spots[i][0], top: spots[i][1], background: won.has(p) ? PILLAR_META[p].soft : "var(--navy-850)", borderColor: won.has(p) ? PILLAR_META[p].color : "var(--navy-900)" }}
         >
-          {PILLAR_META[p].icon}
+          <PillarIcon p={p} size={22} />
           {fresh === p &&
             Array.from({ length: 8 }, (_, k) => (
               <span
@@ -283,7 +284,7 @@ function PillarRow({ pillar, won, open, onToggle }: { pillar: Pillar; won: boole
       <div className="flex items-center gap-3 px-4 py-3.5">
         <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={onToggle} aria-expanded={open} data-testid={`today-pillar-${pillar}`}>
           <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-xl" style={{ background: m.soft }}>
-            {m.icon}
+            <PillarIcon p={pillar} size={26} />
           </span>
           <span className="min-w-0 flex-1">
             <span className="flex items-baseline justify-between gap-2">
@@ -414,7 +415,7 @@ function NextStep() {
       </p>
       <p className="mt-2 flex items-center gap-2 text-sm">
         <span className="rounded-full px-2 py-0.5 font-medium" style={{ background: m.soft, color: m.color }}>
-          {m.icon} {m.name}
+          <PillarIcon p={q.pillar} size={16} /> {m.name}
         </span>
         <span className="font-semibold text-gold">+{q.xp} XP</span>
       </p>
@@ -496,9 +497,9 @@ function ProgressScreen() {
               <li key={p}>
                 <div className="flex items-center justify-between text-sm">
                   <span>
-                    {PILLAR_META[p].icon} {PILLAR_META[p].name} <span className="text-cream-faint">· Lv {lp.level}</span>
+                    <PillarIcon p={p} /> {PILLAR_META[p].name} <span className="text-cream-faint">· Lv {lp.level}</span>
                   </span>
-                  <span className="text-xs text-cream-faint">🔥 {s.stats.pillarStreaks[p]}</span>
+                  <span className="text-xs text-cream-faint"><PixelIcon name="streak" size={12} /> {s.stats.pillarStreaks[p]}</span>
                 </div>
                 <Bar value={lp.pct} color={PILLAR_META[p].color} className="mt-1 !h-1.5 !border-0" label={`${PILLAR_META[p].name} level progress`} />
               </li>

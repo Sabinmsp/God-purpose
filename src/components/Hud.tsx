@@ -18,6 +18,7 @@ import { UNLOCKS_BY_KEY, nextUnlocks, type UnlockDef } from "@/lib/shared/unlock
 import { PixelArt } from "./panels/common";
 import { nextSteps } from "@/lib/shared/brief";
 import { Bar, PillarChip, Portrait, useBusy } from "./ui";
+import { PillarIcon, PixelIcon } from "@/components/PixelIcon";
 
 function useDarwinClock() {
   const [clock, setClock] = useState(() => localClock());
@@ -78,7 +79,7 @@ function PhoneStrip() {
         <div className="flex gap-1" aria-hidden>
           {PILLARS.map((p) => (
             <span key={p} className="grid h-6 w-6 place-items-center rounded text-sm" style={{ background: won.includes(p) ? PILLAR_META[p].color : "#12183a", opacity: won.includes(p) ? 1 : 0.7 }}>
-              {PILLAR_META[p].icon}
+              <PillarIcon p={p} size={16} />
             </span>
           ))}
         </div>
@@ -181,7 +182,7 @@ function DateCard() {
           <span className="sm:hidden">{campaignLabel(s.campaign.dayNumber, s.campaign.totalDays).replace(" of ", "/")}</span>
         </button>
         <span className="font-pixel whitespace-nowrap text-gold" title="Current streak — rest days never break it">
-          🔥 {s.stats.streak.current}
+          <PixelIcon name="streak" size={16} /> {s.stats.streak.current}
           <span className="hidden sm:inline"> day streak</span>
         </span>
       </div>
@@ -190,14 +191,14 @@ function DateCard() {
 }
 
 const MENUS = [
-  ["quests", "📜", "Daily quests (Q)"],
-  ["journey", "🗺️", "75-day journey"],
-  ["weekly", "📊", "Weekly review"],
-  ["study", "📚", "Notes & quiz"],
-  ["ai", "🤖", "Four Wins AI"],
-  ["goals", "🗓️", "Goals & calendar"],
-  ["achievements", "🏆", "Trophies"],
-  ["settings", "⚙️", "Settings"],
+  ["quests", "quests", "Daily quests (Q)"],
+  ["journey", "journey", "75-day journey"],
+  ["weekly", "weekly", "Weekly review"],
+  ["study", "study", "Notes & quiz"],
+  ["ai", "ai", "Four Wins AI"],
+  ["goals", "goals", "Goals & calendar"],
+  ["achievements", "achievements", "Trophies"],
+  ["settings", "settings", "Settings"],
 ] as const;
 
 function NavBar({ className = "" }: { className?: string }) {
@@ -209,7 +210,7 @@ function NavBar({ className = "" }: { className?: string }) {
       </button>
       {MENUS.map(([id, icon, label]) => (
         <button key={id} className="px-btn secondary !h-9 !w-9 !p-0 text-lg lg:!h-11 lg:!w-11 lg:text-xl" onClick={() => (play("click"), openPanel(id))} aria-label={label} title={label}>
-          {icon}
+          <PixelIcon name={icon} className="h-5 w-5 lg:h-6 lg:w-6" />
         </button>
       ))}
     </nav>
@@ -257,7 +258,7 @@ function CharacterBar() {
               aria-label={`${name} ${n}`}
             >
               <span className="text-lg leading-none" aria-hidden>
-                {PILLAR_META[p].icon}
+                <PillarIcon p={p} size={20} />
               </span>
               <span className="text-left">
                 <span className="font-pixel block text-[11px] leading-none text-cream-dim">{abbr}</span>

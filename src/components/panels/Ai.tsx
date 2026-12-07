@@ -33,6 +33,7 @@ import { localDate } from "@/lib/shared/time";
 import type { GameEvent, GameState } from "@/lib/shared/types";
 import { Empty, Field, Section, Sheet, Tabs, useBusy } from "../ui";
 import { PixelArt } from "./common";
+import { PillarIcon, PixelIcon } from "@/components/PixelIcon";
 
 const drawBot = () => aiBot(0);
 
@@ -135,7 +136,7 @@ function ProposalCard({ p, onDecide }: { p: AiProposalView; onDecide: (p: AiProp
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <div className="font-pixel text-[11px]" style={{ color: m.color }}>
-              {m.icon} SUGGESTED {m.name.toUpperCase()} MISSION
+              <PillarIcon p={p.payload.pillar} size={14} /> SUGGESTED {m.name.toUpperCase()} MISSION
             </div>
             <div className="leading-tight">{p.payload.title}</div>
             {p.payload.reason && <div className="mt-0.5 text-xs text-cream-faint">{p.payload.reason}</div>}
@@ -341,7 +342,7 @@ function ChatTab({
         {mentor && messages.length === 0 && !pending && (
           <div className="px-card p-3 text-sm" data-testid="mentor-intro">
             <p className="font-pixel mb-1" style={{ color: PILLAR_META[MENTORS_BY_ID[mentor].pillar].color }}>
-              {MENTORS_BY_ID[mentor].icon} {MENTORS_BY_ID[mentor].name}
+              <PillarIcon p={MENTORS_BY_ID[mentor].pillar} size={16} /> {MENTORS_BY_ID[mentor].name}
             </p>
             <p className="text-cream-dim">
               I look after your {PILLAR_META[MENTORS_BY_ID[mentor].pillar].name} growth: {MENTORS_BY_ID[mentor].focus}. I read only what you&apos;ve recorded, and I can suggest missions, but you decide what goes on your board.
@@ -773,7 +774,7 @@ export function AiPanel({ onClose }: { onClose: () => void }) {
     <Sheet
       title={m ? m.name : "Four Wins AI"}
       subtitle={m ? `${m.role} · ${PILLAR_META[m.pillar].name}` : "Your Personal Guide"}
-      icon={m ? m.icon : <BotAvatar size={1} />}
+      icon={m ? <PillarIcon p={m.pillar} size={28} /> : <BotAvatar size={1} />}
       accent={m ? PILLAR_META[m.pillar].color : "#5ff0e0"}
       onClose={onClose}
       variant="float"
@@ -781,11 +782,11 @@ export function AiPanel({ onClose }: { onClose: () => void }) {
       {tab === "chat" && (
         <div className="mb-2 flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Choose who to talk to" data-testid="mentor-picker">
           <button className={`px-btn small shrink-0 ${mentor === null ? "" : "secondary"}`} aria-pressed={mentor === null} onClick={() => pickMentor(null)}>
-            🤖 Guide
+            <PixelIcon name="ai" size={16} /> Guide
           </button>
           {MENTORS.map((x) => (
             <button key={x.id} className={`px-btn small shrink-0 ${mentor === x.id ? "" : "secondary"}`} aria-pressed={mentor === x.id} onClick={() => pickMentor(x.id)} title={`${x.role}: ${x.focus}`}>
-              {x.icon} {x.name.split(" ")[1]}
+              <PillarIcon p={x.pillar} size={16} /> {x.name.split(" ")[1]}
             </button>
           ))}
         </div>

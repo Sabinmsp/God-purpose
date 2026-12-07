@@ -184,6 +184,9 @@ test("another device sees the same character, goals, balances and unlocks", asyn
   await expect(page.getByTestId("mission-mental")).toHaveText("Read for 20 minutes");
   await expect(page.getByTestId("tick-mental")).toHaveAttribute("aria-label", "Undo Read for 20 minutes");
   await expect(page.getByTestId("board-footer")).toContainText(`XP today ${s.today.xpToday.mental + s.today.xpToday.physical + s.today.xpToday.spiritual + s.today.xpToday.financial}`);
+  // One pixel-art look: pillars are drawn as pixel icons, not emoji.
+  for (const p of ["mental", "physical", "spiritual", "financial"]) await expect(page.getByTestId("today-app").locator(`svg[data-icon="${p}"]`).first()).toBeVisible();
+  await expect(page.getByTestId("mission-board")).not.toContainText(/🧠|💪|🧘|💰/u);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.getByRole("button", { name: "Progress" }).click();
   await expect(page.getByText(`Level ${s.stats.overall.level}`)).toBeVisible();

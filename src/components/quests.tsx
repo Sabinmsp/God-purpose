@@ -7,6 +7,7 @@ import { ALLOWED_QUEST_XP } from "@/lib/shared/progression";
 import type { DailyQuest, QuestDefinition } from "@/lib/shared/types";
 import { play } from "@/game/audio";
 import { Field, useBusy } from "./ui";
+import { PillarIcon } from "@/components/PixelIcon";
 
 export const AUTO_HINT: Record<string, string> = {
   workout: "Completes when you log a workout",
@@ -159,7 +160,7 @@ export function QuestEditor({ initial, onDone }: { initial?: QuestDefinition; on
             <select className="px-input" value={pillar} onChange={(e) => setPillar(e.target.value as Pillar)}>
               {PILLARS.map((p) => (
                 <option key={p} value={p}>
-                  {PILLAR_META[p].icon} {PILLAR_META[p].name}
+                  <PillarIcon p={p} /> {PILLAR_META[p].name}
                 </option>
               ))}
             </select>
@@ -225,7 +226,7 @@ export function QuestManager() {
       {PILLARS.map((p) => (
         <div key={p}>
           <h4 className="font-pixel mb-1 text-sm" style={{ color: PILLAR_META[p].color }}>
-            {PILLAR_META[p].icon} {PILLAR_META[p].name}
+            <PillarIcon p={p} /> {PILLAR_META[p].name}
           </h4>
           <ul className="space-y-1">
             {s.questLibrary

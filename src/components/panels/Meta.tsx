@@ -13,6 +13,7 @@ import { GoalCard, GoalEditor } from "./common";
 import { RemindersSection } from "../Reminders";
 import { TwoFactorSection } from "./TwoFactor";
 import { ConnectClaudeSection } from "./ConnectClaude";
+import { PillarIcon } from "@/components/PixelIcon";
 
 const SLOT_LABEL: Record<EquipSlot, string> = { outfit: "Outfit", hat: "Headwear", aura: "Aura", companion: "Companion" };
 
@@ -43,7 +44,7 @@ export function ProfilePanel({ onClose }: { onClose: () => void }) {
           <div key={p} className="px-card p-2">
             <div className="flex justify-between">
               <span className="font-pixel text-sm" style={{ color: PILLAR_META[p].color }}>
-                {PILLAR_META[p].icon} {PILLAR_META[p].name}
+                <PillarIcon p={p} /> {PILLAR_META[p].name}
               </span>
               <span className="font-pixel text-sm">Lv {s.stats.pillars[p].level}</span>
             </div>
@@ -186,7 +187,7 @@ export function GoalsPanel({ onClose }: { onClose: () => void }) {
         PILLARS.map((p) => (
           <Section
             key={p}
-            title={`${PILLAR_META[p].icon} ${PILLAR_META[p].name}`}
+            title={<><PillarIcon p={p} /> {PILLAR_META[p].name}</>}
             right={
               <button className="px-ghost text-xs" onClick={() => setAdding(adding === p ? null : p)}>
                 + Goal
@@ -395,7 +396,7 @@ export function GuidePanel({ onClose }: { onClose: () => void }) {
   const { busy, run } = useBusy();
   const [answer, setAnswer] = useState<{ title: string; lines: string[]; basis: string } | null>(null);
   return (
-    <Sheet title="The Guide" subtitle="Answers from your own records" icon="🧙" onClose={onClose}>
+    <Sheet title="The Guide" subtitle="Answers from your own records" icon="🤖" onClose={onClose}>
       <p className="mb-4 text-sm text-cream-dim">
         The Guide reads only what you&apos;ve logged — quests, workouts, vaults and journal — and never invents progress. It works without any AI subscription.
       </p>

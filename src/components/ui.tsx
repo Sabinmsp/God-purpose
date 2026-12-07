@@ -5,6 +5,7 @@ import { buildCharacter, playerLook } from "@/game/art/character";
 import { PILLAR_META, type Pillar } from "@/lib/shared/pillars";
 import { parseAudToCents } from "@/lib/shared/money";
 import type { Equipped } from "@/lib/shared/unlocks";
+import { EMOJI_ICONS, PillarIcon, PixelIcon } from "@/components/PixelIcon";
 
 export function Bar({ value, color, className = "", label }: { value: number; color?: string; className?: string; label?: string }) {
   const pct = Math.round(Math.max(0, Math.min(1, value)) * 100);
@@ -72,7 +73,7 @@ export function Sheet({
         }
       >
         <header className={`flex items-center gap-3 border-b-2 border-[#04061a] ${float ? "px-3 py-2.5" : "px-4 py-3"}`} style={{ boxShadow: `inset 0 -3px 0 ${accent}` }}>
-          {icon && <span className="text-2xl" aria-hidden>{icon}</span>}
+          {icon && <span className="text-2xl" aria-hidden>{typeof icon === "string" && EMOJI_ICONS[icon] ? <PixelIcon name={EMOJI_ICONS[icon]} size={28} /> : icon}</span>}
           <div className="min-w-0 flex-1">
             <h2 id={id} className="font-pixel truncate text-xl" style={{ color: accent }}>
               {title}
@@ -89,7 +90,7 @@ export function Sheet({
   );
 }
 
-export function Section({ title, children, right }: { title: string; children: ReactNode; right?: ReactNode }) {
+export function Section({ title, children, right }: { title: ReactNode; children: ReactNode; right?: ReactNode }) {
   return (
     <section className="mb-5">
       <div className="mb-2 flex items-center justify-between gap-2">
@@ -160,7 +161,7 @@ export function PillarChip({ pillar, level, pct, onClick }: { pillar: Pillar; le
       title={`${m.name} — ${m.world}`}
     >
       <span className="text-base leading-none lg:text-xl" aria-hidden>
-        {m.icon}
+        <PillarIcon p={pillar} className="h-4 w-4 lg:h-5 lg:w-5" />
       </span>
       <span className="min-w-0 flex-1">
         <span className="hidden whitespace-nowrap text-xs font-bold leading-none text-cream lg:block">{m.name}</span>
