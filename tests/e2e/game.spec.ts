@@ -179,6 +179,11 @@ test("another device sees the same character, goals, balances and unlocks", asyn
   const wonPillars = new Set(s.today.quests.filter((q: { status: string }) => q.status === "done").map((q: { pillar: string }) => q.pillar));
   await expect(page.getByTestId("today-wins")).toHaveAttribute("aria-label", `${wonPillars.size} of 4`);
   await expect(page.getByTestId("next-step")).toBeVisible();
+  // The story chapter and the daily mission board: one featured mission per pillar, the read one already won.
+  await expect(page.getByTestId("today-chapter")).toContainText(/Chapter [IV]+/);
+  await expect(page.getByTestId("mission-mental")).toHaveText("Read for 20 minutes");
+  await expect(page.getByTestId("tick-mental")).toHaveAttribute("aria-label", "Undo Read for 20 minutes");
+  await expect(page.getByTestId("board-footer")).toContainText(`XP today ${s.today.xpToday.mental + s.today.xpToday.physical + s.today.xpToday.spiritual + s.today.xpToday.financial}`);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.getByRole("button", { name: "Progress" }).click();
   await expect(page.getByText(`Level ${s.stats.overall.level}`)).toBeVisible();

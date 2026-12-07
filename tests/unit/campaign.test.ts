@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_CAMPAIGN,
+  chapterFor,
   STAGE_THRESHOLDS,
   campaignDates,
   dayNumber,
@@ -72,5 +73,23 @@ describe("world progression", () => {
     expect(d3.decorations).toEqual(["mental", "spiritual"]);
     expect(d3.stageUps).toEqual([{ pillar: "mental", stage: 1, name: "Reading Hall" }]);
     expect(d3.fourWins).toBe(false);
+  });
+});
+
+describe("story chapters", () => {
+  it("splits a 75-day campaign into five 15-day chapters", () => {
+    expect(chapterFor(1, 75)).toMatchObject({ numeral: "I", title: "The Awakening", firstDay: 1, lastDay: 15 });
+    expect(chapterFor(15, 75).numeral).toBe("I");
+    expect(chapterFor(16, 75)).toMatchObject({ numeral: "II", firstDay: 16, lastDay: 30 });
+    expect(chapterFor(42, 75)).toMatchObject({ numeral: "III", title: "The Discipline Arc", firstDay: 31, lastDay: 45 });
+    expect(chapterFor(75, 75)).toMatchObject({ numeral: "V", title: "The Rise", firstDay: 61, lastDay: 75 });
+  });
+
+  it("clamps days outside the campaign and copes with other lengths", () => {
+    expect(chapterFor(-3, 75).numeral).toBe("I");
+    expect(chapterFor(200, 75).numeral).toBe("V");
+    expect(chapterFor(14, 14).numeral).toBe("V");
+    const days = Array.from({ length: 30 }, (_, i) => chapterFor(i + 1, 30).index);
+    expect(days.filter((d) => d === 2)).toHaveLength(6);
   });
 });
