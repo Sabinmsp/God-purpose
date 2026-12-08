@@ -6,6 +6,7 @@ import { play } from "@/game/audio";
 import { PILLAR_META, type Pillar } from "@/lib/shared/pillars";
 import { Field, Section, Sheet, Tabs, useBusy } from "../ui";
 import { GratitudeForm, JournalBox } from "./MindSpirit";
+import { haptic, HAPTICS } from "@/client/haptics";
 
 /**
  * Room stations: the objects in the rooms that do real work. A session timer
@@ -59,7 +60,7 @@ function SessionTimer({ pillar, lengths, verb }: { pillar: Pillar; lengths: numb
   useEffect(() => {
     if (!finished) return;
     play("xp");
-    navigator.vibrate?.([120, 80, 120]);
+    haptic(HAPTICS.timer);
   }, [finished]);
 
   const start = () => {

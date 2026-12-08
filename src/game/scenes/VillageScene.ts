@@ -403,16 +403,65 @@ export class VillageScene extends WorldScene {
       lanterns: this.lanterns.length,
       stages,
     });
+    // Upgrades earned while away from the village (say, ticking missions on the Today screen) play when you come back.
+    if (!this.live) {
+      const seen = loadSeenStages(state.player.name);
+      const missed = PILLARS.filter((p) => seen && seen[p] !== undefined && stages[p] > seen[p]);
+      missed.forEach((p, i) => this.time.delayedCall(900 + i * 3200, () => this.celebrateBuilding(p, this.buildings[p])));
+    }
+    saveSeenStages(state.player.name, stages);
     this.live = true;
   }
 
+  /**
+   * A building upgrade is a moment: the camera goes to the building, it rises
+   * out of a puff of dust into its new form, and the camera comes back. With
+   * reduced motion it is just the new building and its name.
+   */
   private celebrateBuilding(p: Pillar, building: Phaser.GameObjects.Image) {
     const reduced = this.player?.reducedMotion;
-    const y = building.y - building.height / 2;
-    building.setTintFill(0xffffff);
-    this.time.delayedCall(140, () => building.clearTint());
-    burst(this, building.x, y, "fx-spark", [pillarColor(p), 0xfff1b0, 0xffffff], 40, reduced);
-    floatText(this, building.x, building.y - building.height - 4, `${STAGE_NAMES[p][this.shownStages[p] ?? 0]}!`, pillarColor(p));
+    const name = STAGE_NAMES[p][this.shownStages[p] ?? 0];
+    const top = building.y - building.height - 4;
+    if (reduced) {
+      floatText(this, building.x, top, `${name}!`, pillarColor(p));
+      return;
+    }
+    const cam = this.cameras.main;
+    const rise = () => {
+      burst(this, building.x, building.y - 4, "fx-dot", [0xd9c3a0, 0xb89f7c, 0xffffff], 26);
+      building.setScale(1, 0.55);
+      this.tweens.add({
+        targets: building,
+        scaleY: 1.08,
+        duration: 460,
+        ease: "Back.easeOut",
+        onComplete: () => {
+          building.setTintFill(0xffffff);
+          this.time.delayedCall(120, () => building.clearTint());
+          this.tweens.add({ targets: building, scaleY: 1, duration: 180, ease: "Sine.easeOut" });
+          burst(this, building.x, building.y - building.height / 2, "fx-spark", [pillarColor(p), 0xfff1b0, 0xffffff], 44);
+          floatText(this, building.x, top, `${name}!`, pillarColor(p));
+          play("levelup");
+        },
+      });
+    };
+    const target = { x: building.x, y: building.y - building.height / 2 };
+    if (cam.worldView.contains(target.x, target.y)) {
+      rise();
+      return;
+    }
+    // Off screen: pan over, celebrate, pan back and carry on following the player.
+    const offset = { x: cam.followOffset.x, y: cam.followOffset.y };
+    cam.stopFollow();
+    cam.pan(target.x, target.y, 700, "Sine.easeInOut", true, (_c: Phaser.Cameras.Scene2D.Camera, t: number) => {
+      if (t < 1) return;
+      rise();
+      this.time.delayedCall(2000, () =>
+        cam.pan(this.player.x, this.player.y - offset.y, 600, "Sine.easeInOut", true, (_c2: Phaser.Cameras.Scene2D.Camera, t2: number) => {
+          if (t2 === 1) cam.startFollow(this.player.sprite, true, 0.15, 0.15, offset.x, offset.y);
+        }),
+      );
+    });
   }
 
   protected onState(state: GameState) {
@@ -424,5 +473,25 @@ export class VillageScene extends WorldScene {
     const vaultLevel = tuition ? Math.min(10, Math.floor(tuition.progress * 10 + (tuition.balanceCents > 0 ? 0.999 : 0))) : 0;
     this.buildings.vault?.setTexture(`vault-${vaultLevel}`);
     this.buildings.garage?.setTexture(`garage-${car ? carStage(car.progress) : 0}`);
+  }
+}
+
+const SEEN_KEY = "fw-seen-stages";
+
+/** The building stages this device last showed, so an upgrade earned elsewhere still gets its moment here. */
+function loadSeenStages(player: string): Partial<Record<Pillar, number>> | null {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SEEN_KEY) ?? "null") as { player: string; stages: Record<Pillar, number> } | null;
+    return raw && raw.player === player ? raw.stages : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveSeenStages(player: string, stages: Record<Pillar, number>) {
+  try {
+    localStorage.setItem(SEEN_KEY, JSON.stringify({ player, stages }));
+  } catch {
+    /* the next visit just won't replay it */
   }
 }

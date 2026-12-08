@@ -44,6 +44,10 @@ type Events = {
   events: [GameEvent[]];
   "ui-blocking": [boolean];
   interact: [];
+  /** Zoom the world: buttons in the HUD. */
+  zoom: ["in" | "out" | "map"];
+  /** The world's zoom changed (for the zoom buttons). */
+  zoomed: [{ map: boolean; canZoomIn: boolean; canZoomOut: boolean }];
   /** Phones: switch between the rooms overview and the village. */
   go: ["rooms" | "village"];
   // Phaser → React

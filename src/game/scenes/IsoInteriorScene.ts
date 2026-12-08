@@ -24,6 +24,11 @@ const baseKey = (f: Furniture) => (typeof f.tex === "string" ? f.tex : "iso-desk
  */
 export abstract class IsoInteriorScene extends WorldScene {
   protected viewSize = { w: 330, h: 236 };
+
+  /** A phone shows most of the room, big enough to read; the camera follows the player for the rest. */
+  protected baseZoom(width: number, height: number, phone: boolean) {
+    return phone ? 1.5 : super.baseZoom(width, height, phone);
+  }
   private items: Record<string, Phaser.GameObjects.Image> = {};
   private blocks: { u0: number; v0: number; u1: number; v1: number }[] = [];
   private from?: string;

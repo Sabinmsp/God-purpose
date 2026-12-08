@@ -1,3 +1,4 @@
+import type { WeeklyBoss } from "./boss";
 import type { ReminderLevel } from "./nudge";
 import type { CampaignDay, CampaignInfo, CampaignProgress } from "./campaign";
 import type { Pillar } from "./pillars";
@@ -212,6 +213,8 @@ export interface GameState {
     journal: JournalEntryView[];
   };
   week: DayProgress[];
+  /** This week's boss: last week's weakest pillar, beaten by winning it on 4 of 7 days. */
+  boss: WeeklyBoss;
   /** Current month up to today, for the habit calendar. */
   calendar: { month: string; days: DayProgress[] };
   campaign: CampaignInfo & {

@@ -16,6 +16,7 @@ function roomLine(p: Pillar, days: number) {
   return `; room: ${built.length ? built.join(", ") : "no upgrades yet"}${next ? `, next ${next.upgrade.name} in ${next.daysLeft} more day${next.daysLeft === 1 ? "" : "s"} won` : ""}`;
 }
 import { WELLBEING_FIELDS, WELLBEING_META, formatWellbeing } from "@/lib/shared/wellbeing";
+import { bossLine } from "@/lib/shared/boss";
 
 /**
  * Builds the per-turn <game_data> block from stored records only. Nothing here
@@ -72,6 +73,7 @@ export function buildAiContext(
     `Last 7 days (weekly review, counted from records): ${wk.headline}. Active on ${wk.activeDays}/7 days, ${wk.quests} quests, ${wk.xp} XP, ${wk.fourWinsDays} Four Wins day${wk.fourWinsDays === 1 ? "" : "s"}, ${wk.restDays} rest day${wk.restDays === 1 ? "" : "s"}, ${wk.workouts} workout${wk.workouts === 1 ? "" : "s"}.`,
     `Days won per pillar this week: ${PILLARS.map((p) => `${PILLAR_META[p].name} ${wk.pillarWins[p]}`).join(", ")}. Weakest pillar: ${PILLAR_META[wk.focus].name}.${wk.best ? ` Best day: ${wk.best.date} (${wk.best.xp} XP).` : ""}`,
   );
+  if (s.boss) lines.push(bossLine(s.boss));
 
   if (opts.study) {
     const st = opts.study;

@@ -552,6 +552,14 @@ button.hotbar-slot:hover {
 .title-float {
   animation: bob 2.4s ease-in-out infinite;
 }
+@keyframes boss-bob {
+  50% {
+    transform: translateY(-3px);
+  }
+}
+.anim-bob {
+  animation: boss-bob 1.8s ease-in-out infinite;
+}
 @keyframes logo-in {
   0% {
     opacity: 0;

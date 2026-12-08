@@ -17,6 +17,7 @@ import { campaignDays, getCampaign } from "./campaign";
 import { activeDays, levelsOf, pillarXp, streaksFrom, type Ctx } from "./progress";
 import { ensureBoard, listDaily, listDefinitions } from "./quests";
 import { wellbeingSummary } from "./wellbeing";
+import { weeklyBoss } from "@/lib/shared/boss";
 
 /** A new "visit" starts when the game is opened after this long away. */
 const VISIT_GAP_MS = 30 * 60 * 1000;
@@ -122,6 +123,7 @@ export async function buildState(ctx: Ctx, opts: { welcome?: boolean } = {}): Pr
       journal,
     },
     week: week.slice(-7),
+    boss: weeklyBoss({ wins: days.rows, rest: days.rest }, date),
     calendar: { month: date.slice(0, 7), days: week.filter((d) => d.date >= startOfMonth(date)) },
     campaign: {
       ...campaign,

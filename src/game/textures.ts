@@ -124,6 +124,7 @@ export function buildAllTextures(scene: Phaser.Scene) {
   addPixels(scene, "iso-window-night", I.isoWindow(true));
   addPixels(scene, "iso-door", I.isoDoor());
   for (let n = 0; n <= 10; n++) addPixels(scene, `iso-trophies-${n}`, I.isoTrophies(n));
+  for (let n = 0; n <= 6; n++) addPixels(scene, `iso-boss-shelf-${n}`, I.isoBossShelf(n));
 
   // Effects
   addPixels(scene, "fx-dot", X.dot(2));

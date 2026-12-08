@@ -8,6 +8,7 @@ import { formatLongDate, weekdayOf } from "@/lib/shared/time";
 import { nextUnlocks } from "@/lib/shared/unlocks";
 import { AddFromLibrary, QuestEditor, QuestList, QuestManager } from "../quests";
 import { Bar, Section, Sheet, Tabs, useBusy } from "../ui";
+import { PillarIcon, PixelIcon } from "@/components/PixelIcon";
 
 const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -40,7 +41,7 @@ export function QuestBoardPanel({ onClose }: { onClose: () => void }) {
         <>
           <div className="mb-4 grid grid-cols-3 gap-2 text-center">
             <div className="px-card p-2">
-              <div className="font-pixel text-xl text-gold">🔥 {s.stats.streak.current}</div>
+              <div className="font-pixel text-xl text-gold"><PixelIcon name="streak" size={20} /> {s.stats.streak.current}</div>
               <div className="text-xs text-cream-dim">day streak</div>
             </div>
             <div className="px-card p-2">
@@ -90,7 +91,7 @@ export function QuestBoardPanel({ onClose }: { onClose: () => void }) {
           {PILLARS.map((p) => (
             <Section
               key={p}
-              title={`${PILLAR_META[p].icon} ${PILLAR_META[p].name.toUpperCase()}`}
+              title={<><PillarIcon p={p} /> {PILLAR_META[p].name.toUpperCase()}</>}
               right={
                 <span className="font-pixel text-xs" style={{ color: PILLAR_META[p].color }}>
                   {s.today.xpToday[p]} XP
@@ -145,7 +146,7 @@ export function QuestBoardPanel({ onClose }: { onClose: () => void }) {
                   <li key={u.key} className="px-card p-3">
                     <div className="flex justify-between text-sm">
                       <span>
-                        {PILLAR_META[u.pillar].icon} <b>{u.name}</b>
+                        <PillarIcon p={u.pillar} size={16} /> <b>{u.name}</b>
                       </span>
                       <span className="font-pixel text-xs" style={{ color: PILLAR_META[u.pillar].color }}>
                         LV {u.level}

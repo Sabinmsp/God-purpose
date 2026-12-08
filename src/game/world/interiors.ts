@@ -98,6 +98,19 @@ const HOME: Furniture[] = [
   },
   { id: "chair", tex: "iso-chair", u: 7.2, v: 1.45, decor: true, label: "Chair", at: { u: 7.55, v: 1.8 } },
   { id: "trophies", tex: (s) => `iso-trophies-${Math.min(10, s.achievements.length)}`, u: 0, v: 5.4, wall: { side: "left", z: 16 }, label: "Trophy Shelf", panel: "achievements", at: { u: 1.4, v: 6.3 } },
+  {
+    id: "boss-shelf",
+    tex: (s) => `iso-boss-shelf-${Math.min(6, s.boss.trophies.length)}`,
+    u: 0.5,
+    v: 0,
+    wall: { side: "right", z: 30 },
+    label: "Boss Trophies",
+    at: { u: 2.45, v: 2.4 },
+    lines: (s) =>
+      s.boss.trophies.length
+        ? [`${s.boss.trophies.length} weekly boss${s.boss.trophies.length === 1 ? "" : "es"} beaten. Latest: ${s.boss.trophies[0].name}.`, `This week: ${s.boss.name}. ${s.boss.beaten ? "Already beaten!" : `${s.boss.hp} more win${s.boss.hp === 1 ? "" : "s"} to go.`}`]
+        : [`An empty plaque, waiting for its first trophy.`, `This week's boss is ${s.boss.name}. Win its pillar on ${s.boss.needed} days this week.`],
+  },
   { id: "rug", tex: "iso-rug", u: 3.4, v: 3.0, flat: true, unlock: "cozy_rug", label: "Cozy Rug", at: { u: 4.2, v: 5.9 } },
   { id: "cushion", tex: "iso-cushion", u: 4.55, v: 3.85, unlock: "meditation_cushion", label: "Meditation Cushion", activity: "meditate", at: { u: 5.0, v: 5.2 }, use: { u: 5.0, v: 4.3 } },
   { id: "plant", tex: "iso-plant", u: 0.2, v: 7.1, du: 0.6, dv: 0.6, solid: true, unlock: "house_plant", label: "House Plant", at: { u: 1.3, v: 6.9 } },

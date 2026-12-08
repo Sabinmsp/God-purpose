@@ -18,6 +18,7 @@ import { UNLOCKS_BY_KEY, nextUnlocks, type UnlockDef } from "@/lib/shared/unlock
 import { PixelArt } from "./panels/common";
 import { nextSteps } from "@/lib/shared/brief";
 import { Bar, PillarChip, Portrait, useBusy } from "./ui";
+import { PillarIcon, PixelIcon } from "@/components/PixelIcon";
 
 function useDarwinClock() {
   const [clock, setClock] = useState(() => localClock());
@@ -53,6 +54,7 @@ export function Hud() {
         <NavBar className="justify-between" />
       </div>
       <PhoneStrip />
+      <ZoomControls />
       <div className="pointer-events-none absolute inset-x-3 bottom-3 z-20 hidden items-end gap-3 pb-[env(safe-area-inset-bottom)] md:flex">
         <LocationCard />
         <CharacterBar />
@@ -61,7 +63,7 @@ export function Hud() {
   );
 }
 
-/** Phones only: today's wins and the next step sit under the map, so one screen shows the world and what to do in it. */
+/** Phones only: one slim row under the world with today's wins, the next step and the way between rooms and village. */
 function PhoneStrip() {
   const s = useGameState();
   const { act, openPanel } = useGame();
@@ -70,40 +72,30 @@ function PhoneStrip() {
   const q = nextSteps(s)[0];
   const won = PILLARS.filter((p) => s.today.quests.some((x) => x.pillar === p && x.status === "done"));
   return (
-    <div className={`px-panel pointer-events-auto absolute inset-x-3 ${scene === "rooms" ? "bottom-[calc(0.75rem+env(safe-area-inset-bottom))]" : "bottom-[calc(12.75rem+env(safe-area-inset-bottom))]"} z-20 !rounded-md p-2.5 sm:hidden`} data-testid="phone-strip">
-      <div className="flex items-center gap-2">
-        <span className="font-pixel text-sm text-gold" aria-label={`${won.length} of 4 wins today`}>
-          {won.length}/4
-        </span>
-        <div className="flex gap-1" aria-hidden>
-          {PILLARS.map((p) => (
-            <span key={p} className="grid h-6 w-6 place-items-center rounded text-sm" style={{ background: won.includes(p) ? PILLAR_META[p].color : "#12183a", opacity: won.includes(p) ? 1 : 0.7 }}>
-              {PILLAR_META[p].icon}
-            </span>
-          ))}
-        </div>
-        <div className="min-w-0 flex-1 truncate text-right text-xs text-cream-dim">{s.today.fourWins ? "All four wins today 🌿" : q ? "Next step" : "Board is clear"}</div>
-        {scene && (
-          <button className="px-btn secondary small shrink-0" onClick={() => (play("click"), bridge.emit("go", scene === "rooms" ? "village" : "rooms"))} data-testid="switch-place">
-            {scene === "rooms" ? "🌳 Village" : "🏠 Rooms"}
-          </button>
-        )}
-      </div>
-      {q && !s.today.fourWins && (
-        <div className="mt-2 flex items-center gap-2">
-          <div className="min-w-0 flex-1">
+    <div
+      className={`px-panel pointer-events-auto absolute inset-x-3 ${scene === "rooms" ? "bottom-[calc(0.75rem+env(safe-area-inset-bottom))]" : "bottom-[calc(10rem+env(safe-area-inset-bottom))]"} z-20 flex items-center gap-2 !rounded-md px-2.5 py-2 sm:hidden`}
+      data-testid="phone-strip"
+    >
+      <span className="font-pixel shrink-0 text-sm text-gold" aria-label={`${won.length} of 4 wins today`}>
+        {won.length}/4
+      </span>
+      {s.today.fourWins || !q ? (
+        <div className="min-w-0 flex-1 truncate text-xs text-cream-dim">{s.today.fourWins ? "All four wins today 🌿" : "Board is clear"}</div>
+      ) : (
+        <>
+          <div className="min-w-0 flex-1 leading-tight">
             <div className="truncate text-sm font-semibold">{q.title}</div>
-            <div className="text-xs" style={{ color: PILLAR_META[q.pillar].color }}>
-              {PILLAR_META[q.pillar].name} · +{q.xp} XP
+            <div className="truncate text-[11px]" style={{ color: PILLAR_META[q.pillar].color }}>
+              <PillarIcon p={q.pillar} size={12} /> {PILLAR_META[q.pillar].name} · +{q.xp} XP
             </div>
           </div>
           {q.autoOnly ? (
-            <button className="px-btn small" onClick={() => openPanel(q.pillar)}>
-              Log it
+            <button className="px-btn small shrink-0" onClick={() => openPanel(q.pillar)}>
+              Log
             </button>
           ) : (
             <button
-              className="px-btn small"
+              className="px-btn small shrink-0"
               disabled={busy}
               aria-label={`Mark ${q.title} done`}
               onClick={() =>
@@ -113,11 +105,44 @@ function PhoneStrip() {
                 })
               }
             >
-              Done ✓
+              ✓
             </button>
           )}
-        </div>
+        </>
       )}
+      {scene && (
+        <button className="px-btn secondary small shrink-0" onClick={() => (play("click"), bridge.emit("go", scene === "rooms" ? "village" : "rooms"))} data-testid="switch-place">
+          {scene === "rooms" ? "Village" : "Rooms"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Zoom in, zoom out and see the whole map. Pinch and the mouse wheel do the same. */
+function ZoomControls() {
+  const scene = useScene();
+  const [z, setZ] = useState({ map: false, canZoomIn: true, canZoomOut: true });
+  useEffect(() => bridge.on("zoomed", setZ), []);
+  if (!scene || scene === "rooms") return null;
+  const btn = "px-btn secondary !h-10 !w-10 !p-0 text-xl leading-none";
+  const zoom = (d: "in" | "out" | "map") => (play("click"), bridge.emit("zoom", d));
+  return (
+    <div
+      className="pointer-events-auto absolute right-2 top-[calc(10.75rem+env(safe-area-inset-top))] z-20 flex flex-col gap-1.5 sm:right-3 sm:top-1/2 sm:-translate-y-1/2"
+      role="group"
+      aria-label="Zoom"
+      data-testid="zoom-controls"
+    >
+      <button className={btn} onClick={() => zoom("in")} disabled={!z.canZoomIn && !z.map} aria-label="Zoom in" data-testid="zoom-in">
+        +
+      </button>
+      <button className={btn} onClick={() => zoom("out")} disabled={!z.canZoomOut} aria-label="Zoom out" data-testid="zoom-out">
+        −
+      </button>
+      <button className={`${btn} ${z.map ? "!bg-gold/30" : ""}`} onClick={() => zoom("map")} aria-pressed={z.map} aria-label={z.map ? "Back to my character" : "Show the whole map"} data-testid="zoom-map">
+        <PixelIcon name="journey" size={20} />
+      </button>
     </div>
   );
 }
@@ -181,7 +206,7 @@ function DateCard() {
           <span className="sm:hidden">{campaignLabel(s.campaign.dayNumber, s.campaign.totalDays).replace(" of ", "/")}</span>
         </button>
         <span className="font-pixel whitespace-nowrap text-gold" title="Current streak — rest days never break it">
-          🔥 {s.stats.streak.current}
+          <PixelIcon name="streak" size={16} /> {s.stats.streak.current}
           <span className="hidden sm:inline"> day streak</span>
         </span>
       </div>
@@ -190,14 +215,14 @@ function DateCard() {
 }
 
 const MENUS = [
-  ["quests", "📜", "Daily quests (Q)"],
-  ["journey", "🗺️", "75-day journey"],
-  ["weekly", "📊", "Weekly review"],
-  ["study", "📚", "Notes & quiz"],
-  ["ai", "🤖", "Four Wins AI"],
-  ["goals", "🗓️", "Goals & calendar"],
-  ["achievements", "🏆", "Trophies"],
-  ["settings", "⚙️", "Settings"],
+  ["quests", "quests", "Daily quests (Q)"],
+  ["journey", "journey", "75-day journey"],
+  ["weekly", "weekly", "Weekly review"],
+  ["study", "study", "Notes & quiz"],
+  ["ai", "ai", "Four Wins AI"],
+  ["goals", "goals", "Goals & calendar"],
+  ["achievements", "achievements", "Trophies"],
+  ["settings", "settings", "Settings"],
 ] as const;
 
 function NavBar({ className = "" }: { className?: string }) {
@@ -209,7 +234,7 @@ function NavBar({ className = "" }: { className?: string }) {
       </button>
       {MENUS.map(([id, icon, label]) => (
         <button key={id} className="px-btn secondary !h-9 !w-9 !p-0 text-lg lg:!h-11 lg:!w-11 lg:text-xl" onClick={() => (play("click"), openPanel(id))} aria-label={label} title={label}>
-          {icon}
+          <PixelIcon name={icon} className="h-5 w-5 lg:h-6 lg:w-6" />
         </button>
       ))}
     </nav>
@@ -257,7 +282,7 @@ function CharacterBar() {
               aria-label={`${name} ${n}`}
             >
               <span className="text-lg leading-none" aria-hidden>
-                {PILLAR_META[p].icon}
+                <PillarIcon p={p} size={20} />
               </span>
               <span className="text-left">
                 <span className="font-pixel block text-[11px] leading-none text-cream-dim">{abbr}</span>

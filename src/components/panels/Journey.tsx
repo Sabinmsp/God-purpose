@@ -25,6 +25,7 @@ import { PILLARS, PILLAR_META, type Pillar } from "@/lib/shared/pillars";
 import { formatLongDate } from "@/lib/shared/time";
 import { UNLOCKS_BY_KEY } from "@/lib/shared/unlocks";
 import { Bar, Empty, Section, Sheet, Tabs } from "../ui";
+import { PillarIcon } from "@/components/PixelIcon";
 
 interface DayDetail {
   date: string;
@@ -287,7 +288,7 @@ export function JourneyPanel({ onClose }: { onClose: () => void }) {
               <li key={p} className="px-card p-2.5" data-testid={`journey-building-${p}`}>
                 <div className="flex justify-between gap-2 text-sm">
                   <span style={{ color: PILLAR_META[p].color }}>
-                    {PILLAR_META[p].icon} {STAGE_NAMES[p][c.progress.stages[p]]}
+                    <PillarIcon p={p} /> {STAGE_NAMES[p][c.progress.stages[p]]}
                   </span>
                   <span className="font-pixel text-xs text-cream-dim">Stage {c.progress.stages[p] + 1}/6</span>
                 </div>

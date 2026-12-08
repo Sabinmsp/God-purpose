@@ -10,6 +10,8 @@ import { play, setMusicEnabled, setMuted } from "@/game/audio";
 import { bridge, type Dialog, type PanelId } from "@/game/bridge";
 import { ApiError, api } from "./api";
 import { getView } from "./view";
+import { BOSSES } from "@/lib/shared/boss";
+import { haptic, HAPTICS } from "./haptics";
 
 export interface Toast {
   id: number;
@@ -158,7 +160,18 @@ export function GameProvider({ children }: { children: ReactNode }) {
   /** Applies a server result: new state, then toasts, sounds and world effects for its events. */
   const applyResult = useCallback(
     (res: Pick<MutationResult, "state" | "events">) => {
+      const before = stateRef.current?.boss;
       apply(res.state);
+      // The win that beats this week's boss gets its own moment (worked out from recorded wins, like everything else).
+      const boss = res.state.boss;
+      if (before && boss && before.weekStart === boss.weekStart && !before.beaten && boss.beaten) {
+        const b = BOSSES[boss.pillar];
+        setTimeout(() => {
+          toast({ kind: "unlock", title: `Boss beaten: ${boss.name}`, detail: `${b.defeat} The ${b.trophy} is now on your shelf at home.`, color: PILLAR_META[boss.pillar].color });
+          play("fanfare");
+          haptic(HAPTICS.boss);
+        }, 600);
+      }
       const events = res.events ?? [];
       if (events.length) {
         bridge.emit("events", events);
@@ -174,6 +187,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
           setTimeout(() => setLevelUp(null), 3800);
           play("levelup");
         };
+        // A small buzz for every recorded win, a bigger one for a pillar won or a Four Wins day.
+        haptic(fourWins ? HAPTICS.fourWins : events.some((e) => e.type === "decoration") ? HAPTICS.win : events.some((e) => e.type === "xp") ? HAPTICS.tick : 0);
         if (fourWins) {
           setCelebration({ day: fourWins.day, total: fourWins.total });
           setTimeout(() => setCelebration(null), 5200);
