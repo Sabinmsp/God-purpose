@@ -120,9 +120,11 @@ export function authed(handler: (ctx: AuthedContext) => Promise<Response>, opts:
     const blocked = checkMutationRequest(req);
     if (blocked) return blocked;
     try {
+      // Read the request first: it marks the route dynamic before any database work.
+      const token = readSessionToken(req);
       const sql = db();
       const now = new Date();
-      const check = await validateSession(sql, readSessionToken(req), now);
+      const check = await validateSession(sql, token, now);
       if (check.status === "invalid") {
         return clearSessionCookie(errorResponse(401, "Please log in", "UNAUTHENTICATED"));
       }
