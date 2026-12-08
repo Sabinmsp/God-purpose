@@ -22,7 +22,8 @@ export type InteractAction =
   | { type: "npc"; npc: string }
   | { type: "talk"; speaker: string; lines: string[] }
   | { type: "chest" }
-  | { type: "pet"; id: string };
+  | { type: "pet"; id: string }
+  | { type: "boss" };
 
 export interface Interactable {
   id: string;

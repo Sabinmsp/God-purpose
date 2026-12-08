@@ -1,4 +1,5 @@
 import * as Phaser from "phaser";
+import type { WeeklyBoss } from "@/lib/shared/boss";
 import { STAGE_NAMES } from "@/lib/shared/campaign";
 import { carStage } from "@/lib/shared/money";
 import { PILLARS, PILLAR_META, type Pillar } from "@/lib/shared/pillars";
@@ -11,6 +12,7 @@ import { bridge } from "../bridge";
 import type { Facing } from "../objects/Actor";
 import { Critter, type CritterSpec } from "../objects/Critter";
 import { Npc } from "../objects/Npc";
+import { VillageBoss } from "../objects/Boss";
 import { hasPackSprite, showEmote } from "../packSprites";
 import { burst, coinShower, floatText, pillarColor } from "../systems/effects";
 import { CHEST_SPOT, chestLines, chestOpened, chestStatus, markChestOpened } from "../world/chest";
@@ -97,6 +99,9 @@ export class VillageScene extends WorldScene {
     this.lanterns = [];
     this.stageAuras = {};
     this.shownStages = {};
+    this.boss = undefined;
+    this.bossSolid = undefined;
+    this.shownBoss = null;
     this.live = false;
     this.plates = {};
     const roof = (img: Phaser.GameObjects.Image, headroom: number) => img.y - (img.height - headroom) * 0.66;
@@ -221,6 +226,7 @@ export class VillageScene extends WorldScene {
 
   protected runAction(action: InteractAction) {
     if (action.type === "chest") return this.openChest();
+    if (action.type === "boss") return this.faceBoss();
     if (action.type === "pet") {
       if (this.critters.find((c) => c.spec.id === action.id)?.pet()) play("pet");
       return;
@@ -464,8 +470,75 @@ export class VillageScene extends WorldScene {
     });
   }
 
+  // ── The weekly boss ───────────────────────────────────────────────────
+  private boss?: VillageBoss;
+  private bossSolid?: Phaser.GameObjects.Zone;
+  private shownBoss: WeeklyBoss | null = null;
+
+  /**
+   * Keeps the boss in step with the record: it appears on Monday, takes a hit
+   * for each day its pillar is won, and leaves when it's beaten. Changes that
+   * already happened before this visit just show their result.
+   */
+  private syncBoss(b: WeeklyBoss, live: boolean) {
+    const prev = this.shownBoss;
+    const reduced = this.player.reducedMotion;
+    const newWeek = !prev || prev.weekStart !== b.weekStart || prev.pillar !== b.pillar;
+    if (newWeek) {
+      this.boss?.destroy();
+      this.boss = undefined;
+      if (!b.beaten) {
+        const home = this.buildings[b.pillar];
+        const off = BOSS_OFFSET[b.pillar];
+        this.boss = new VillageBoss(this, home.x + off.x, home.y + off.y, b, reduced, live && Boolean(prev));
+      }
+    } else if (this.boss && !prev.beaten && b.beaten) {
+      const leaving = this.boss;
+      this.boss = undefined;
+      if (live) leaving.defeat(() => {});
+      else leaving.destroy();
+    } else if (this.boss) {
+      if (live && b.wins > prev.wins) this.boss.hit(b.wins - prev.wins);
+      this.boss.update(b, reduced);
+    }
+    this.shownBoss = b;
+
+    // You walk around it, not through it.
+    if (this.boss && !this.bossSolid) this.bossSolid = this.addSolid(this.boss.x, this.boss.y - 3, 18, 6);
+    if (!this.boss && this.bossSolid) {
+      this.solids.remove(this.bossSolid, true, true);
+      this.bossSolid = undefined;
+    }
+
+    this.interactables = this.interactables.filter((i) => i.id !== "boss");
+    if (this.boss) this.interactables.push({ id: "boss", x: this.boss.x, y: this.boss.y, r: 30, label: b.name, verb: "Face", action: { type: "boss" }, arrow: 50 });
+  }
+
+  /** What the boss says, from this week's recorded wins. */
+  private faceBoss() {
+    const b = bridge.state?.boss;
+    if (!b) return;
+    const pillar = PILLAR_META[b.pillar].name;
+    play("click");
+    bridge.emit("dialog", {
+      speaker: b.name,
+      lines: [
+        b.taunt,
+        b.beaten
+          ? "You beat me this week. Fine."
+          : b.canStillWin
+            ? `${pillar} won on ${b.wins} of the ${b.needed} days I need this week. ${b.hp} more and I'm gone. ${b.daysLeft} day${b.daysLeft === 1 ? "" : "s"} left.`
+            : `I can't be beaten this week any more. No harm done: I'll be back on Monday, or someone else will.`,
+        b.reason,
+      ],
+      action: !b.beaten && b.canStillWin ? { label: `Fight: log a ${pillar} win`, panel: b.pillar } : undefined,
+    });
+  }
+
   protected onState(state: GameState) {
+    const live = this.live;
     this.syncGrowth(state);
+    this.syncBoss(state.boss, live);
     this.syncChest(state);
 
     const tuition = state.savings.goals.find((g) => g.key === "tuition");
@@ -475,6 +548,14 @@ export class VillageScene extends WorldScene {
     this.buildings.garage?.setTexture(`garage-${car ? carStage(car.progress) : 0}`);
   }
 }
+
+/** Where each pillar's boss stands: beside its building, on the road in front. */
+const BOSS_OFFSET: Record<Pillar, { x: number; y: number }> = {
+  mental: { x: 70, y: 22 },
+  physical: { x: -74, y: 22 },
+  spiritual: { x: 70, y: 22 },
+  financial: { x: 66, y: 30 },
+};
 
 const SEEN_KEY = "fw-seen-stages";
 
