@@ -11,6 +11,7 @@ import { packFrames, type Pixels } from "./art/paint";
 import * as P from "./art/props";
 import { ANIMATED_PROPS, WORLD_ART } from "./art/registry";
 import { buildTileset } from "./art/tiles";
+import { iconPixels, PIXEL_ICONS } from "./art/icons";
 
 export function addPixels(scene: Phaser.Scene, key: string, px: Pixels) {
   if (scene.textures.exists(key)) scene.textures.remove(key);
@@ -125,6 +126,8 @@ export function buildAllTextures(scene: Phaser.Scene) {
   addPixels(scene, "iso-door", I.isoDoor());
   for (let n = 0; n <= 10; n++) addPixels(scene, `iso-trophies-${n}`, I.isoTrophies(n));
   for (let n = 0; n <= 6; n++) addPixels(scene, `iso-boss-shelf-${n}`, I.isoBossShelf(n));
+  // The weekly bosses that stand in the village.
+  for (const p of ["mental", "physical", "spiritual", "financial"] as const) addPixels(scene, `boss-${p}`, iconPixels(PIXEL_ICONS[`boss-${p}`], 3));
 
   // Effects
   addPixels(scene, "fx-dot", X.dot(2));
