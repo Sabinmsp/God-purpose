@@ -128,6 +128,7 @@ export function buildAllTextures(scene: Phaser.Scene) {
   for (let n = 0; n <= 6; n++) addPixels(scene, `iso-boss-shelf-${n}`, I.isoBossShelf(n));
   // The weekly bosses that stand in the village.
   for (const p of ["mental", "physical", "spiritual", "financial"] as const) addPixels(scene, `boss-${p}`, iconPixels(PIXEL_ICONS[`boss-${p}`], 3));
+  for (const k of ["quest", "quest-boss", "quest-done"] as const) addPixels(scene, `mark-${k}`, iconPixels(PIXEL_ICONS[k], 2));
 
   // Effects
   addPixels(scene, "fx-dot", X.dot(2));

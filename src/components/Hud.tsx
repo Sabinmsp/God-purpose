@@ -19,6 +19,7 @@ import { PixelArt } from "./panels/common";
 import { nextSteps } from "@/lib/shared/brief";
 import { Bar, PillarChip, Portrait, useBusy } from "./ui";
 import { PillarIcon, PixelIcon } from "@/components/PixelIcon";
+import { Minimap } from "./Minimap";
 
 function useDarwinClock() {
   const [clock, setClock] = useState(() => localClock());
@@ -129,11 +130,12 @@ function ZoomControls() {
   const zoom = (d: "in" | "out" | "map") => (play("click"), bridge.emit("zoom", d));
   return (
     <div
-      className="pointer-events-auto absolute right-2 top-[calc(10.75rem+env(safe-area-inset-top))] z-20 flex flex-col gap-1.5 sm:right-3 sm:top-1/2 sm:-translate-y-1/2"
+      className="pointer-events-auto absolute right-2 top-[calc(10.75rem+env(safe-area-inset-top))] z-20 flex flex-col items-end gap-1.5 sm:right-3 sm:top-1/2 sm:-translate-y-1/2"
       role="group"
-      aria-label="Zoom"
+      aria-label="Map and zoom"
       data-testid="zoom-controls"
     >
+      {scene === "village" && !z.map && <Minimap />}
       <button className={btn} onClick={() => zoom("in")} disabled={!z.canZoomIn && !z.map} aria-label="Zoom in" data-testid="zoom-in">
         +
       </button>

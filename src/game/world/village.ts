@@ -1,3 +1,4 @@
+import type { Pillar } from "@/lib/shared/pillars";
 import { rng } from "../art/paint";
 import { T, TILE } from "../art/tiles";
 import type { PanelId, SceneName } from "../bridge";
@@ -280,7 +281,7 @@ export function buildVillage() {
     { x: 5.5 * TILE, y: 40.5 * TILE, w: 7 * TILE, h: 5 * TILE },
   ];
 
-  return { ground, props, interact, lights, npcs, colliders, width: W * TILE, height: H * TILE, ...growth };
+  return { ground, props, interact, lights, npcs, colliders, buildings, width: W * TILE, height: H * TILE, ...growth };
 }
 
 export const MAX_GROWTH = 75;
@@ -338,3 +339,11 @@ function growthSlots(ground: number[][], props: Prop[], buildingTiles: number[][
 }
 
 export type VillageLayout = ReturnType<typeof buildVillage>;
+
+/** Where each pillar's weekly boss stands: beside its building, on the road in front. */
+export const BOSS_OFFSET: Record<Pillar, { x: number; y: number }> = {
+  mental: { x: 70, y: 22 },
+  physical: { x: -74, y: 22 },
+  spiritual: { x: 70, y: 22 },
+  financial: { x: 66, y: 30 },
+};

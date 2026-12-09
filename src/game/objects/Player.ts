@@ -52,6 +52,9 @@ export class Player extends Actor {
   private fireflies?: Phaser.GameObjects.Particles.ParticleEmitter;
   private lastSaved = { x: 0, y: 0, facing: "down" };
   private saveTimer = 0;
+  private dustTimer = 0;
+  private whereTimer = 0;
+  private lastWhere = { x: NaN, y: NaN };
   reducedMotion = false;
   // Character evolution layers (driven by complete Four Wins days).
   private tier = -1;
@@ -210,6 +213,7 @@ export class Player extends Actor {
       body.setVelocity(0, 0);
     }
     this.animateMove(moving, running);
+    this.kickDust(running, dt);
     this.syncShadow();
     this.syncEvolution(this.scene.time.now);
 
@@ -222,12 +226,39 @@ export class Player extends Actor {
       this.companion.setFlipX(this.companion.x > this.x);
     }
 
+    // Tell the minimap where we are, a few times a second while moving.
+    this.whereTimer -= dt;
+    if (this.whereTimer <= 0 && (Math.abs(this.x - this.lastWhere.x) >= 1 || Math.abs(this.y - this.lastWhere.y) >= 1)) {
+      this.whereTimer = 120;
+      this.lastWhere = { x: this.x, y: this.y };
+      bridge.emit("where", { scene: this.sceneName, x: Math.round(this.x), y: Math.round(this.y) });
+    }
+
     // Persist where the character stands (never affects progress).
     this.saveTimer += dt;
     if (this.saveTimer > 4000) {
       this.saveTimer = 0;
       this.savePosition();
     }
+  }
+
+  /** Little puffs of dust behind the feet while running. */
+  private kickDust(running: boolean, dt: number) {
+    if (!running || this.reducedMotion) {
+      this.dustTimer = 0;
+      return;
+    }
+    this.dustTimer -= dt;
+    if (this.dustTimer > 0) return;
+    this.dustTimer = 120;
+    const back = this.facing === "left" ? 5 : this.facing === "right" ? -5 : 0;
+    const puff = this.scene.add
+      .image(this.x + back + Phaser.Math.Between(-3, 3), this.y - 1, "fx-dot")
+      .setTint(0xe8d8b8)
+      .setAlpha(0.75)
+      .setScale(1.4)
+      .setDepth(this.y - 1);
+    this.scene.tweens.add({ targets: puff, y: puff.y - 6, x: puff.x + back * 0.6, scale: 3, alpha: 0, duration: 420, ease: "Quad.easeOut", onComplete: () => puff.destroy() });
   }
 
   savePosition() {

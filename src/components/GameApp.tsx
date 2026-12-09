@@ -25,7 +25,7 @@ import { WealthPanel } from "./panels/Wealth";
 import { WeeklyPanel } from "./panels/Weekly";
 import { Hotbar, Hud } from "./Hud";
 import { ReminderCard } from "./Reminders";
-import { FloatingXp, LevelUpMoment, TitleScreen, WorldMusic, markTitleSeen } from "./Juice";
+import { ComboBurst, FloatingXp, LevelUpMoment, TitleScreen, WorldMusic, markTitleSeen } from "./Juice";
 import { TodayApp } from "./Today";
 import { QuestRow } from "./quests";
 import { WellbeingCard } from "./panels/Wellbeing";
@@ -83,6 +83,7 @@ function Shell() {
       {state && !locked && <TitleScreen />}
       <Celebration />
       <LevelUpMoment />
+      <ComboBurst />
       <FloatingXp />
       <WorldMusic />
       <Toasts />

@@ -56,6 +56,8 @@ type Events = {
   dialog: [Dialog];
   position: [{ scene: SceneName; x: number; y: number; facing: "up" | "down" | "left" | "right" }];
   scene: [SceneName | "rooms"];
+  /** Where the character is right now, a few times a second while moving (for the minimap). */
+  where: [{ scene: SceneName; x: number; y: number }];
   ready: [];
   /** Visible growth currently in the world (decorations, lanterns, building stages). */
   world: [{ decorations: number; lanterns: number; stages: Record<string, number> }];
