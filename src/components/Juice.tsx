@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useGame, useGameState } from "@/client/store";
+import { comboTitle } from "@/client/combo";
 import { useView } from "@/client/view";
 import { play, startMusic } from "@/game/audio";
 import { bridge } from "@/game/bridge";
@@ -106,6 +107,23 @@ export function TitleScreen() {
           Continue ▸
         </button>
         <p className="mt-3 text-xs text-cream-faint">Every win comes from real life.</p>
+      </div>
+    </div>
+  );
+}
+
+/** "COMBO x3": missions ticked back to back. A flourish only; it never awards anything. */
+export function ComboBurst() {
+  const { combo, celebration, levelUp } = useGame();
+  if (!combo || celebration || levelUp) return null;
+  const hot = combo.count >= 4;
+  return (
+    <div className="pointer-events-none fixed left-4 top-[40%] z-[55] -rotate-6 sm:left-10" role="status" aria-live="polite" data-testid="combo">
+      <div key={combo.key} className="combo-pop text-left">
+        <div className={`font-pixel text-5xl leading-none drop-shadow-[0_4px_0_#04061a] ${hot ? "text-[#ff9a4a]" : "text-gold-light"}`}>
+          COMBO <span className="combo-num inline-block">x{combo.count}</span>
+        </div>
+        <div className="font-pixel mt-1 text-lg tracking-widest text-cream drop-shadow-[0_2px_0_#04061a]">{comboTitle(combo.count)}</div>
       </div>
     </div>
   );

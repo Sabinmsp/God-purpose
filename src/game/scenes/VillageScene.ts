@@ -1,4 +1,5 @@
 import * as Phaser from "phaser";
+import { questMarker, type QuestMarker } from "@/lib/shared/markers";
 import type { WeeklyBoss } from "@/lib/shared/boss";
 import { STAGE_NAMES } from "@/lib/shared/campaign";
 import { carStage } from "@/lib/shared/money";
@@ -17,7 +18,7 @@ import { hasPackSprite, showEmote } from "../packSprites";
 import { burst, coinShower, floatText, pillarColor } from "../systems/effects";
 import { CHEST_SPOT, chestLines, chestOpened, chestStatus, markChestOpened } from "../world/chest";
 import { PILLAR_BUILDING, worldStages } from "../world/growth";
-import { SPOTS, buildVillage, type InteractAction, type Interactable } from "../world/village";
+import { BOSS_OFFSET, SPOTS, buildVillage, type InteractAction, type Interactable } from "../world/village";
 import { WorldScene } from "./WorldScene";
 
 /** Village animals (sprites from the asset pack). They live on open grass, away from doors. */
@@ -41,6 +42,9 @@ export class VillageScene extends WorldScene {
   private layer!: Phaser.Tilemaps.TilemapLayer;
   private from?: string;
   private petals?: Phaser.GameObjects.Particles.ParticleEmitter;
+  /** Quest markers over the pillar buildings, and which one each shows. */
+  private markers: Partial<Record<Pillar, Phaser.GameObjects.Image>> = {};
+  private shownMarks: Partial<Record<Pillar, QuestMarker | null>> = {};
 
   constructor() {
     super("village");
@@ -109,7 +113,9 @@ export class VillageScene extends WorldScene {
     for (const p of PILLARS) {
       const b = this.buildings[p];
       this.plates[p] = this.makePlate(b.x, roof(b, STAGE_TOP), STAGE_NAMES[p][0], PILLAR_META[p].name, pillarColor(p));
+      this.markers[p] = this.add.image(Math.round(b.x), Math.round(roof(b, STAGE_TOP)) - 3, "mark-quest").setOrigin(0.5, 1).setDepth(200011).setVisible(false);
     }
+    this.shownMarks = {};
     this.makePlate(SPOTS.ai.x - 14, SPOTS.ai.y - 66, "Four Wins AI", "Your guide", 0x5ff0e0);
     this.buildings.vault = this.add.image(SPOTS.vault.x, SPOTS.vault.y, "vault-0").setOrigin(0.5, 1).setDepth(SPOTS.vault.y);
     this.buildings.garage = this.add.image(SPOTS.garage.x, SPOTS.garage.y, "garage-0").setOrigin(0.5, 1).setDepth(SPOTS.garage.y);
@@ -535,11 +541,40 @@ export class VillageScene extends WorldScene {
     });
   }
 
+  /**
+   * "!" over each building with missions still open today (red where the boss
+   * waits), and a ✓ that pops in when the pillar is won.
+   */
+  private syncMarkers(state: GameState, live: boolean) {
+    const reduced = this.player.reducedMotion;
+    for (const p of PILLARS) {
+      const m = this.markers[p];
+      if (!m) continue;
+      const kind = questMarker(state, p);
+      const was = this.shownMarks[p];
+      if (was === kind) continue;
+      this.shownMarks[p] = kind;
+      m.setVisible(kind !== null);
+      if (!kind) continue;
+      m.setTexture(`mark-${kind}`);
+      if (!reduced && !m.getData("bob")) {
+        m.setData("bob", true);
+        this.tweens.add({ targets: m, y: m.y - 4, duration: 700 + PILLARS.indexOf(p) * 60, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+      }
+      if (live && was !== undefined && kind === "quest-done" && !reduced) {
+        m.setScale(0);
+        this.tweens.add({ targets: m, scale: 1, duration: 480, ease: "Back.easeOut" });
+        burst(this, m.x, m.y - 12, "fx-spark", [0x5fd068, 0xffffff], 12);
+      }
+    }
+  }
+
   protected onState(state: GameState) {
     const live = this.live;
     this.syncGrowth(state);
     this.syncBoss(state.boss, live);
     this.syncChest(state);
+    this.syncMarkers(state, live);
 
     const tuition = state.savings.goals.find((g) => g.key === "tuition");
     const car = state.savings.goals.find((g) => g.key === "car");
@@ -549,13 +584,6 @@ export class VillageScene extends WorldScene {
   }
 }
 
-/** Where each pillar's boss stands: beside its building, on the road in front. */
-const BOSS_OFFSET: Record<Pillar, { x: number; y: number }> = {
-  mental: { x: 70, y: 22 },
-  physical: { x: -74, y: 22 },
-  spiritual: { x: 70, y: 22 },
-  financial: { x: 66, y: 30 },
-};
 
 const SEEN_KEY = "fw-seen-stages";
 

@@ -205,6 +205,18 @@ test("another device sees the same character, goals, balances and unlocks", asyn
   await expect(page.getByTestId("phone-strip")).toBeVisible();
   await expect(page.getByTestId("joystick")).toHaveCount(0);
   await expect(page.getByTestId("switch-place")).toHaveText(/Village/);
+  // The rooms are floors of one tower: the floor buttons ride the lift, a second tap walks in,
+  // and inside a room the switcher hops to the next room or back up to the tower.
+  await expect(page.getByTestId("tower-nav")).toBeVisible();
+  await expect(page.getByTestId("floor-home")).toHaveAttribute("aria-current", "location");
+  await page.getByTestId("floor-bank").click();
+  await expect(page.getByTestId("floor-bank")).toHaveAttribute("aria-current", "location");
+  await page.getByTestId("floor-bank").click();
+  await expect(page.getByTestId("room-switcher")).toContainText("Wealth Bank");
+  await page.getByTestId("room-next").click();
+  await expect(page.getByTestId("room-switcher")).toContainText("Home");
+  await page.getByTestId("room-tower").click();
+  await expect(page.getByTestId("tower-nav")).toBeVisible();
   await page.getByTestId("switch-place").click();
   await expect(page.getByTestId("joystick")).toBeVisible();
   await expect(page.getByTestId("switch-place")).toHaveText(/Rooms/);
@@ -307,13 +319,23 @@ test("winning all four pillars grows the village, celebrates, and is recorded in
   await page.keyboard.press("Escape");
   await expect(chest).toBeHidden();
 
+  // The minimap shows you and a quest marker over each building with missions left today.
+  await expect(page.getByTestId("minimap")).toBeVisible();
+  await expect(page.getByTestId("minimap-you")).toBeVisible();
+  for (const pillar of ["mental", "physical", "spiritual", "financial"]) {
+    if (!wonToday.has(pillar)) await expect(page.getByTestId(`minimap-${pillar}`)).toHaveAttribute("data-marker", /^quest(-boss)?$/);
+  }
+
   await page.keyboard.press("q");
   const board = page.getByRole("dialog", { name: "The Daily Four Wins" });
+  let ticked = 0;
   for (const pillar of ["mental", "physical", "spiritual", "financial"]) {
     if (wonToday.has(pillar)) continue;
     const quest = s0.today.quests.find((q: { pillar: string; status: string; autoOnly: boolean }) => q.pillar === pillar && q.status === "open" && !q.autoOnly);
     await board.getByRole("button", { name: `Complete ${quest.title}`, exact: true }).click();
     await expect(board.getByRole("button", { name: `Undo ${quest.title}`, exact: true })).toBeVisible();
+    // Missions ticked back to back build a combo (shown only; nothing extra is awarded).
+    if (++ticked === 2 && wonToday.size + ticked < 4) await expect(page.getByTestId("combo")).toContainText("COMBO x2");
   }
 
   // The celebration only appears once the fourth pillar is won.
@@ -322,6 +344,7 @@ test("winning all four pillars grows the village, celebrates, and is recorded in
   await page.keyboard.press("Escape");
   await expect(canvas).toHaveAttribute("data-decorations", "4");
   await expect(canvas).toHaveAttribute("data-lanterns", "1");
+  for (const pillar of ["mental", "physical", "spiritual", "financial"]) await expect(page.getByTestId(`minimap-${pillar}`)).toHaveAttribute("data-marker", "quest-done");
 
   // Growth is stored, not cosmetic: it survives a reload.
   await page.reload();
