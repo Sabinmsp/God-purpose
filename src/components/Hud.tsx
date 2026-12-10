@@ -20,6 +20,7 @@ import { nextSteps } from "@/lib/shared/brief";
 import { Bar, PillarChip, Portrait, useBusy } from "./ui";
 import { PillarIcon, PixelIcon } from "@/components/PixelIcon";
 import { Minimap } from "./Minimap";
+import { RoomSwitcher, TowerNav } from "./TowerNav";
 
 function useDarwinClock() {
   const [clock, setClock] = useState(() => localClock());
@@ -56,6 +57,7 @@ export function Hud() {
       </div>
       <PhoneStrip />
       <ZoomControls />
+      <Places />
       <div className="pointer-events-none absolute inset-x-3 bottom-3 z-20 hidden items-end gap-3 pb-[env(safe-area-inset-bottom)] md:flex">
         <LocationCard />
         <CharacterBar />
@@ -121,6 +123,12 @@ function PhoneStrip() {
 }
 
 /** Zoom in, zoom out and see the whole map. Pinch and the mouse wheel do the same. */
+/** The tower's floor buttons in the rooms overview, and the room switcher inside a room. */
+function Places() {
+  const scene = useScene();
+  return scene === "rooms" ? <TowerNav /> : <RoomSwitcher scene={scene} />;
+}
+
 function ZoomControls() {
   const scene = useScene();
   const [z, setZ] = useState({ map: false, canZoomIn: true, canZoomOut: true });

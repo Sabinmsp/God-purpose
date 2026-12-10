@@ -31,6 +31,13 @@ export function shade(hex: string, amount: number): string {
   return `#${[16, 8, 0].map((s) => ch(s).toString(16).padStart(2, "0")).join("")}`;
 }
 
+/** Blends a painted pixel (ABGR, as `Pixels.get` returns it) toward a colour. */
+function mix(abgr: number, hex: string, amount: number): string {
+  const n = parseInt(hex.slice(1, 7), 16);
+  const ch = (under: number, over: number) => Math.round(under + (over - under) * amount).toString(16).padStart(2, "0");
+  return `#${ch(abgr & 255, (n >> 16) & 255)}${ch((abgr >> 8) & 255, (n >> 8) & 255)}${ch((abgr >> 16) & 255, n & 255)}`;
+}
+
 /** Where each sprite's floor corner sits inside its image (fractions, for setOrigin). */
 export const isoOrigin = new Map<string, { x: number; y: number }>();
 
@@ -375,14 +382,16 @@ export interface RoomTheme {
   trim: string;
   slabRight: string;
   slabLeft: string;
+  /** LED strip colour: a glowing line under the ceiling trim and along the floor. */
+  neon: string;
 }
 
 export const THEMES: Record<string, RoomTheme> = {
-  home: { key: "iso-room-home", floorA: "#b6834f", floorB: "#a8774a", seam: "#8a5a36", pattern: "planks", wallRight: "#d9c3a0", wallLeft: "#b89f7c", skirt: "#8a6a4a", trim: "#f2e8d0", slabRight: "#4a2f1c", slabLeft: "#5e3d24" },
-  temple: { key: "iso-room-temple", floorA: "#7b87a8", floorB: "#6a7698", seam: "#505b7a", pattern: "tiles", wallRight: "#9aa6c8", wallLeft: "#7d89ab", skirt: "#3e4868", trim: "#d8def0", slabRight: "#2c3350", slabLeft: "#3a4466" },
-  arena: { key: "iso-room-arena", floorA: "#3e3e4a", floorB: "#363642", seam: "#2a2a34", pattern: "rubber", wallRight: "#a0a4b0", wallLeft: "#82869a", skirt: "#c25a5a", trim: "#d9dce6", slabRight: "#22222c", slabLeft: "#2c2c38" },
-  sanctuary: { key: "iso-room-sanctuary", floorA: "#cdbd8a", floorB: "#c0af7c", seam: "#9c8c5e", pattern: "tatami", wallRight: "#efe3c4", wallLeft: "#d9ccaa", skirt: "#6b4a2e", trim: "#8a5a36", slabRight: "#4a2f1c", slabLeft: "#5e3d24" },
-  bank: { key: "iso-room-bank", floorA: "#ddd6c4", floorB: "#c9c1ab", seam: "#a69e88", pattern: "tiles", wallRight: "#5f8070", wallLeft: "#4c6a5c", skirt: "#3a2f22", trim: "#e4c35a", slabRight: "#2e4036", slabLeft: "#3a5246" },
+  home: { key: "iso-room-home", floorA: "#b6834f", floorB: "#a8774a", seam: "#8a5a36", pattern: "planks", wallRight: "#d9c3a0", wallLeft: "#b89f7c", skirt: "#8a6a4a", trim: "#f2e8d0", slabRight: "#4a2f1c", slabLeft: "#5e3d24", neon: "#ffd166" },
+  temple: { key: "iso-room-temple", floorA: "#7b87a8", floorB: "#6a7698", seam: "#505b7a", pattern: "tiles", wallRight: "#9aa6c8", wallLeft: "#7d89ab", skirt: "#3e4868", trim: "#d8def0", slabRight: "#2c3350", slabLeft: "#3a4466", neon: "#8f7cf0" },
+  arena: { key: "iso-room-arena", floorA: "#3e3e4a", floorB: "#363642", seam: "#2a2a34", pattern: "rubber", wallRight: "#a0a4b0", wallLeft: "#82869a", skirt: "#c25a5a", trim: "#d9dce6", slabRight: "#22222c", slabLeft: "#2c2c38", neon: "#ff6a4a" },
+  sanctuary: { key: "iso-room-sanctuary", floorA: "#cdbd8a", floorB: "#c0af7c", seam: "#9c8c5e", pattern: "tatami", wallRight: "#efe3c4", wallLeft: "#d9ccaa", skirt: "#6b4a2e", trim: "#8a5a36", slabRight: "#4a2f1c", slabLeft: "#5e3d24", neon: "#5fe0b8" },
+  bank: { key: "iso-room-bank", floorA: "#ddd6c4", floorB: "#c9c1ab", seam: "#a69e88", pattern: "tiles", wallRight: "#5f8070", wallLeft: "#4c6a5c", skirt: "#3a2f22", trim: "#e4c35a", slabRight: "#2e4036", slabLeft: "#3a5246", neon: "#f2c14e" },
 };
 
 /** Floor, two back walls and the room's slab edge, in one image. */
@@ -413,6 +422,29 @@ export function isoRoom(theme: RoomTheme = THEMES.home): Pixels {
   // Wall corner and the cut ends of both walls.
   for (let b = 0; b < wallH; b++) p.set(ox, oy - b, trimTop);
   for (let b = 0; b < wallH; b++) for (const x of [ox + U * 16 - 1, ox - V * 16]) p.set(x, oy + (x > ox ? U : V) * 8 - b, trimTop);
+
+  // LED strips: a bright line under the ceiling trim and one along the skirting,
+  // each with a soft halo, so every room glows like a lit-up cutaway.
+  const glow = (hex: string, alpha: number) => `${hex}${Math.round(alpha * 255).toString(16).padStart(2, "0")}`;
+  const strip = (x: number, yb: number, b: number) => {
+    p.set(x, yb - b, shade(theme.neon, 0.45));
+    for (const [d, a] of [[1, 0.55], [2, 0.25], [-1, 0.55], [-2, 0.25]] as const) {
+      const y = yb - b + d;
+      const under = p.get(x, y);
+      if (under) p.set(x, y, mix(under, theme.neon, a));
+      else p.set(x, y, glow(theme.neon, a * 0.6));
+    }
+  };
+  for (let a = 1; a < U * 16 - 1; a++) {
+    const yb = oy + Math.floor(a / 2);
+    strip(ox + a, yb, wallH - 5);
+    strip(ox + a, yb, 7);
+  }
+  for (let a = 1; a < V * 16 - 1; a++) {
+    const yb = oy + Math.floor(a / 2);
+    strip(ox - a - 1, yb, wallH - 5);
+    strip(ox - a - 1, yb, 7);
+  }
 
   // Floor.
   for (let y = 0; y < ROOM.height; y++)
@@ -456,6 +488,9 @@ export function isoRoom(theme: RoomTheme = THEMES.home): Pixels {
   };
   edge(ox - V * 16, oy + V * 8, U * 16, 1, theme.slabLeft);
   edge(ox + (U - V) * 16, oy + (U + V) * 8, V * 16, -1, theme.slabRight);
+  // A thin neon line along the slab's front edges.
+  for (let i = 0; i < U * 16; i++) p.set(ox - V * 16 + i, oy + V * 8 + Math.floor(i / 2) + 2, shade(theme.neon, 0.2));
+  for (let i = 0; i < V * 16; i++) p.set(ox + (U - V) * 16 + i, oy + (U + V) * 8 - Math.floor(i / 2) + 2, shade(theme.neon, -0.1));
   p.outline(OUT);
   return p;
 }

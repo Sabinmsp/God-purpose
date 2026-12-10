@@ -205,6 +205,18 @@ test("another device sees the same character, goals, balances and unlocks", asyn
   await expect(page.getByTestId("phone-strip")).toBeVisible();
   await expect(page.getByTestId("joystick")).toHaveCount(0);
   await expect(page.getByTestId("switch-place")).toHaveText(/Village/);
+  // The rooms are floors of one tower: the floor buttons ride the lift, a second tap walks in,
+  // and inside a room the switcher hops to the next room or back up to the tower.
+  await expect(page.getByTestId("tower-nav")).toBeVisible();
+  await expect(page.getByTestId("floor-home")).toHaveAttribute("aria-current", "location");
+  await page.getByTestId("floor-bank").click();
+  await expect(page.getByTestId("floor-bank")).toHaveAttribute("aria-current", "location");
+  await page.getByTestId("floor-bank").click();
+  await expect(page.getByTestId("room-switcher")).toContainText("Wealth Bank");
+  await page.getByTestId("room-next").click();
+  await expect(page.getByTestId("room-switcher")).toContainText("Home");
+  await page.getByTestId("room-tower").click();
+  await expect(page.getByTestId("tower-nav")).toBeVisible();
   await page.getByTestId("switch-place").click();
   await expect(page.getByTestId("joystick")).toBeVisible();
   await expect(page.getByTestId("switch-place")).toHaveText(/Rooms/);

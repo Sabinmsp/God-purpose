@@ -48,14 +48,18 @@ type Events = {
   zoom: ["in" | "out" | "map"];
   /** The world's zoom changed (for the zoom buttons). */
   zoomed: [{ map: boolean; canZoomIn: boolean; canZoomOut: boolean }];
-  /** Phones: switch between the rooms overview and the village. */
-  go: ["rooms" | "village"];
+  /** Go straight to a place: the tower (rooms overview), the village or one of the rooms. */
+  go: [SceneName | "rooms"];
+  /** Tower floor buttons: ride the lift to a floor. */
+  "rooms-goto": [InteriorScene | "village"];
   // Phaser → React
   "open-panel": [PanelId];
   focus: [Focus | null];
   dialog: [Dialog];
   position: [{ scene: SceneName; x: number; y: number; facing: "up" | "down" | "left" | "right" }];
   scene: [SceneName | "rooms"];
+  /** The tower floor now in the middle of the view (for the floor buttons). */
+  "rooms-focus": [InteriorScene | "village"];
   /** Where the character is right now, a few times a second while moving (for the minimap). */
   where: [{ scene: SceneName; x: number; y: number }];
   ready: [];
