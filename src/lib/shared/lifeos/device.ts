@@ -1,0 +1,100 @@
+import type { LifeToday } from "./types";
+import { PILLARS, type Pillar } from "../pillars";
+import { fitSay, hasMoney } from "./purpose";
+import { worldOf, type WorldFacts, type WorldV1 } from "./world";
+import type { WeatherV1 } from "./weather";
+
+/**
+ * Device-state contract, version 1. This is everything a 135x240 screen is allowed to know.
+ * It never carries personal context, window titles, memories, finances or task notes.
+ * Changing a field's meaning means a new version number; devices ignore versions they do not know.
+ */
+export const DEVICE_STATE_VERSION = 1;
+
+export interface DeviceStateV1 {
+  version: 1;
+  generatedAt: string;
+  date: string;
+  time: { hour: number; minute: number };
+  /** 0..100, or null when nothing could be measured. */
+  score: number | null;
+  provisional: boolean;
+  energy: number;
+  pet: "idle" | "focused" | "happy" | "celebrating" | "grumpy" | "resting" | "sleeping";
+  focus: { status: "running" | "paused"; remainingSeconds: number; plannedSeconds: number } | null;
+  focusSessions: number;
+  focusMinutes: number;
+  /** The one task to show. The id lets the device say which task a button press is about. */
+  task: { id: string; title: string; pillar: string } | null;
+  /** Today's list for the board to show and choose from: open tasks first, at most 5. */
+  tasks: { id: string; title: string; done: boolean }[];
+  /**
+   * The pet speaks for the four agents, one at a time: Iris (mental), Rafa (physical),
+   * Hana (spiritual), Otto (financial). Always four entries, in that order.
+   */
+  agents: { pillar: Pillar; name: string; say: string }[];
+  /** The miniature world: what mini-you is doing, what is unlocked, today's XP. */
+  world: WorldV1;
+  /** The real weather at the configured place (an estimate), or null when it is switched off or has never been fetched. */
+  weather: WeatherV1 | null;
+  /** Mental, Physical, Spiritual, Financial. */
+  wins: [boolean, boolean, boolean, boolean];
+}
+
+export const MENTOR_NAMES: Record<Pillar, string> = { mental: "Iris", physical: "Rafa", spiritual: "Hana", financial: "Otto" };
+const SAY_MAX = 34;
+
+function fit(text: string) {
+  const t = text.replace(/\s+/g, " ").trim();
+  if (t.length <= SAY_MAX) return t;
+  const cut = t.slice(0, SAY_MAX - 2);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > SAY_MAX / 2 ? cut.slice(0, space) : cut).replace(/[\s,.:;-]+$/, "")}..`;
+}
+
+/** When an agent has nothing open to say: only facts from today, never a guess. */
+function plainLine(t: LifeToday, pillar: Pillar) {
+  if (t.score.winPillars[pillar]) return "Today's win is done. Nice.";
+  const next = t.tasks.find((x) => x.pillar === pillar && !x.done && !x.skipped);
+  return next ? fit(`Next: ${next.title}`) : "Nothing planned here today.";
+}
+
+/**
+ * Remember Your Why reaches the board on the channel it already has: Iris's line, at most 34 characters, never a
+ * money amount. A reminder comes first, then a warm word. Nothing else about you travels.
+ */
+function companionLine(t: LifeToday): string | null {
+  const r = t.intervention?.reminder;
+  const line = r ? r.say : t.encouragement ? t.encouragement.say : null;
+  if (!line || hasMoney(line)) return null;
+  return fitSay(line);
+}
+
+const NO_FACTS: WorldFacts = { xpToday: 0, focusCompleted: 0, fourWinsDays: 0, mentalWinDays: 0, activeDaysLast7: 0, savedCents: 0, tuitionReached: false, tuitionPct: null, depositToday: false };
+
+export function deviceState(t: LifeToday, now: Date, voices: { pillar: string; say: string }[] = [], facts: WorldFacts = NO_FACTS, weather: WeatherV1 | null = null): DeviceStateV1 {
+  const task =
+    t.tasks.find((x) => x.id === t.focus?.dailyQuestId) ?? t.tasks.find((x) => x.id === t.path.steps.find((s) => s.kind === "task")?.id);
+  return {
+    version: DEVICE_STATE_VERSION,
+    generatedAt: now.toISOString(),
+    date: t.date,
+    time: t.time,
+    score: t.score.score,
+    provisional: t.score.provisional,
+    energy: t.pet.energy,
+    pet: t.pet.state,
+    focus: t.focus ? { status: t.focus.status, remainingSeconds: t.focus.remainingSeconds, plannedSeconds: t.focus.plannedSeconds } : null,
+    focusSessions: t.focusSessions,
+    focusMinutes: t.focusMinutes,
+    task: task ? { id: task.id, title: task.title.slice(0, 40), pillar: task.pillar } : null,
+    tasks: [...t.tasks.filter((x) => !x.skipped)]
+      .sort((a, b) => Number(a.done) - Number(b.done))
+      .slice(0, 5)
+      .map((x) => ({ id: x.id, title: x.title.slice(0, 24), done: x.done })),
+    agents: PILLARS.map((p) => ({ pillar: p, name: MENTOR_NAMES[p], say: p === "mental" && companionLine(t) ? companionLine(t)! : fit(voices.find((v) => v.pillar === p)?.say ?? plainLine(t, p)) })),
+    world: worldOf(t, facts, task ? { title: task.title, pillar: task.pillar } : null),
+    weather,
+    wins: PILLARS.map((p) => t.score.winPillars[p]) as DeviceStateV1["wins"],
+  };
+}

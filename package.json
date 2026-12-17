@@ -11,7 +11,9 @@
     "typecheck": "tsc --noEmit",
     "db:migrate": "tsx --env-file-if-exists=.env.local scripts/migrate.ts",
     "setup": "tsx --env-file-if-exists=.env.local scripts/setup.ts",
+    "context:import": "tsx --env-file-if-exists=.env.local scripts/import-context.ts",
     "test": "vitest run",
+    "evals": "tsx evals/run.ts",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "pixellab:sync": "tsx --env-file-if-exists=.env.local scripts/pixellab-sync.ts"

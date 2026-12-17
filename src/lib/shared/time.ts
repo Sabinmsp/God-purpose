@@ -100,3 +100,8 @@ export function formatLongDate(date: string): string {
 export function formatShortDate(date: string): string {
   return toUtcDate(date).toLocaleDateString("en-AU", { day: "numeric", month: "short", timeZone: "UTC" });
 }
+
+/** The instant a local day begins. Darwin has no daylight saving, so the offset is constant. */
+export function startOfLocalDay(date: string): Date {
+  return new Date(`${date}T00:00:00+09:30`);
+}

@@ -1,0 +1,52 @@
+# Device contract (Phase 6: contract only)
+
+Nothing here requires, flashes or connects the ESP32. The firmware in the `esp32` project is untouched. This is the agreement the board will use later.
+
+## Request
+
+    GET /api/os/device-state
+    Authorization: Bearer fwd_…        (create one in Device Studio)
+
+A browser session also works (that is how Device Studio shows it). Poll at most every 30 seconds. Use HTTPS if the server is not on your own network.
+
+## Response, version 1 (about 370 bytes)
+
+```json
+{
+  "version": 1,
+  "generatedAt": "2026-12-16T01:10:00.000Z",
+  "date": "2026-12-16",
+  "time": { "hour": 10, "minute": 40 },
+  "score": 62,
+  "provisional": true,
+  "energy": 75,
+  "pet": "focused",
+  "focus": { "status": "running", "remainingSeconds": 840, "plannedSeconds": 1500 },
+  "focusSessions": 1,
+  "focusMinutes": 25,
+  "world": { "act": "coding", "xp": 50, "unlocks": 67, "home": 0, "coin": false, "goal": 15 },
+  "weather": { "tempC": 31, "cloud": 98, "rain": 1, "storm": false, "windKmh": 7, "windDir": 351, "sunrise": 376, "sunset": 1148, "ageMin": 7, "stale": false },
+  "agents": [{ "pillar": "mental", "name": "Iris", "say": "Next: Code for 60 minutes" }, …],
+  "tasks": [{ "id": "…uuid…", "title": "Meditate for 10 minutes", "done": false }],
+  "task": { "id": "…uuid…", "title": "Study TypeScript for 25 min", "pillar": "mental" },
+  "wins": [true, false, false, true]
+}
+```
+
+`pet` is one of `idle focused happy celebrating grumpy resting sleeping`. `wins` is Mental, Physical, Spiritual, Financial. `score` may be `null`. `focus` may be `null`. `world` drives the Living World ([Living World](LIVING_WORLD.md)): `act` is idle, coding, reading, exercise, reflect or sleep; `xp` is today's XP; `unlocks` is a bit mask (ball 1, accessory 2, books 4, tree 8, macbook 16, graduation 32, chest 64); `home` is 0 (tent) or 1 (cabin); `coin` is true when a savings deposit was made today; `goal` is the progress of the tuition vault toward its target as a whole percentage 0 to 100 (null with no vault). It carries no amounts of money: `goal` is a share, never a sum. `weather` is the real weather at the configured place (default Darwin), fetched by the app from Open-Meteo at most every 15 minutes and cached: `tempC` whole degrees, `cloud` 0 to 100, `rain` 0 none / 1 light / 2 heavy, `storm` thunderstorm, `windKmh` and `windDir` (the direction it blows FROM, degrees), `sunrise` and `sunset` as local minutes after midnight, `ageMin` how old the reading is and `stale` true after 45 minutes. It is `null` when real weather is switched off or has never been fetched. It is an estimate from a weather model, not a measurement at your window. The board never fetches weather itself. `agents` is always four entries (Iris mental, Rafa physical, Hana spiritual, Otto financial), each with one line of at most 34 plain characters: the agent's current open suggestion (worded by a model when one is configured, see [Agent harness](AGENT_HARNESS.md)), or a plain fact from today. While a Remember Your Why reminder is open (or right after you return, or when the day's mission is complete) Iris's line carries it instead, see [Purpose Companion](PURPOSE_COMPANION.md): still at most 34 characters, no name, no amount of money. Each poll also wakes the agents, at most once a minute, after the answer is sent. The whole answer stays under 2000 bytes (about 1.4 KB in practice). `tasks` is today's list (open first, at most 5, title up to 24 characters) so the board can show it and let you choose. `task.id` is the id of the task a button press would be about; `task.title` is at most 40 characters.
+
+## Rules
+
+- The device never receives context, memories, finances, window titles, reviews or full task lists. A test checks the exact key list and size.
+- A device ignores a `version` it does not know. A meaning change means a new version number.
+- A device token reads this one endpoint only. Using it anywhere else returns 401.
+- Buttons (added later, opt-in): a token created with "let the buttons control the app" may call `POST /device-action` with `{ "action": "toggle" | "stop" | "complete", "taskId"?: uuid }`.
+  - `toggle` starts a 25 minute focus session on `taskId` when none is running, pauses a running one, resumes a paused one.
+  - `stop` ends the session and keeps the minutes. `complete` marks `taskId` done, with the app's normal rules (auto-verified tasks refuse: "log it in the app").
+  - The reply is the normal state plus `"result"` (`started`, `paused`, `resumed`, `stopped`, `done`, `already done`, `log it in the app`, `nothing to stop`).
+  - Bearer token only (a login cookie is refused, so no web page can trigger it). A read-only token gets 403. Nothing else can be written: no tasks created or deleted, no plans, no memory, no money.
+  - These are the only writes, and each is what you could do by tapping the screen; none sends anything outside the app.
+
+## Left for the hardware phase
+
+Per-device rate limits, offline behaviour on the board, Wi-Fi provisioning. See [Roadmap](ROADMAP.md).
