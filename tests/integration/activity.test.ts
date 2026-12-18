@@ -342,3 +342,18 @@ describe("the board asking for updates (no dashboard open)", () => {
     expect(await rows()).toEqual([]);
   });
 });
+
+describe("the whole chain with Safari, which gives only a page title", () => {
+  it("YouTube during a focus session reaches the board as a reminder", async () => {
+    await enable();
+    await startFocus(ctx(at(-30)), null, 55);
+    const now = at(0);
+    await tickActivity(ctx(now), { fetcher: feed([win(now, -60, -7, "Code"), win(now, -6, 0, "Safari", "(2) Funny cats - YouTube")]), force: true });
+    const t = await getToday(ctx(now));
+    expect(t.intervention).not.toBeNull();
+    expect(t.pet.state).toBe("grumpy");
+    const state = await stateFor(ctx(now));
+    expect(state.agents[0].say).toBe(t.intervention!.reminder!.say);
+    expect(state.vision?.focus).not.toBeNull();
+  });
+});

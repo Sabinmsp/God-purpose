@@ -53,6 +53,9 @@ export interface Interval {
   domain: string | null;
 }
 
+/** The browsers whose window titles name the site. */
+const BROWSER_APP = "Chrome|Safari|Firefox|Arc|Brave|Edge|Opera|Vivaldi";
+
 /** First match wins, so specific rules sit above general ones. */
 export const DEFAULT_RULES: Rule[] = [
   { category: "building", app: "^(Code|Visual Studio Code|Cursor|Xcode|Terminal|iTerm2?|Warp|PyCharm|IntelliJ IDEA|Android Studio|Arduino IDE|Zed|Sublime Text)$" },
@@ -68,6 +71,12 @@ export const DEFAULT_RULES: Rule[] = [
   { category: "distraction", site: "(instagram|tiktok|facebook|reddit|twitter|threads|snapchat)\\.|^(www\\.)?x\\.com$" },
   { category: "entertainment", site: "(youtube|netflix|twitch|primevideo|disneyplus|stan|kayo|hulu)\\." },
   { category: "entertainment", app: "^(Steam|TV)$" },
+  // A browser with no web extension (Safari has none) only gives the page title. These match a site's own name
+  // where it puts it in the title, not any page that merely mentions the word.
+  { category: "distraction", app: BROWSER_APP, title: "^(\\(\\d+\\+?\\) )?(Instagram|Facebook|Reddit|Snapchat|Threads|TikTok)$" },
+  { category: "distraction", app: BROWSER_APP, title: "• Instagram( |$)|^Instagram •|^TikTok - Make Your Day|^Reddit - (The heart|Dive into)|: r/\\w+$| / X$" },
+  { category: "distraction", app: BROWSER_APP, title: " [-–—|•·] (Instagram|Facebook|Reddit|TikTok|Snapchat|Threads)$" },
+  { category: "entertainment", app: BROWSER_APP, title: "(^(\\(\\d+\\+?\\) )?| [-–—|•·] )(YouTube|Netflix|Twitch|Prime Video|Disney\\+)$" },
   { category: "personal", app: "^(Messages|WhatsApp|Discord|Spotify|Music|Telegram|Signal|FaceTime)$" },
 ];
 
@@ -258,7 +267,7 @@ export function intersect<T extends Span>(items: T[], spans: Span[]): T[] {
   return out;
 }
 
-const BROWSER = /Chrome|Safari|Firefox|Arc|Brave|Edge|Opera|Vivaldi/i;
+const BROWSER = new RegExp(BROWSER_APP, "i");
 export const isBrowser = (app: string) => BROWSER.test(app);
 
 /** "https://www.youtube.com/watch?v=…" → "youtube.com". Nothing else of the address is kept. */
