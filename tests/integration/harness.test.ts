@@ -14,6 +14,7 @@ import {
   runHarness,
 } from "@/lib/server/services/harness";
 import { exportPlayerData } from "@/lib/server/services/export";
+import { stateFor } from "@/lib/server/services/device-view";
 import { addContext, getToday } from "@/lib/server/services/lifeos";
 import { addMemory, deleteMemory, listMemories, memoriesForTool, proposePatterns, updateMemory } from "@/lib/server/services/memory";
 import { completeQuest } from "@/lib/server/services/quests";
@@ -239,6 +240,30 @@ describe("learning from yesterday (morning briefing)", () => {
     const y = (briefing.payload as { yesterday: { lesson: { text: string } | null; savedLesson: string | null } }).yesterday;
     expect(y.savedLesson).toBe("I start my day with one short focus session.");
     expect(y.lesson?.text ?? "").not.toBe("I start my day with one short focus session.");
+  });
+
+  it("shows on the board in the morning only, as short lines, and stops when you dismiss it", async () => {
+    const first = (await getToday(at(later(-14 * 60)))).tasks.find((x) => !x.autoOnly && !x.done)!;
+    await completeQuest(at(later(-14 * 60)), first.id);
+    await writeReview(at(yesterdayEvening), { finalise: true });
+    await processEvents(at());
+    const morning = await stateFor(at());
+    expect(morning.brief?.length).toBeGreaterThanOrEqual(1);
+    expect(morning.brief![0]).toMatch(/^Yesterday: 1\/\d+ done, 0m focus$/);
+    for (const l of morning.brief!) expect(l.length).toBeLessThanOrEqual(34);
+    expect(JSON.stringify(morning).length).toBeLessThan(2000);
+    expect(JSON.stringify(morning.brief)).not.toMatch(/\$/);
+    // After noon it is not shown, even though the briefing still exists.
+    expect((await stateFor(at(later(3 * 60)))).brief).toBeUndefined();
+    // Dismissing the briefing in the app takes it off the board.
+    const [b] = await briefingsToday(base.sql, base.playerId, MORNING);
+    await resolveRecommendation(at(later(1)), b.id, "dismiss");
+    expect((await stateFor(at(later(2)))).brief).toBeUndefined();
+  });
+
+  it("shows nothing on the board when no review was saved", async () => {
+    await processEvents(at());
+    expect((await stateFor(at())).brief).toBeUndefined();
   });
 
   it("only reads your own saved review", async () => {

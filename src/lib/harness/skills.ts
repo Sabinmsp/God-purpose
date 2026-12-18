@@ -279,6 +279,7 @@ export const SKILL_OUTPUT: { [K in SkillName]: z.ZodType<SkillIO[K][1]> } = {
     lesson: z.object({ text: str, evidenceDates: z.array(z.string()).min(1) }).nullable(),
     savedLesson: z.string().nullable(),
     firstStep: z.object({ taskId: z.string(), title: z.string(), minutes: z.number().int().min(1).max(60) }).nullable(),
+    brief: z.array(z.string().min(1).max(34)).max(3),
   }),
   "break-down-task": z.object({
     steps: z.array(z.object({ title: z.string().min(1).max(100), minutes: z.number().int().min(1).max(480) })).min(1).max(8),

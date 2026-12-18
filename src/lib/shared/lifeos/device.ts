@@ -33,6 +33,12 @@ export interface DeviceStateV1 {
    * Hana (spiritual), Otto (financial). Always four entries, in that order.
    */
   agents: { pillar: Pillar; name: string; say: string }[];
+  /**
+   * Optional (absent when there is nothing to say). The morning briefing's look back at yesterday, 1 to 3 lines of at
+   * most 34 characters: the board shows them one at a time as "Morning". Facts and your own task titles only, never
+   * money. Older firmware ignores the field.
+   */
+  brief?: string[];
   /** The miniature world: what mini-you is doing, what is unlocked, today's XP. */
   world: WorldV1;
   /** The real weather at the configured place (an estimate), or null when it is switched off or has never been fetched. */
@@ -70,9 +76,18 @@ function companionLine(t: LifeToday): string | null {
   return fitSay(line);
 }
 
+/** Whatever arrives, only short plain lines without money reach the board. */
+export function safeBrief(lines: unknown): string[] {
+  if (!Array.isArray(lines)) return [];
+  return lines
+    .filter((l): l is string => typeof l === "string" && l.trim().length > 0 && !hasMoney(l))
+    .map((l) => fitSay(l))
+    .slice(0, 3);
+}
+
 const NO_FACTS: WorldFacts = { xpToday: 0, focusCompleted: 0, fourWinsDays: 0, mentalWinDays: 0, activeDaysLast7: 0, savedCents: 0, tuitionReached: false, tuitionPct: null, depositToday: false };
 
-export function deviceState(t: LifeToday, now: Date, voices: { pillar: string; say: string }[] = [], facts: WorldFacts = NO_FACTS, weather: WeatherV1 | null = null): DeviceStateV1 {
+export function deviceState(t: LifeToday, now: Date, voices: { pillar: string; say: string }[] = [], facts: WorldFacts = NO_FACTS, weather: WeatherV1 | null = null, brief: string[] = []): DeviceStateV1 {
   const task =
     t.tasks.find((x) => x.id === t.focus?.dailyQuestId) ?? t.tasks.find((x) => x.id === t.path.steps.find((s) => s.kind === "task")?.id);
   return {
@@ -96,5 +111,6 @@ export function deviceState(t: LifeToday, now: Date, voices: { pillar: string; s
     world: worldOf(t, facts, task ? { title: task.title, pillar: task.pillar } : null),
     weather,
     wins: PILLARS.map((p) => t.score.winPillars[p]) as DeviceStateV1["wins"],
+    ...(safeBrief(brief).length ? { brief: safeBrief(brief) } : {}),
   };
 }

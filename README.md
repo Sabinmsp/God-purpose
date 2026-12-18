@@ -43,6 +43,7 @@ npm run dev                       # http://localhost:3000
 | `npm test` | Unit + integration tests (Vitest, real Postgres `fourwins_test`) |
 | `npm run test:e2e` | Playwright end-to-end tests against a production build (`fourwins_e2e`) |
 | `npm run typecheck` / `lint` | TypeScript and ESLint |
+| `npm run evals` | Life OS agent evaluation scenarios (no model needed) |
 
 Tests create and reset their own databases: `createdb fourwins_test` once; the e2e run creates `fourwins_e2e` itself.
 
@@ -148,6 +149,15 @@ A game you have to remember to open cannot help on the days you forget it exists
 - `public/sw.js` shows the notification and runs its buttons. It caches nothing.
 
 **Optional hardening:** set `CRON_SECRET` in Vercel (any long random string). Vercel then sends it with every cron call and the route refuses everything else. Without it the route still works; because it takes no input and sends at most one nudge per slot, the most a stranger can do by calling it is make that slot's nudge arrive at the start of its window.
+
+## Life OS (personal operating system)
+
+Behind the game sits a small agent system: five agents (mental, physical, spiritual, financial, life manager) that read your own records through read-only tools and answer with short, supportive suggestions. Pages under `/os`: Today (score, **Remember your why**, **morning briefing with yesterday's lessons**), Goals, Daily review, Agents, Activity, Memory, Purpose, Claude Mission Control and Device Studio.
+
+- Works without any AI key: the agents are deterministic rules; a model only rewords text when you configure one. `npm run evals` runs 14 scenarios (205 checks) with no model.
+- **Little Darwin** (ESP32 board, separate repo `esp32-pet`) reads `GET /api/os/device-state` with a device token and shows a poodle, the four agent lines, real weather and, in the morning, three lines about yesterday. The payload never contains amounts of money.
+- Privacy: your data stays on your machine; tracking can be paused; every route needs a login or a device token; imported text is treated as data, never as instructions; no money amounts leave the app.
+- Docs: [`docs/life-os/`](docs/life-os/README.md) (architecture, [device contract](docs/life-os/DEVICE_CONTRACT.md), [purpose companion](docs/life-os/PURPOSE_COMPANION.md), [morning briefing](docs/life-os/MORNING_BRIEFING.md), [security](docs/life-os/SECURITY.md), [development log](docs/life-os/DEVELOPMENT_LOG.md)).
 
 ## Four Wins AI companion
 

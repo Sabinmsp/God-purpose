@@ -100,3 +100,11 @@
 - If no review was saved for yesterday the briefing says so and claims nothing; it never rebuilds a day from guesses.
 - Tests: 11 unit, 4 database (including "only your own review"), evaluation scenarios 13 and 14 (205 checks), 488 tests overall.
 - Not done on purpose: no device screen for it (the board is unchanged), nothing pushed.
+
+## 2026-12-18 · The morning briefing on the board
+
+- Device state gained an optional `brief` (at most 3 lines, 34 characters each), morning only (06:00 to 12:00), dropped when the briefing is dismissed, filtered for money. Contract v1 otherwise unchanged; payload still under 2000 bytes (tested).
+- Firmware (`whatidid`): the lines appear as a "Morning" speaker in the dashboard, 7 s per line, and the dashboard is held for 22 s so the world mode does not cover them (`worldmode::BRIEF_HOLD_MS`, host-tested). Flash 87.0% (1,140,685 bytes, +668 B), RAM 22.9%. A new briefing is detected by a signature, so the same text is shown once, not on every 30-second poll. Serial key `M` plays a demo briefing.
+- Tests: unit (brief lines and payload size), 2 database tests (morning-only, dismiss, nothing without a review), 4 host tests for the hold. 496 tests and 205 checks pass.
+- Not done: the new firmware is built but not flashed (board not connected); nothing pushed.
+

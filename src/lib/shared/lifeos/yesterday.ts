@@ -5,6 +5,7 @@
  * already approved. It claims nothing the record does not show, never blames, treats missing data as unknown (not
  * as a failure), and proposes at most ONE lesson, which is only remembered if you press "Save".
  */
+import { fitSay, hasMoney } from "./purpose";
 
 export interface YesterdayFacts {
   date: string;
@@ -43,6 +44,8 @@ export interface YesterdayOut {
   savedLesson: string | null;
   /** A task left open yesterday that is still open today. */
   firstStep: { taskId: string; title: string; minutes: number } | null;
+  /** The same briefing in at most three lines of at most 34 characters, for the board. No money, no names. */
+  brief: string[];
 }
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
@@ -61,6 +64,7 @@ export function learnFromYesterday(i: YesterdayIn): YesterdayOut {
       lesson: null,
       savedLesson,
       firstStep: null,
+      brief: [],
     };
   }
 
@@ -90,10 +94,11 @@ export function learnFromYesterday(i: YesterdayIn): YesterdayOut {
 
   // One candidate lesson, from the strongest signal. One day is a hint, not proof, and the page says so.
   let text: string | null = null;
-  if (focusShort && overBudget) text = "When I get distracted, I take a planned break first and then start one short focus session.";
-  else if (mornings) text = "I finish most of my tasks before noon, so I plan the important ones for the morning.";
-  else if (focusShort) text = "I start my day with one short focus session.";
-  else if (y.tasksPlanned > 0 && y.tasksDone === 0) text = "When the day feels heavy, I begin with the smallest task.";
+  let short: string | null = null; // the same idea for the board's small screen
+  if (focusShort && overBudget) [text, short] = ["When I get distracted, I take a planned break first and then start one short focus session.", "Try: a break, then one short focus"];
+  else if (mornings) [text, short] = ["I finish most of my tasks before noon, so I plan the important ones for the morning.", "Try: hard task in the morning"];
+  else if (focusShort) [text, short] = ["I start my day with one short focus session.", "Try: one short focus session first"];
+  else if (y.tasksPlanned > 0 && y.tasksDone === 0) [text, short] = ["When the day feels heavy, I begin with the smallest task.", "Try: start with the smallest task"];
   const known = new Set(i.savedLessons.map((l) => l.trim().toLowerCase()));
   const lesson = text && !known.has(text.toLowerCase()) ? { text, evidenceDates: [y.date] } : null;
 
@@ -101,5 +106,11 @@ export function learnFromYesterday(i: YesterdayIn): YesterdayOut {
   const carry = y.remaining.map((r) => i.openToday.find((t) => clean(t.title) === clean(r))).find(Boolean);
   const firstStep = carry ? { taskId: carry.id, title: clean(carry.title), minutes: Math.max(5, Math.min(25, carry.minutes)) } : null;
 
-  return { available: true, date: y.date, headline, wentWell, toTryDifferently: toTry, lesson, savedLesson: savedLesson && savedLesson !== lesson?.text ? savedLesson : null, firstStep };
+  const brief = [
+    y.tasksPlanned > 0 ? `Yesterday: ${y.tasksDone}/${y.tasksPlanned} done, ${y.focusMinutes}m focus` : `Yesterday: ${y.focusMinutes} min focus`,
+    ...(short ? [short] : y.tasksDone > 0 && !toTry.length ? ["Nice work. Keep the same plan."] : []),
+    ...(firstStep && !hasMoney(firstStep.title) ? [`Start: ${firstStep.title}`] : []),
+  ].map((l) => fitSay(l)).slice(0, 3);
+
+  return { available: true, date: y.date, headline, wentWell, toTryDifferently: toTry, lesson, savedLesson: savedLesson && savedLesson !== lesson?.text ? savedLesson : null, firstStep, brief };
 }

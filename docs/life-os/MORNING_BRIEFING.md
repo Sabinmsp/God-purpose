@@ -36,4 +36,14 @@ Code: `src/lib/shared/lifeos/yesterday.ts` (pure rules), `lifeos/skills/learn-fr
 
 - Needs yesterday's review to exist. It is saved by the evening event, so if neither the dashboard nor the board was polling that evening, there is none. Opening the Review page and pressing "Write my daily review" saves one on demand.
 - Lessons come from simple rules over one day. The weekly review is where patterns across days are found.
-- Not shown on the board yet.
+- On the board it is three short lines at most (see below), only from 06:00 to 12:00 and never after you dismiss the briefing.
+
+## On the board
+
+The device-state payload may carry an optional `brief`: at most three lines of at most 34 characters.
+
+1. `Yesterday: 3/4 done, 45m focus` (or `Yesterday: 45 min focus` when there was no plan)
+2. one short lesson, for example `Try: a break, then one short focus`, or `Nice work. Keep the same plan.`
+3. `Start: <first step>`, left out when the title looks like it holds an amount of money
+
+Rules: only between 06:00 and 12:00 local time; taken from today's briefing, so it disappears when you dismiss it; no briefing or no saved review means no `brief` field at all; passes the same money filter as the agent lines. The firmware shows the lines as a speaker called "Morning" (amber) for about 22 seconds, one line every 7 seconds, and holds the dashboard so the world mode does not cover it. A board without the new firmware ignores the field. Press the left button on a dashboard to move on.

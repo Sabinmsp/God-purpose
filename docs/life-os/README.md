@@ -27,6 +27,7 @@ If `next dev` or `next build` stops and prints a "known security vulnerability" 
 | Activity | Computer time by category (ActivityWatch, local), corrections, pause and delete |
 | Memory | Everything remembered about you, in layers. Edit, delete, approve, export |
 | Life context | Facts you confirm about yourself |
+| Purpose | The six reasons you work, the reminder rules, a simulated preview |
 | Device Studio | The future ESP32's contract, a bigger virtual board, device tokens |
 | Settings | Distraction budget, nudge timing, quiet hours, score weights |
 

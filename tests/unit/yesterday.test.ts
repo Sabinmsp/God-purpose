@@ -20,6 +20,40 @@ const y = (o: Partial<YesterdayFacts> = {}): YesterdayFacts => ({
 const open = [{ id: "t9", title: "Log today's spending", minutes: 5 }, { id: "t8", title: "Walk", minutes: 20 }];
 const run = (f: YesterdayFacts | null, saved: string[] = []) => learnFromYesterday({ yesterday: f, openToday: open, savedLessons: saved });
 
+import { SAY_MAX } from "@/lib/shared/lifeos/purpose";
+import { deviceState, safeBrief } from "@/lib/shared/lifeos/device";
+import { makeEnv } from "@/lib/harness/fixtures";
+
+describe("the briefing on the board (brief)", () => {
+  it("is at most three lines of at most 34 characters, from the recorded numbers", () => {
+    const r = run(y());
+    expect(r.brief).toEqual(["Yesterday: 3/4 done, 40m focus", "Try: hard task in the morning", "Start: Log today's spending"]);
+    for (const l of r.brief) expect(l.length).toBeLessThanOrEqual(SAY_MAX);
+  });
+  it("is empty when no review was saved, so the board shows nothing invented", () => expect(run(null).brief).toEqual([]));
+  it("a good day says so and keeps the plan", () => {
+    const r = run(y({ focusMinutes: 60, doneHours: [14, 15, 16], remaining: [] }));
+    expect(r.brief).toEqual(["Yesterday: 3/4 done, 60m focus", "Nice work. Keep the same plan."]);
+  });
+  it("never carries money: a task title that looks like money is left out", () => {
+    const r = learnFromYesterday({ yesterday: y({ remaining: ["Save $500 now"] }), openToday: [{ id: "x", title: "Save $500 now", minutes: 10 }], savedLessons: [] });
+    expect(r.brief.join(" ")).not.toMatch(/\$|500/);
+  });
+  it("safeBrief drops anything long, empty, with money or not text, and caps at three", () => {
+    expect(safeBrief(["ok", "", "Save $5", 7, "x ".repeat(40), "a", "b"])).toHaveLength(3);
+    expect(safeBrief("nope")).toEqual([]);
+    expect(safeBrief(["ok", "$5 now"])).toEqual(["ok"]);
+    for (const l of safeBrief(["x ".repeat(40)])) expect(l.length).toBeLessThanOrEqual(SAY_MAX);
+  });
+  it("the device answer carries brief only when there is one, and stays under 2000 bytes", async () => {
+    const t = await makeEnv({ hour: 8 }).today();
+    expect("brief" in deviceState(t, new Date("2026-03-09T22:30:00Z"))).toBe(false);
+    const withBrief = deviceState(t, new Date("2026-03-09T22:30:00Z"), [], undefined, null, run(y()).brief);
+    expect(withBrief.brief).toHaveLength(3);
+    expect(JSON.stringify(withBrief).length).toBeLessThan(2000);
+  });
+});
+
 describe("learn-from-yesterday", () => {
   it("states yesterday's recorded numbers and what went well", () => {
     const r = run(y());
