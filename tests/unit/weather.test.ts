@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { describe as words, fromOpenMeteo, minutesOfIso, withAge } from "@/lib/shared/lifeos/weather";
+import { codeWords, describe as words, fromOpenMeteo, minutesOfIso, outlookFrom, withAge } from "@/lib/shared/lifeos/weather";
 import { DARWIN, REFRESH_MS, setWeatherOverride, weatherOverride, currentWeather, openMeteoUrl, refreshWeatherIfDue, resetWeatherCache, weatherConfig, type Fetcher } from "@/lib/server/services/weather";
 import { envFromWeather } from "@/components/os/journey/weatherEnv";
 
@@ -8,6 +8,39 @@ const sample = (over: Record<string, unknown> = {}) => ({
   daily: { sunrise: ["2026-12-17T06:16"], sunset: ["2026-12-17T19:08"] },
 });
 const ok = (body: unknown): Fetcher => async () => ({ ok: true, json: async () => body });
+
+const withHours = (over: Record<string, unknown>, hourly: Record<string, unknown>) => ({ ...sample(over), hourly });
+const HOURS = ["2026-12-18T10:00", "2026-12-18T11:00", "2026-12-18T12:00"];
+
+describe("weather: the model's own hour and the 10-day outlook", () => {
+  it("uses this hour's rain when the instant reading says dry", () => {
+    // 10:20: the hour we are inside ends at 11:00 and had 0.3 mm
+    const wet = withHours({ time: "2026-12-18T10:20", weather_code: 2, precipitation: 0 }, { time: HOURS, precipitation: [0, 0.3, 0], weather_code: [2, 3, 3] });
+    expect(fromOpenMeteo(wet)?.rain).toBe(1);
+    const drizzleCode = withHours({ time: "2026-12-18T10:20", weather_code: 2, precipitation: 0 }, { time: HOURS, precipitation: [0, 0, 0], weather_code: [51, 3, 3] });
+    expect(fromOpenMeteo(drizzleCode)?.rain).toBe(1);
+  });
+  it("stays dry when the hour is dry, and ignores rain forecast for later hours", () => {
+    const dry = withHours({ time: "2026-12-18T10:20", weather_code: 2, precipitation: 0 }, { time: HOURS, precipitation: [0, 0, 5], weather_code: [2, 2, 65] });
+    expect(fromOpenMeteo(dry)?.rain).toBe(0);
+  });
+  it("without hourly data it behaves as before", () => {
+    expect(fromOpenMeteo(sample({ time: "2026-12-18T10:20", weather_code: 2 }))?.rain).toBe(0);
+  });
+  it("builds a bounded outlook from the daily block", () => {
+    const o = outlookFrom({
+      ...sample(),
+      daily: { time: ["2026-12-18", "2026-12-19"], weather_code: [55, 95], precipitation_sum: [4.24, 90.2], precipitation_probability_max: [86, 100], temperature_2m_max: [33.7, 27.5] },
+    });
+    expect(o).toEqual([
+      { date: "2026-12-18", words: "drizzle", storm: false, mm: 4.2, chance: 86, maxC: 34 },
+      { date: "2026-12-19", words: "thunderstorms", storm: true, mm: 90.2, chance: 100, maxC: 28 },
+    ]);
+    expect(outlookFrom(sample())).toEqual([]);
+    expect(outlookFrom(null)).toEqual([]);
+    expect(codeWords(81)).toBe("showers");
+  });
+});
 
 describe("weather: Open-Meteo answer to a bounded reading", () => {
   it("reads temperature, cloud, wind, sunrise and sunset", () => {
@@ -72,7 +105,7 @@ describe("weather service: cache, offline and privacy", () => {
   it("sends only a rounded place, nothing else", () => {
     const url = new URL(openMeteoUrl(on));
     expect(url.hostname).toBe("api.open-meteo.com");
-    expect([...url.searchParams.keys()].sort()).toEqual(["current", "daily", "forecast_days", "latitude", "longitude", "timezone", "wind_speed_unit"]);
+    expect([...url.searchParams.keys()].sort()).toEqual(["current", "daily", "forecast_days", "hourly", "latitude", "longitude", "timezone", "wind_speed_unit"]);
     expect(url.searchParams.get("timezone")).toBe("Australia/Darwin");
     expect(url.searchParams.get("latitude")).toBe("-12.46");
   });

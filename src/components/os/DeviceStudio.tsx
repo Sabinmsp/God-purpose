@@ -22,7 +22,9 @@ const FIELDS: [string, string][] = [
   ["world", "What mini-you is doing, today's XP, a bit mask of unlocks and the home level. No amounts of money."],
 ];
 
-type WeatherView = { weather: { words: string; tempC: number; rain: number } | null; override: { rain: number; minutesLeft: number } | null };
+type OutlookDay = { date: string; words: string; storm: boolean; mm: number; chance: number | null; maxC: number | null };
+type WeatherView = { weather: { words: string; tempC: number; rain: number } | null; override: { rain: number; minutesLeft: number } | null; outlook?: OutlookDay[] };
+const dayName = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", timeZone: "UTC" });
 
 /** The forecast can miss a local shower, so you can tell the board what the sky is really doing. */
 function WeatherControl({ onChange }: { onChange: () => void }) {
@@ -56,6 +58,21 @@ function WeatherControl({ onChange }: { onChange: () => void }) {
         <button type="button" className="os-btn" onClick={() => void set("auto")}>Use the forecast</button>
       </div>
       <p className="os-note" style={{ marginTop: 6 }}>Lasts 60 minutes, then the forecast takes over again. Nothing is saved.</p>
+      {w?.outlook && w.outlook.length > 0 && (
+        <>
+          <h3 style={{ marginTop: 12 }}>Next {w.outlook.length} days (forecast)</h3>
+          <ul className="os-list">
+            {w.outlook.map((d) => (
+              <li key={d.date} className="os-item">
+                <span style={{ minWidth: 64 }}>{dayName(d.date)}</span>
+                <span className="grow">{d.words}{d.storm ? " ⚡" : ""}</span>
+                <span className="os-muted">{d.maxC ?? "?"}°C · {d.mm} mm{d.chance != null ? ` · ${d.chance}% chance` : ""}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="os-note">From Open-Meteo forecast models: an estimate, not a promise. Rain totals are for the whole day.</p>
+        </>
+      )}
     </section>
   );
 }

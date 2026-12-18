@@ -1,5 +1,5 @@
 import "server-only";
-import { fromOpenMeteo, withAge, type WeatherV1 } from "@/lib/shared/lifeos/weather";
+import { fromOpenMeteo, outlookFrom, withAge, type OutlookDay, type WeatherV1 } from "@/lib/shared/lifeos/weather";
 
 /**
  * WeatherService: real weather for the board's little world, from Open-Meteo.
@@ -45,9 +45,11 @@ export function openMeteoUrl(c: WeatherConfig): string {
     latitude: String(c.lat),
     longitude: String(c.lon),
     current: "temperature_2m,precipitation,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m",
-    daily: "sunrise,sunset",
+    // The same call carries the forecast: this hour's own rain, and the next 10 days for the Device Studio outlook.
+    hourly: "precipitation,weather_code",
+    daily: "sunrise,sunset,weather_code,precipitation_sum,precipitation_probability_max,temperature_2m_max",
     timezone: c.timezone,
-    forecast_days: "1",
+    forecast_days: "10",
     wind_speed_unit: "kmh",
   });
   return `https://api.open-meteo.com/v1/forecast?${q}`;
@@ -56,6 +58,7 @@ export function openMeteoUrl(c: WeatherConfig): string {
 type Reading = NonNullable<ReturnType<typeof fromOpenMeteo>>;
 interface Cache {
   reading: Reading;
+  outlook: OutlookDay[];
   fetchedAt: number;
   key: string;
 }
@@ -94,9 +97,10 @@ async function refresh(c: WeatherConfig, now: number, fetcher: Fetcher): Promise
   const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
   try {
     const res = await fetcher(openMeteoUrl(c), { signal: ctl.signal });
-    const reading = res.ok ? fromOpenMeteo(await res.json()) : null;
+    const body = res.ok ? await res.json() : null;
+    const reading = body ? fromOpenMeteo(body) : null;
     if (reading) {
-      cache = { reading, fetchedAt: now, key };
+      cache = { reading, outlook: outlookFrom(body), fetchedAt: now, key };
       lastFailure = 0;
     } else lastFailure = now;
   } catch {
@@ -116,6 +120,11 @@ export async function refreshWeatherIfDue(now = Date.now(), c = weatherConfig(),
     inflight = null;
   });
   await inflight;
+}
+
+/** The next days (from the cache; never fetches). Empty before the first reading or when weather is off. */
+export function currentOutlook(c = weatherConfig()): OutlookDay[] {
+  return c.enabled && cache && cache.key === `${c.lat},${c.lon}` ? cache.outlook : [];
 }
 
 /**

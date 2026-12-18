@@ -37,6 +37,7 @@ const num = (min: number, max: number) => z.number().finite().min(min).max(max);
 /** What we accept from Open-Meteo's `current` and `daily` blocks. Anything else is ignored. */
 export const openMeteoSchema = z.object({
   current: z.object({
+    time: z.string().max(32).optional(),
     temperature_2m: num(-90, 70),
     precipitation: num(0, 500).optional(),
     weather_code: z.number().int().min(0).max(99).optional(),
@@ -45,9 +46,78 @@ export const openMeteoSchema = z.object({
     wind_direction_10m: num(0, 360).optional(),
   }),
   daily: z
-    .object({ sunrise: z.array(z.string().max(32)).max(3).optional(), sunset: z.array(z.string().max(32)).max(3).optional() })
+    .object({
+      time: z.array(z.string().max(32)).max(16).optional(),
+      sunrise: z.array(z.string().max(32)).max(16).optional(),
+      sunset: z.array(z.string().max(32)).max(16).optional(),
+      weather_code: z.array(z.number().int().min(0).max(99).nullable()).max(16).optional(),
+      precipitation_sum: z.array(num(0, 2000).nullable()).max(16).optional(),
+      precipitation_probability_max: z.array(num(0, 100).nullable()).max(16).optional(),
+      temperature_2m_max: z.array(num(-90, 70).nullable()).max(16).optional(),
+    })
+    .optional(),
+  /** Hour by hour, local time. `precipitation` at hh:00 is the rain of the hour BEFORE it. */
+  hourly: z
+    .object({
+      time: z.array(z.string().max(32)).max(400),
+      precipitation: z.array(num(0, 500).nullable()).max(400).optional(),
+      weather_code: z.array(z.number().int().min(0).max(99).nullable()).max(400).optional(),
+    })
     .optional(),
 });
+
+/** One day of the outlook (up to 10 days), plain and bounded. Never sent to the board. */
+export interface OutlookDay {
+  date: string;
+  words: string;
+  storm: boolean;
+  mm: number;
+  chance: number | null;
+  maxC: number | null;
+}
+
+/** WMO weather code -> a plain word for a person. */
+export function codeWords(code: number): string {
+  if (code >= 95) return "thunderstorms";
+  if (code >= 80) return "showers";
+  if (code >= 71 && code <= 77) return "snow";
+  if (code >= 61) return "rain";
+  if (code >= 51) return "drizzle";
+  if (code >= 45) return "fog";
+  if (code === 3) return "cloudy";
+  if (code === 2) return "partly cloudy";
+  return code === 1 ? "mostly sunny" : "sunny";
+}
+
+/** The next days from the same Open-Meteo answer (the forecast is already in it). Empty when it is not there. */
+export function outlookFrom(raw: unknown): OutlookDay[] {
+  const p = openMeteoSchema.safeParse(raw);
+  const d = p.success ? p.data.daily : undefined;
+  if (!d?.time?.length) return [];
+  return d.time.slice(0, 10).map((date, i) => ({
+    date,
+    words: codeWords(d.weather_code?.[i] ?? 0),
+    storm: (d.weather_code?.[i] ?? 0) >= 95,
+    mm: Math.round((d.precipitation_sum?.[i] ?? 0) * 10) / 10,
+    chance: d.precipitation_probability_max?.[i] ?? null,
+    maxC: d.temperature_2m_max?.[i] == null ? null : Math.round(d.temperature_2m_max[i] as number),
+  }));
+}
+
+const isWetCode = (code: number) => (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95;
+
+/**
+ * What the model says for THIS hour, from the hourly data in the same answer. The instant reading can say "dry" a
+ * minute before the model's own hourly row says "drizzle", so both are used. Returns null without hourly data.
+ */
+function thisHour(h: NonNullable<z.infer<typeof openMeteoSchema>["hourly"]>, now: string | undefined): { mm: number; code: number } | null {
+  if (!now) return null;
+  const end = h.time.findIndex((t) => t > now); // the hour we are inside ends at this row
+  if (end < 1) return null;
+  const minute = Number(/:(\d{2})/.exec(now)?.[1] ?? 0);
+  const at = minute < 30 ? end - 1 : end;
+  return { mm: h.precipitation?.[end] ?? 0, code: h.weather_code?.[at] ?? 0 };
+}
 
 /** "2026-12-17T05:58" (already local to the place, because we ask for timezone=auto) -> minutes after midnight. */
 export function minutesOfIso(iso: string | undefined): number | null {
@@ -64,8 +134,11 @@ export function fromOpenMeteo(raw: unknown): Omit<WeatherV1, "ageMin" | "stale">
   const p = openMeteoSchema.safeParse(raw);
   if (!p.success) return null;
   const c = p.data.current;
-  const code = c.weather_code ?? 0;
-  const mm = c.precipitation ?? 0;
+  const hour = p.data.hourly ? thisHour(p.data.hourly, c.time) : null;
+  const instantCode = c.weather_code ?? 0;
+  // This hour's own row can be wetter than the instant reading: take the wetter of the two.
+  const code = hour && isWetCode(hour.code) && !isWetCode(instantCode) ? hour.code : instantCode;
+  const mm = Math.max(c.precipitation ?? 0, hour?.mm ?? 0);
   const storm = code >= 95;
   // WMO codes: 51-57 drizzle, 61-67 rain, 80-82 showers, 95-99 thunderstorm. Heavy: 65, 67, 82, thunder, or many mm.
   const wet = (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || storm || mm >= 0.1;

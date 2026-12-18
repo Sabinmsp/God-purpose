@@ -1,11 +1,11 @@
 import { authed, json, readJson } from "@/lib/server/http";
-import { currentWeather, setWeatherOverride, weatherOverride, type RainLevel } from "@/lib/server/services/weather";
+import { currentOutlook, currentWeather, setWeatherOverride, weatherOverride, type RainLevel } from "@/lib/server/services/weather";
 import { weatherOverrideSchema } from "@/lib/shared/lifeos/schemas";
 import { describe } from "@/lib/shared/lifeos/weather";
 
 const view = async (now: number) => {
   const w = await currentWeather(now);
-  return { weather: w ? { ...w, words: describe(w) } : null, override: weatherOverride(now) };
+  return { weather: w ? { ...w, words: describe(w) } : null, override: weatherOverride(now), outlook: currentOutlook() };
 };
 
 /** What the board's weather is right now, and whether you set it by hand. */

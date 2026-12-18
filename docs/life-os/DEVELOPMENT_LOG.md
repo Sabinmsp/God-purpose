@@ -115,3 +115,11 @@
 - Not done: automatic radar or official observations (the Bureau of Meteorology's data has its own terms; needs your decision), no multi-model vote (Open-Meteo gives only one model for `current`).
 - Tests: 2 new unit tests (override then forecast returns; no override without a reading).
 
+## 2026-12-18 · The forecast data in the world
+
+- The weather request now also asks for this hour's own forecast row (rain and weather code) and the next 10 days (weather word, rain total, chance, high). Same call, same rounded latitude and longitude, still at most every 15 minutes.
+- `rain` on the board is the wetter of the instant reading and this hour's row (so a drizzle hour is not missed by an instant "dry"). Later hours are never used: the board shows now, not the future.
+- Device Studio, "Weather at the board": a 10-day outlook (day, weather word, high, total mm, chance). It is not part of the device payload.
+- Checked at 10:45 Darwin: the model's own rows were dry for this hour (drizzle returns around 12:00; thunderstorms every day from 20 December, about 90 mm on 23 December), so the board correctly stayed dry. The manual "It is raining" button remains for a shower the model misses.
+- Tests: 4 new unit tests (this hour's rain, dry hour ignores later hours, no hourly data, outlook).
+
