@@ -22,6 +22,7 @@ import {
   type ReminderIn,
   FACTOR_IDS,
 } from "../shared/lifeos/purpose";
+import { learnFromYesterday, type YesterdayIn, type YesterdayOut } from "../shared/lifeos/yesterday";
 import { PILLARS, type Pillar } from "../shared/pillars";
 import { computeScore, pathToHundred, type Path, type ScoreInput, type ScoreTask } from "../shared/lifeos/score";
 import type { ActivitySummary } from "../shared/lifeos/activity";
@@ -172,6 +173,7 @@ export interface SkillIO {
   "retrieve-purpose": [PurposeIn, PurposeOut];
   "evaluate-goal-alignment": [AlignIn, Alignment];
   "celebrate-progress": [CelebrateIn, CelebrateOut];
+  "learn-from-yesterday": [YesterdayIn, YesterdayOut];
   "break-down-task": [BreakDownIn, BreakDownOut];
   "evaluate-progress": [EvaluateIn, EvaluateOut];
   "review-four-wins": [FourWinsIn, FourWinsOut];
@@ -191,6 +193,7 @@ export const SKILL_NAMES: SkillName[] = [
   "retrieve-purpose",
   "evaluate-goal-alignment",
   "celebrate-progress",
+  "learn-from-yesterday",
   "break-down-task",
   "evaluate-progress",
   "review-four-wins",
@@ -266,6 +269,16 @@ export const SKILL_OUTPUT: { [K in SkillName]: z.ZodType<SkillIO[K][1]> } = {
     message: str,
     say: z.string().min(1).max(34),
     pet: z.enum(["focused", "happy", "celebrating"]),
+  }),
+  "learn-from-yesterday": z.object({
+    available: z.boolean(),
+    date: z.string().nullable(),
+    headline: str,
+    wentWell: z.array(str).max(6),
+    toTryDifferently: z.array(str).max(6),
+    lesson: z.object({ text: str, evidenceDates: z.array(z.string()).min(1) }).nullable(),
+    savedLesson: z.string().nullable(),
+    firstStep: z.object({ taskId: z.string(), title: z.string(), minutes: z.number().int().min(1).max(60) }).nullable(),
   }),
   "break-down-task": z.object({
     steps: z.array(z.object({ title: z.string().min(1).max(100), minutes: z.number().int().min(1).max(480) })).min(1).max(8),
@@ -559,6 +572,7 @@ export const SKILLS: { [K in SkillName]: (input: SkillIO[K][0], env: SkillEnv) =
   "retrieve-purpose": retrievePurpose,
   "evaluate-goal-alignment": evaluateGoalAlignment,
   "celebrate-progress": celebrateProgress,
+  "learn-from-yesterday": learnFromYesterday,
   "break-down-task": breakDown,
   "evaluate-progress": evaluate,
   "review-four-wins": fourWins,

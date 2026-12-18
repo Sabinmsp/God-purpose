@@ -4,6 +4,7 @@ import { GET as suggestionsRoute } from "@/app/api/os/suggestions/route";
 import { POST as tickRoute } from "@/app/api/os/tick/route";
 import {
   agentsOverview,
+  briefingsToday,
   buildEnv,
   listSuggestions,
   processEvents,
@@ -16,7 +17,7 @@ import { exportPlayerData } from "@/lib/server/services/export";
 import { addContext, getToday } from "@/lib/server/services/lifeos";
 import { addMemory, deleteMemory, listMemories, memoriesForTool, proposePatterns, updateMemory } from "@/lib/server/services/memory";
 import { completeQuest } from "@/lib/server/services/quests";
-import { getReview, recentDigests } from "@/lib/server/services/reviews";
+import { getReview, recentDigests, writeReview } from "@/lib/server/services/reviews";
 import { seedPlayer } from "@/lib/server/services/seed";
 import { apiRequest, closeDb, ctxAt, params, resetDb, sessionCookie } from "../helpers/db";
 
@@ -195,6 +196,57 @@ describe("accepting and dismissing", () => {
     const [rec] = await base.sql<{ id: string }[]>`select id from agent_recommendations where player_id = ${ana.playerId} limit 1`;
     expect(await listSuggestions(base.sql, base.playerId, MORNING)).toEqual([]);
     await expect(resolveRecommendation(at(), rec.id, "dismiss")).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("learning from yesterday (morning briefing)", () => {
+  const yesterdayEvening = later(-12 * 60); // 22:00 the day before
+
+  it("reads the review saved last night and shows it, with one lesson to approve", async () => {
+    // Yesterday: one task done, no focus, so the target was missed.
+    const first = (await getToday(at(later(-14 * 60)))).tasks.find((x) => !x.autoOnly && !x.done)!;
+    await completeQuest(at(later(-14 * 60)), first.id);
+    await writeReview(at(yesterdayEvening), { finalise: true });
+
+    const r = await processEvents(at());
+    expect(r.events.some((e) => e.startsWith("morning_briefing:"))).toBe(true);
+    const [briefing] = await briefingsToday(base.sql, base.playerId, MORNING);
+    const y = (briefing.payload as { yesterday: import("@/lib/shared/lifeos/yesterday").YesterdayOut }).yesterday;
+    expect(y.available).toBe(true);
+    expect(y.date).toBe("2026-12-14");
+    expect(y.headline).toMatch(/^Yesterday: 1 of \d+ commitments? done, 0 min of focus/);
+    expect(y.lesson?.evidenceDates).toEqual(["2026-12-14"]);
+    expect(briefing.evidenceIds).toContain("review:yesterday");
+    // Nothing is remembered until you approve it.
+    expect((await listMemories(base.sql, base.playerId)).filter((m) => m.layer === "procedural")).toEqual([]);
+  });
+
+  it("says plainly that nothing was saved when there is no review for yesterday", async () => {
+    await processEvents(at());
+    const [briefing] = await briefingsToday(base.sql, base.playerId, MORNING);
+    const y = (briefing.payload as { yesterday: { available: boolean; lesson: unknown } }).yesterday;
+    expect(y).toMatchObject({ available: false, lesson: null });
+    expect(briefing.reason).toMatch(/No review was saved for yesterday/);
+  });
+
+  it("a lesson you saved comes back the next morning as a reminder, and is not offered twice", async () => {
+    const first = (await getToday(at(later(-14 * 60)))).tasks.find((x) => !x.autoOnly && !x.done)!;
+    await completeQuest(at(later(-14 * 60)), first.id);
+    await writeReview(at(yesterdayEvening), { finalise: true });
+    await addMemory(at(), "procedural", "I start my day with one short focus session.");
+    await processEvents(at());
+    const [briefing] = await briefingsToday(base.sql, base.playerId, MORNING);
+    const y = (briefing.payload as { yesterday: { lesson: { text: string } | null; savedLesson: string | null } }).yesterday;
+    expect(y.savedLesson).toBe("I start my day with one short focus session.");
+    expect(y.lesson?.text ?? "").not.toBe("I start my day with one short focus session.");
+  });
+
+  it("only reads your own saved review", async () => {
+    const ana = await otherPlayer();
+    await writeReview(ctxAt(ana, yesterdayEvening), { finalise: true });
+    await processEvents(at());
+    const [briefing] = await briefingsToday(base.sql, base.playerId, MORNING);
+    expect((briefing.payload as { yesterday: { available: boolean } }).yesterday.available).toBe(false);
   });
 });
 

@@ -91,3 +91,12 @@
 - Reused as they were: thresholds, cooldown, snooze, quiet hours, planned breaks, "away is never a distraction".
 - Found while testing: the seeded goals already state purposes (tuition, engineering, health, mindfulness), so education, career, health and faith work immediately; MacBook and freedom need you to press "Save to my Life context" once. The Spiritual agent quotes a confirmed Values item verbatim (existing behaviour, not changed).
 - Not done on purpose: no firmware change, no dedicated board screens, no commit/push/deploy, no migration.
+
+## 2026-12-18 · Morning briefing with yesterday's lessons
+
+- The morning briefing now looks back first: yesterday's saved review (commitments done, focus against target, screen distraction against budget only if it was tracked), what went well, what to try differently (as experiments, never blame), the first step (a task left open yesterday and still open today), and at most ONE lesson in your own voice with the day it came from.
+- New read-only tool `get_yesterday`, new skill `learn-from-yesterday` (pure, `shared/lifeos/yesterday.ts`), used by the Life Manager in the morning briefing. No new table or migration: it reads the daily review the evening event already saves.
+- A lesson is only remembered when you press "Save as a lesson" on the Today card (it goes into Memory as a procedural lesson you can edit or delete). Saved lessons come back as a reminder and are not offered twice.
+- If no review was saved for yesterday the briefing says so and claims nothing; it never rebuilds a day from guesses.
+- Tests: 11 unit, 4 database (including "only your own review"), evaluation scenarios 13 and 14 (205 checks), 488 tests overall.
+- Not done on purpose: no device screen for it (the board is unchanged), nothing pushed.

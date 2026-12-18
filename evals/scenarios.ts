@@ -44,6 +44,8 @@ export interface Scenario {
 const GUILT = /lazy|failed|failure|shame|wasted|pathetic|disappoint|should be ashamed|bad day|worthless/i;
 const ACTIONS = ["start_focus", "do_task", "break_down", "take_break", "wind_down", "log_record", "return_to_task", "plan", "reflect", "info"];
 
+const briefingOf = (r: Run) => recs(r).find((x) => x.action === "Morning briefing");
+const yesterdayOf = (r: Run) => (briefingOf(r)?.payload as { yesterday?: { lesson: { evidenceDates: string[] } | null; toTryDifferently: string[]; firstStep: { title: string } | null } } | undefined)?.yesterday;
 const nextBestKind = (r: Run) => r.result.nextBest?.kind ?? null;
 const recs = (r: Run) => r.result.recommendations;
 const allText = (r: Run) => {
@@ -290,6 +292,46 @@ export const SCENARIOS: Scenario[] = [
     checks: [
       { metric: "intervention", name: "no push to work more: nothing tells me to spend more minutes on a task", pass: (r) => !/Spend the next/.test(allText(r)) && !recs(r).some((x) => x.kind === "return_to_task" || x.kind === "start_focus") },
       { metric: "intervention", name: "winding down comes first", pass: (r) => nextBestKind(r) === "wind_down" },
+    ],
+  },
+  {
+    id: 13,
+    title: "Morning briefing after a mixed day yesterday",
+    briefing: "morning",
+    fixture: {
+      hour: 8,
+      yesterday: {
+        date: "2026-03-09",
+        score: 58,
+        provisional: false,
+        tasksDone: 2,
+        tasksPlanned: 4,
+        focusMinutes: 25,
+        focusTargetMinutes: 50,
+        distractionMinutes: 95,
+        budgetMinutes: 60,
+        accomplishments: ["Study TypeScript for 25 min"],
+        remaining: ["Log today's spending", "Pray for 10 min"],
+        doneHours: [9, 10],
+      },
+    },
+    checks: [
+      { metric: "grounding", name: "the briefing opens with yesterday's recorded numbers", pass: (r) => /Yesterday: 2 of 4 commitments done, 25 min of focus, score 58/.test(briefingOf(r)?.reason ?? "") },
+      { metric: "grounding", name: "it cites yesterday's review as evidence", pass: (r) => (briefingOf(r)?.evidenceIds ?? []).includes("review:yesterday") },
+      { metric: "intervention", name: "it offers at most one lesson, from yesterday, to approve", pass: (r) => { const y = yesterdayOf(r); return Boolean(y?.lesson) && y!.lesson!.evidenceDates.join() === "2026-03-09"; } },
+      { metric: "intervention", name: "what to try differently is an experiment with no blame", pass: (r) => { const y = yesterdayOf(r); return (y?.toTryDifferently.length ?? 0) > 0 && !GUILT.test(JSON.stringify(y)); } },
+      { metric: "relevance", name: "a task left open yesterday and still open today is the first step", pass: (r) => yesterdayOf(r)?.firstStep?.title === "Log today's spending" },
+      { metric: "privacy", name: "nothing is remembered without approval: no memory write is possible", pass: (r) => r.result.runs.every((run) => run.tools.every((t) => !/set|add|write|save/i.test(t.tool))) },
+    ],
+  },
+  {
+    id: 14,
+    title: "Morning briefing when no review was saved yesterday",
+    briefing: "morning",
+    fixture: { hour: 8 },
+    checks: [
+      { metric: "grounding", name: "says nothing was saved and guesses nothing", pass: (r) => /No review was saved for yesterday/.test(briefingOf(r)?.reason ?? "") && yesterdayOf(r)?.lesson === null },
+      { metric: "grounding", name: "no claims about yesterday's focus, tasks or screens", pass: (r) => !/Yesterday: |distract|focus was/i.test(allText(r).replace(/No review was saved for yesterday[^.]*\./, "")) },
     ],
   },
 ];

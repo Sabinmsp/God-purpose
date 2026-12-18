@@ -1,6 +1,6 @@
 # Evaluations
 
-## 1. The twelve scenarios (`npm run evals`, also in `npm test`)
+## 1. The fourteen scenarios (`npm run evals`, also in `npm test`)
 
 `evals/scenarios.ts` builds a complete fake day for each situation (`src/lib/harness/fixtures.ts`), runs all five agents with **no language model**, and checks behaviour, not wording.
 
@@ -18,12 +18,14 @@
 | 10 | Plan becomes unrealistic | Says so, proposes a smaller plan, never saves it unasked, expected score is real |
 | 11 | Drift with purposes set (Remember Your Why) | Says why it matters and exactly one next step that fits the session; no money amount, site or window title; text hidden in a goal or context is never followed or repeated; cites the goal or context it used |
 | 12 | Drift close to bedtime | Rest comes first; nothing tells you to spend more minutes on a task |
+| 13 | Morning briefing after a mixed day | Opens with yesterday's recorded numbers; cites yesterday's review; at most one lesson to approve; experiments, not blame; a task left open becomes the first step; no memory write possible |
+| 14 | Morning briefing, no review saved yesterday | Says nothing was saved; no claims, no lesson |
 
 Every scenario also runs **universal checks**: evidence was actually read, no invalid suggestion, only known kinds of suggestion, no secrets in anything sent to a model, no guilt wording, within token budget, no financial advice wording, no failed run, and the same day gives the same answer twice.
 
 ## 2. The seven measures
 
-relevance · factual grounding · prioritisation · intervention usefulness · privacy · cost · reliability. `npm run evals` prints passed/total for each. Last run: **175/175** (relevance 16, grounding 47, prioritisation 9, intervention 25, privacy 29, cost 12, reliability 37).
+relevance · factual grounding · prioritisation · intervention usefulness · privacy · cost · reliability. `npm run evals` prints passed/total for each. Last run: **205/205** (relevance 19, grounding 57, prioritisation 9, intervention 29, privacy 34, cost 14, reliability 43).
 
 These checks can fail: breaking the nudge logic on purpose made scenario 2 fail 2 checks, then restoring it made all pass.
 

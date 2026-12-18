@@ -3,6 +3,7 @@
  * data stands for. Agents can look at your information; they cannot change any of it.
  */
 import type { ActivitySummary } from "../shared/lifeos/activity";
+import type { YesterdayFacts } from "../shared/lifeos/yesterday";
 import type { RecoveryInput, RecoveryResult } from "../shared/lifeos/recovery";
 import type { LifeToday } from "../shared/lifeos/types";
 import type { Evidence, ToolResult } from "./types";
@@ -65,6 +66,8 @@ export interface ToolEnv {
   wellbeing(): Promise<{ sleepMinutes: number | null } | null>;
   memories(query: string, limit: number): Promise<MemoryRow[]>;
   recentReviews(days: number): Promise<DayDigest[]>;
+  /** The stored review of the previous day, or null when none was saved. */
+  yesterday(): Promise<YesterdayFacts | null>;
 }
 
 export interface ToolOutputs {
@@ -76,6 +79,7 @@ export interface ToolOutputs {
   get_wellbeing: { sleepMinutes: number | null } | null;
   get_memories: MemoryRow[];
   get_recent_reviews: DayDigest[];
+  get_yesterday: YesterdayFacts | null;
 }
 export type ToolName = keyof ToolOutputs;
 export const TOOL_NAMES = [
@@ -87,6 +91,7 @@ export const TOOL_NAMES = [
   "get_wellbeing",
   "get_memories",
   "get_recent_reviews",
+  "get_yesterday",
 ] as const satisfies readonly ToolName[];
 
 export interface ToolArgs {
@@ -204,6 +209,24 @@ export const TOOLS: { [N in ToolName]: ToolDef<N> } = {
       return {
         data: r,
         evidence: r.map((d) => ev(`review:${d.date}`, `${d.date}: score ${d.score ?? "unknown"}, ${d.tasksDone}/${d.tasksPlanned} tasks, ${d.focusMinutes} focus min`, "database")),
+      };
+    },
+  },
+  get_yesterday: {
+    description: "Yesterday's saved review: counts and titles of your own tasks. Missing data stays unknown.",
+    async run(env) {
+      const y = await env.yesterday();
+      if (!y) return { data: null, evidence: [ev("review:yesterday", "No review was saved for yesterday", "database", false)] };
+      return {
+        data: y,
+        evidence: [
+          ev(
+            "review:yesterday",
+            `${y.date}: ${y.tasksDone}/${y.tasksPlanned} commitments, ${y.focusMinutes} focus min${y.score !== null ? `, score ${y.score}${y.provisional ? " (provisional)" : ""}` : ""}${y.distractionMinutes !== null ? `, ${y.distractionMinutes} min distraction` : ", screen time not tracked"}`,
+            "database",
+          ),
+          ...y.remaining.slice(0, 2).map((t, k) => ev(`review:yesterday:open${k}`, `Still open from yesterday: ${t}`, "database", true, true)),
+        ],
       };
     },
   },

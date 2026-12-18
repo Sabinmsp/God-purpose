@@ -13,7 +13,7 @@ import { listGoals } from "./goals";
 import { getToday, savePlan, startFocus } from "./lifeos";
 import { memoriesForTool } from "./memory";
 import { today, type Ctx } from "./progress";
-import { recentDigests, writeReview } from "./reviews";
+import { getReview, recentDigests, writeReview } from "./reviews";
 
 const HOUR = 3_600_000;
 const DAY_TOKEN_BUDGET = () => {
@@ -68,6 +68,27 @@ export function buildEnv(ctx: Ctx): ToolEnv {
     },
     memories: (query, limit) => memoriesForTool(q, ctx.playerId, query, limit, ctx.now.getTime()),
     recentReviews: (days) => recentDigests(q, ctx.playerId, days),
+    async yesterday() {
+      const d = new Date(`${date}T00:00:00Z`);
+      d.setUTCDate(d.getUTCDate() - 1);
+      const r = await getReview(q, ctx.playerId, d.toISOString().slice(0, 10));
+      if (!r) return null;
+      const tr = r.timeAllocation.tracked;
+      return {
+        date: r.date,
+        score: r.score,
+        provisional: r.provisional,
+        tasksDone: r.tasksDone,
+        tasksPlanned: r.tasksPlanned,
+        focusMinutes: r.timeAllocation.focusMinutes,
+        focusTargetMinutes: r.timeAllocation.focusTargetMinutes,
+        distractionMinutes: tr ? tr.distractionMinutes : null,
+        budgetMinutes: tr ? tr.budgetMinutes : null,
+        accomplishments: r.accomplishments.slice(0, 5),
+        remaining: r.remaining.slice(0, 5),
+        doneHours: r.doneHours,
+      };
+    },
   };
 }
 

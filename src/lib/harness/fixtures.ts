@@ -6,6 +6,7 @@ import { summarise, type MinuteRow, type StoredCategory } from "../shared/lifeos
 import { detectDistraction, type RecoveryInput } from "../shared/lifeos/recovery";
 import { computeScore, pathToHundred, petEnergy, petState, type ScoreInput, type ScoreTask } from "../shared/lifeos/score";
 import type { LifeToday } from "../shared/lifeos/types";
+import type { YesterdayFacts } from "../shared/lifeos/yesterday";
 import { PILLARS } from "../shared/pillars";
 import type { ActivityData, ContextRow, DayDigest, FinanceSummary, GoalRow, MemoryRow, ToolEnv } from "./tools";
 
@@ -44,6 +45,8 @@ export interface Fixture {
   sleepMinutes?: number | null;
   memories?: MemoryRow[];
   reviews?: DayDigest[];
+  /** The previous day's stored review. Leave out for "none was saved". */
+  yesterday?: YesterdayFacts | null;
 }
 
 export const DEFAULT_TASKS: FixtureTask[] = [
@@ -157,5 +160,6 @@ export function makeEnv(f: Fixture = {}): ToolEnv {
     wellbeing: async () => ({ sleepMinutes: f.sleepMinutes ?? null }),
     memories: async (q, limit) => (f.memories ?? []).filter((m) => !q || m.body.toLowerCase().includes(q.toLowerCase())).slice(0, limit),
     recentReviews: async (days) => (f.reviews ?? []).slice(-days),
+    yesterday: async () => f.yesterday ?? null,
   };
 }

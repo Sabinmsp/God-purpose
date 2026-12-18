@@ -9,6 +9,7 @@ tools:
   - get_context
   - get_memories
   - get_recent_reviews
+  - get_yesterday
 skills:
   - plan-day
   - prioritise-tasks
@@ -16,6 +17,7 @@ skills:
   - review-four-wins
   - generate-daily-reflection
   - generate-weekly-review
+  - learn-from-yesterday
   - update-personal-context
   - speak-as-mentors
 memory:

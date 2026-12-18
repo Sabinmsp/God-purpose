@@ -8,6 +8,8 @@ import type { SuggestionView } from "@/lib/server/services/harness";
 import Suggestions from "./Suggestions";
 import { message, osRequest } from "./request";
 import VirtualDevice from "./VirtualDevice";
+import YesterdayCard from "./YesterdayCard";
+import type { YesterdayOut } from "@/lib/shared/lifeos/yesterday";
 
 type Reply = { today: LifeToday; suggestions?: SuggestionView[]; briefings?: SuggestionView[] };
 type PlanDraft = { focusTargetMinutes: number; bedtimeMinute: number; items: Record<string, { on: boolean; importance: number; minutes: number }> };
@@ -197,6 +199,7 @@ export default function TodayView() {
             <section className="os-card" aria-label="Briefing">
               <h2>{briefings[0].action}</h2>
               <p>{(briefings[0].payload as { text?: string } | null)?.text ?? briefings[0].reason}</p>
+              {(briefings[0].payload as { yesterday?: YesterdayOut } | null)?.yesterday?.available && <YesterdayCard y={(briefings[0].payload as { yesterday: YesterdayOut }).yesterday} />}
             </section>
           )}
 

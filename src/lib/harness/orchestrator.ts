@@ -85,6 +85,7 @@ export function memoEnv(env: ToolEnv): ToolEnv {
     finance: once(() => env.finance()),
     context: once(() => env.context()),
     wellbeing: once(() => env.wellbeing()),
+    yesterday: once(() => env.yesterday()),
   };
 }
 
@@ -125,18 +126,27 @@ function lifeManager(opts: ManagerOptions, specialists: AgentRunTrace[] = [], vo
 
     if (opts.briefing === "morning") {
       const wins = await h.skill("review-four-wins", { tasks: t.tasks, winPillars: t.score.winPillars });
+      // Look back before looking forward: yesterday's saved review and the lessons you already approved.
+      const yFacts = await h.tool("get_yesterday");
+      const mems = await h.tool("get_memories", { query: "lesson focus morning", limit: 5 });
+      const back = await h.skill("learn-from-yesterday", {
+        yesterday: yFacts,
+        openToday: open.map((x) => ({ id: x.id, title: x.title, minutes: x.minutes })),
+        savedLessons: mems.filter((m) => m.layer !== "episodic").map((m) => m.body),
+      });
+      const today = `${open.length} open task${open.length === 1 ? "" : "s"}, focus target ${t.plan.focusTargetMinutes} min. ${wins.summary} ${progress.summary}`;
       out.push({
         kind: "reflect",
         action: "Morning briefing",
-        reason: `${open.length} open task${open.length === 1 ? "" : "s"}, focus target ${t.plan.focusTargetMinutes} min. ${wins.summary} ${progress.summary}`.slice(0, 400),
-        evidenceIds: ["plan:today", "score:today", "time:now"],
+        reason: `${back.headline} ${today}`.slice(0, 400),
+        evidenceIds: ["plan:today", "score:today", "time:now", "review:yesterday"],
         goal: "Start the day with a clear picture",
         estimatedMinutes: 0,
         priority: "normal",
         confidence: 0.9,
         key: "morning",
         ttlMinutes: 6 * 60,
-        payload: { text: `${wins.summary} ${progress.summary}`, pillars: PILLARS.map((p) => ({ pillar: p, won: t.score.winPillars[p] })) },
+        payload: { text: `${back.available ? "" : `${back.headline} `}${wins.summary} ${progress.summary}`, pillars: PILLARS.map((p) => ({ pillar: p, won: t.score.winPillars[p] })), yesterday: back },
       });
     }
 
