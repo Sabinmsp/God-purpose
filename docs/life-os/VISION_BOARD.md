@@ -2,7 +2,7 @@
 
 The pet's world shows the future you are working towards. Same poodle, same procedural Darwin, same real weather and day/night cycle; now your purposes also stand in the background now and then, and one short reminder sits at the bottom.
 
-**Built in the web simulator first (Device Studio, "Living World simulator").** The firmware is not changed yet: a board ignores the new field, and the port is the next step (see "Next").
+**Built in the web simulator first (Device Studio, "Living World simulator").** It is now also ported to the board (`whatidid` firmware): the same pictures, rules and lines run on the ESP32. A board without the port simply ignores the field.
 
 ![The simulator](images/vision-board-simulator.png)
 
@@ -51,11 +51,11 @@ Top-left: the six pictures. Then: day, evening, night with a rest line, two remi
 
 - The pictures are small and simple on purpose; a few are partly hidden by trees or hills, which is the point of a world you glance at.
 - The faith lines are worded as you wrote them. "God is watching" can feel like being watched; it is first-person alternatives ("God sees my effort") that are the gentler ones, and any line can be removed in `vision.ts`.
-- The simulator draws the scene on a canvas; the board is not changed yet. Memory (flash 87.0%, heap, 20 FPS) needs measuring once ported.
+- On the board the dark panels (card 82%, bottom strip 42%) are an even dark fill and a blended strip, the card text uses the board's 6 px font (11 characters per row, bottom lines 21), and the home's tree pokes about 3 px past the 38 px box. Cost on the board: flash +10 KB (87.0% to 87.8%), RAM unchanged, draw +0.4 ms with the bottom line and +4 ms with the card (about 19 ms to 23 ms; the push stays 14 ms).
 
 ## Next
 
-Port to the firmware: add `vision` parsing (two integers), the six pictures to `world_scene.h`, the bottom line and the card. Measure flash (87.0% now), heap and frame time before flashing.
+Nothing is blocking. Ideas: a seventh purpose (Family), and showing the card on the dashboard screen too.
 
 ## Tests
 
