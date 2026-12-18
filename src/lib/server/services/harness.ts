@@ -8,7 +8,7 @@ import { AGENT_IDS, type AgentId } from "@/lib/harness/types";
 import { localClock, localDate, startOfLocalDay } from "@/lib/shared/time";
 import type { Q } from "../db";
 import { badRequest, conflict, notFound } from "../errors";
-import { activityFacts, startBreak } from "./activity";
+import { activityFacts, startBreak, tickActivity } from "./activity";
 import { listGoals } from "./goals";
 import { getToday, savePlan, startFocus } from "./lifeos";
 import { memoriesForTool } from "./memory";
@@ -236,10 +236,17 @@ export async function mentorVoices(q: Q, playerId: string, now: Date): Promise<{
  * player, after its answer has been sent, so a slow model never delays the screen.
  */
 const lastWake = new Map<string, number>();
-export async function wakeAgents(ctx: Ctx) {
+export async function wakeAgents(ctx: Ctx, activity: Parameters<typeof tickActivity>[1] = {}) {
   const last = lastWake.get(ctx.playerId) ?? 0;
   if (ctx.now.getTime() - last < 60_000) return;
   lastWake.set(ctx.playerId, ctx.now.getTime());
+  try {
+    // Read new activity too, so distraction reminders reach the board with no dashboard open.
+    // It does nothing while tracking is switched off.
+    await tickActivity(ctx, activity);
+  } catch {
+    // No activity is not a reason to stop the agents.
+  }
   try {
     await processEvents(ctx);
   } catch {

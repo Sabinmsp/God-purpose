@@ -36,26 +36,26 @@ export interface Fetched {
 
 export async function fetchActivity(range: { start: Date; end: Date }): Promise<Fetched> {
   const buckets = Object.keys(await awGet<Record<string, unknown>>("/buckets/"));
-  const find = (prefix: string) => buckets.find((b) => b.startsWith(prefix));
-  const windowBucket = find("aw-watcher-window");
-  if (!windowBucket) {
+  // ActivityWatch names a bucket after the computer's name, which macOS changes from network to network.
+  // So one Mac can have several of each kind: read them all, or today's data is missed.
+  const find = (prefix: string) => buckets.filter((b) => b.startsWith(prefix));
+  const windowBuckets = find("aw-watcher-window");
+  if (!windowBuckets.length) {
     throw new ActivityUnavailable(
       "ActivityWatch has no window data yet. Allow aw-watcher-window in System Settings → Privacy & Security → Accessibility, then wait a minute.",
     );
   }
-  const afkBucket = find("aw-watcher-afk");
-  const webBucket = find("aw-watcher-web");
+  const afkBuckets = find("aw-watcher-afk");
+  const webBuckets = find("aw-watcher-web");
   const q = `?start=${encodeURIComponent(range.start.toISOString())}&end=${encodeURIComponent(range.end.toISOString())}&limit=-1`;
   const span = (e: AwEvent): Span => ({ start: Date.parse(e.timestamp), end: Date.parse(e.timestamp) + e.duration * 1000 });
 
-  const [winEvents, afkEvents, webEvents] = await Promise.all([
-    awGet<AwEvent[]>(`/buckets/${encodeURIComponent(windowBucket)}/events${q}`),
-    afkBucket ? awGet<AwEvent[]>(`/buckets/${encodeURIComponent(afkBucket)}/events${q}`) : Promise.resolve([] as AwEvent[]),
-    webBucket ? awGet<AwEvent[]>(`/buckets/${encodeURIComponent(webBucket)}/events${q}`) : Promise.resolve([] as AwEvent[]),
-  ]);
+  const events = async (ids: string[]) =>
+    (await Promise.all(ids.map((id) => awGet<AwEvent[]>(`/buckets/${encodeURIComponent(id)}/events${q}`)))).flat();
+  const [winEvents, afkEvents, webEvents] = await Promise.all([events(windowBuckets), events(afkBuckets), events(webBuckets)]);
 
   const afk = afkEvents.filter((e) => e.data.status === "afk").map(span);
-  const active = afkBucket ? afkEvents.filter((e) => e.data.status === "not-afk").map(span) : null;
+  const active = afkBuckets.length ? afkEvents.filter((e) => e.data.status === "not-afk").map(span) : null;
 
   let windows: Interval[] = winEvents.map((e) => ({ ...span(e), app: text(e.data.app, 80) || "Unknown", title: text(e.data.title), domain: null }));
   // Away from the keyboard isn't "using" anything.
@@ -69,5 +69,5 @@ export async function fetchActivity(range: { start: Date; end: Date }): Promise<
     .filter((w) => w.domain);
   const tabs = intersect(web, windows.filter((w) => isBrowser(w.app)));
 
-  return { windows: mergeTimeline(windows, tabs), afk, sources: { window: true, afk: Boolean(afkBucket), web: Boolean(webBucket) } };
+  return { windows: mergeTimeline(windows, tabs), afk, sources: { window: true, afk: afkBuckets.length > 0, web: webBuckets.length > 0 } };
 }

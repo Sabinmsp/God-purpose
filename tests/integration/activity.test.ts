@@ -19,6 +19,7 @@ import { stateFor } from "@/lib/server/services/device-view";
 import { FACTOR_IDS } from "@/lib/shared/lifeos/purpose";
 import { goalsOf } from "@/lib/shared/lifeos/vision";
 import type { Interval } from "@/lib/shared/lifeos/activity";
+import { wakeAgents } from "@/lib/server/services/harness";
 import { apiRequest, closeDb, ctxAt, resetDb, sessionCookie } from "../helpers/db";
 
 const MIN = 60_000;
@@ -323,5 +324,21 @@ describe("controls and privacy", () => {
     expect((await tickRoute(apiRequest("/api/os/tick", { method: "POST", body: {} }))).status).toBe(401);
     const cookie = await sessionCookie(base, new Date());
     expect((await tickRoute(apiRequest("/api/os/tick", { method: "POST", body: {}, cookie }))).status).toBe(200);
+  });
+});
+
+describe("the board asking for updates (no dashboard open)", () => {
+  const distracted = feed([win(NOON, -30, 0, "Google Chrome", "", "reddit.com")]);
+  const rows = () => readRows(base.sql, base.playerId, at(-60), at(5));
+
+  it("reads new activity once tracking is on", async () => {
+    await enable();
+    await wakeAgents(ctx(NOON), { fetcher: distracted, force: true });
+    expect((await rows()).some((r) => r.category === "distraction")).toBe(true);
+  });
+
+  it("stores nothing while tracking is off", async () => {
+    await wakeAgents(ctx(NOON), { fetcher: distracted, force: true });
+    expect(await rows()).toEqual([]);
   });
 });
