@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { describe as words, fromOpenMeteo, minutesOfIso, withAge } from "@/lib/shared/lifeos/weather";
-import { DARWIN, REFRESH_MS, currentWeather, openMeteoUrl, refreshWeatherIfDue, resetWeatherCache, weatherConfig, type Fetcher } from "@/lib/server/services/weather";
+import { DARWIN, REFRESH_MS, setWeatherOverride, weatherOverride, currentWeather, openMeteoUrl, refreshWeatherIfDue, resetWeatherCache, weatherConfig, type Fetcher } from "@/lib/server/services/weather";
 import { envFromWeather } from "@/components/os/journey/weatherEnv";
 
 const sample = (over: Record<string, unknown> = {}) => ({
@@ -75,6 +75,26 @@ describe("weather service: cache, offline and privacy", () => {
     expect([...url.searchParams.keys()].sort()).toEqual(["current", "daily", "forecast_days", "latitude", "longitude", "timezone", "wind_speed_unit"]);
     expect(url.searchParams.get("timezone")).toBe("Australia/Darwin");
     expect(url.searchParams.get("latitude")).toBe("-12.46");
+  });
+  it("you can say it is raining: it overrides the forecast for a while, then the forecast returns", async () => {
+    const f = ok(sample({ weather_code: 2, precipitation: 0 }));
+    expect((await currentWeather(1_000, on, f))?.rain).toBe(0);
+    setWeatherOverride(1, 2_000, 60);
+    expect(await currentWeather(3_000, on, f)).toMatchObject({ rain: 1, storm: false, tempC: 31 });
+    expect(weatherOverride(3_000)).toMatchObject({ rain: 1, minutesLeft: 60 });
+    setWeatherOverride(2, 2_000, 60);
+    expect((await currentWeather(3_000, on, f))?.rain).toBe(2);
+    setWeatherOverride(0, 2_000, 60);
+    expect((await currentWeather(3_000, on, f))?.rain).toBe(0);
+    expect((await currentWeather(2_000 + 60 * 60_000, on, f))?.rain).toBe(0); // expired: back to the forecast (clear here)
+    expect(weatherOverride(2_000 + 60 * 60_000)).toBeNull();
+    setWeatherOverride(1, 2_000, 60);
+    setWeatherOverride(null);
+    expect(weatherOverride(3_000)).toBeNull();
+  });
+  it("an override does not make up a reading: no forecast yet, no weather", async () => {
+    setWeatherOverride(1, 0, 60);
+    expect(await currentWeather(1_000, { ...on, enabled: false })).toBeNull();
   });
   it("never calls the network when switched off", async () => {
     let calls = 0;

@@ -63,11 +63,27 @@ let cache: Cache | null = null;
 let lastFailure = 0;
 let inflight: Promise<void> | null = null;
 
+/**
+ * "It is raining here": a forecast model is an estimate and can miss a local shower, so you may say what the
+ * sky really does. It lasts a while (60 minutes by default), then the forecast takes over again. It is kept in
+ * memory only: nothing is stored, and a restart forgets it.
+ */
+export type RainLevel = 0 | 1 | 2;
+let override: { rain: RainLevel; until: number } | null = null;
+export function setWeatherOverride(rain: RainLevel | null, now = Date.now(), minutes = 60) {
+  override = rain === null ? null : { rain, until: now + minutes * 60_000 };
+}
+export function weatherOverride(now = Date.now()): { rain: RainLevel; minutesLeft: number } | null {
+  if (!override || now >= override.until) return null;
+  return { rain: override.rain, minutesLeft: Math.ceil((override.until - now) / 60_000) };
+}
+
 /** For tests. */
 export function resetWeatherCache() {
   cache = null;
   lastFailure = 0;
   inflight = null;
+  override = null;
 }
 
 export type Fetcher = (url: string, init: { signal: AbortSignal }) => Promise<{ ok: boolean; json(): Promise<unknown> }>;
@@ -110,5 +126,8 @@ export async function currentWeather(now = Date.now(), c = weatherConfig(), fetc
   if (!c.enabled) return null;
   const key = `${c.lat},${c.lon}`;
   if (!cache || cache.key !== key) await refreshWeatherIfDue(now, c, fetcher);
-  return cache && cache.key === key ? withAge(cache.reading, cache.fetchedAt, now) : null;
+  if (!cache || cache.key !== key) return null;
+  const w = withAge(cache.reading, cache.fetchedAt, now);
+  const o = weatherOverride(now);
+  return o ? { ...w, rain: o.rain, storm: false } : w;
 }

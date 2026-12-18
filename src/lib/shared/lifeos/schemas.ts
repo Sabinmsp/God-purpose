@@ -62,4 +62,6 @@ export const activityRuleSchema = z.object({
 export const interventionResponseSchema = z.object({ action: z.enum(["resume", "break", "change", "dismiss"]) });
 export const breakSchema = z.object({ minutes: z.number().int().min(1).max(120).default(10) });
 export const snoozeSchema = z.object({ minutes: z.number().int().min(1).max(480) });
+/** "It is raining here" (or not): you tell the board what the weather is, for a while. "auto" goes back to the forecast. */
+export const weatherOverrideSchema = z.object({ rain: z.enum(["none", "light", "heavy", "auto"]), minutes: z.number().int().min(5).max(180).default(60) });
 export const deleteActivitySchema = z.object({ scope: z.enum(["today", "all"]) });

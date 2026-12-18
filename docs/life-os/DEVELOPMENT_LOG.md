@@ -108,3 +108,10 @@
 - Tests: unit (brief lines and payload size), 2 database tests (morning-only, dismiss, nothing without a review), 4 host tests for the hold. 496 tests and 205 checks pass.
 - Not done: the new firmware is built but not flashed (board not connected); nothing pushed.
 
+## 2026-12-18 · Matching the real rain
+
+- Found: at 10:30 Darwin time the forecast models disagreed (the default model and GFS said dry, ECMWF and JMA said drizzle, ICON had 0.4 to 0.7 mm in the previous hours). Free forecast data is a model estimate, not a rain gauge or radar, so it can miss a local shower.
+- Added a manual "Weather at the board" control in Device Studio and `GET/POST /api/os/weather` (login required, CSRF-checked like the other routes): rain none, light, heavy or back to the forecast, for 60 minutes, in memory only, no payload change.
+- Not done: automatic radar or official observations (the Bureau of Meteorology's data has its own terms; needs your decision), no multi-model vote (Open-Meteo gives only one model for `current`).
+- Tests: 2 new unit tests (override then forecast returns; no override without a reading).
+

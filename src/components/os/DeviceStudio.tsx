@@ -22,6 +22,44 @@ const FIELDS: [string, string][] = [
   ["world", "What mini-you is doing, today's XP, a bit mask of unlocks and the home level. No amounts of money."],
 ];
 
+type WeatherView = { weather: { words: string; tempC: number; rain: number } | null; override: { rain: number; minutesLeft: number } | null };
+
+/** The forecast can miss a local shower, so you can tell the board what the sky is really doing. */
+function WeatherControl({ onChange }: { onChange: () => void }) {
+  const [w, setW] = useState<WeatherView | null>(null);
+  const [err, setErr] = useState("");
+  const refresh = useCallback(() => osRequest<WeatherView>("/api/os/weather").then(setW, (e) => setErr(message(e))), []);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+  const set = async (rain: "none" | "light" | "heavy" | "auto") => {
+    try {
+      setW(await osRequest<WeatherView>("/api/os/weather", { body: { rain } }));
+      setErr("");
+      onChange();
+    } catch (e) {
+      setErr(message(e));
+    }
+  };
+  return (
+    <section className="os-card" aria-label="Weather at the board">
+      <h2>Weather at the board</h2>
+      <p className="os-note">
+        {w?.weather ? `Now: ${w.weather.words}, ${w.weather.tempC} °C.` : "No weather reading yet."}{" "}
+        {w?.override ? `Set by you for about ${w.override.minutesLeft} more minutes.` : "From the forecast model (an estimate; it can miss a local shower)."}
+      </p>
+      {err && <p className="os-alert" role="alert">{err}</p>}
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <button type="button" className="os-btn" onClick={() => void set("light")}>It is raining</button>
+        <button type="button" className="os-btn" onClick={() => void set("heavy")}>Heavy rain</button>
+        <button type="button" className="os-btn" onClick={() => void set("none")}>Not raining</button>
+        <button type="button" className="os-btn" onClick={() => void set("auto")}>Use the forecast</button>
+      </div>
+      <p className="os-note" style={{ marginTop: 6 }}>Lasts 60 minutes, then the forecast takes over again. Nothing is saved.</p>
+    </section>
+  );
+}
+
 export default function DeviceStudio() {
   const [data, setData] = useState<{ state: DeviceStateV1; today: LifeToday; at: number } | null>(null);
   const [tokens, setTokens] = useState<DeviceToken[]>([]);
@@ -89,6 +127,7 @@ export default function DeviceStudio() {
             real={{ world: data.state.world, minute: data.state.time.hour * 60 + data.state.time.minute, pet: data.state.pet, focusRunning: data.state.focus?.status === "running", remaining, weather: data.state.weather, score: data.state.score }}
             task={data.state.task?.title ?? null}
           />
+          <WeatherControl onChange={() => void load()} />
           <section className="os-card" aria-label="The answer a device would get">
             <h2>What the device would receive (version {data.state.version})</h2>
             <pre style={{ overflow: "auto", fontSize: 12, background: "#101215", padding: 10, borderRadius: 8 }}>{JSON.stringify(data.state, null, 2)}</pre>
