@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { LifeToday } from "@/lib/shared/lifeos/types";
 import { PILLARS, PILLAR_META, type Pillar } from "@/lib/shared/pillars";
+import { timerMinutes } from "@/lib/shared/lifeos/score";
 import type { SuggestionView } from "@/lib/server/services/harness";
 import Suggestions from "./Suggestions";
 import { message, osRequest } from "./request";
@@ -127,7 +128,12 @@ export default function TodayView() {
   const queue = t.path.steps.filter((s) => s.kind === "task").map((s) => byId.get(s.id)!);
   const chosen = queue.length ? queue[pick % queue.length] : null;
   const current = (focus?.dailyQuestId ? byId.get(focus.dailyQuestId) : null) ?? chosen;
-  const start = (id: string | null) => focusAction("start", { dailyQuestId: id, minutes: 25 });
+  // The same length the board uses: the task's own, 25 with no task, and no timer for food or logging.
+  const lengthOf = (id: string | null) => {
+    const x = id ? byId.get(id) : null;
+    return x ? timerMinutes(x) : 25;
+  };
+  const start = (id: string | null) => (lengthOf(id) ? focusAction("start", { dailyQuestId: id, minutes: lengthOf(id) }) : undefined);
   const toggle = () => (!focus ? start(current?.id ?? null) : focusAction(focus.status === "running" ? "pause" : "resume"));
   const stop = () => focus && focusAction("stop");
   const nudge = t.intervention;
@@ -272,7 +278,9 @@ export default function TodayView() {
                   {step.kind === "task" && focusNeeded ? " Focusing on it also counts toward your focus target." : ""}
                 </p>
                 <div className="os-row" style={{ marginTop: 10 }}>
-                  <button className="os-btn primary" disabled={busy} onClick={() => start(step.kind === "task" ? step.id : null)}>Start 25 min focus</button>
+                  {lengthOf(step.kind === "task" ? step.id : null) > 0 && (
+                    <button className="os-btn primary" disabled={busy} onClick={() => start(step.kind === "task" ? step.id : null)}>Start {lengthOf(step.kind === "task" ? step.id : null)} min focus</button>
+                  )}
                   {step.kind === "task" && !byId.get(step.id)?.autoOnly && (
                     <button className="os-btn" disabled={busy} onClick={() => completeTask(step.id)}>Mark done</button>
                   )}

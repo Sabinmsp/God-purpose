@@ -243,6 +243,20 @@ export function petState(i: PetInput): PetState {
 }
 
 /** "Read for 20 minutes" → 20. Only an estimate; the player can change it. */
+/** Things you do or record, not things you sit and time: food, water, logging, sleep. */
+const CHECK_OFF = /nutrition|\bmeals?\b|\bfood\b|\beat\b|\bwater\b|\blog\b|\brecord\b|spending|expenses?|\bweigh|\bsleep\b/i;
+/** The length your own title states ("Code for 60 minutes" is 60), or null. */
+export function statedMinutes(title: string): number | null {
+  const m = /(\d{1,3})\s*(?:-\s*)?min/i.exec(title);
+  return m ? clamp(Number(m[1]), 1, 480) : null;
+}
+/** How long the focus timer should run for a task. 0 = no timer: it is simply marked done. */
+export function timerMinutes(t: { title: string; minutes: number; autoOnly: boolean }): number {
+  const stated = statedMinutes(t.title);
+  if (!stated && (t.autoOnly || CHECK_OFF.test(t.title))) return 0;
+  return clamp(stated ?? t.minutes, 1, 180);   // 180 is the longest session the focus timer accepts
+}
+
 export function estimateMinutes(title: string): number {
   const m = /(\d{1,3})\s*(?:-\s*)?min/i.exec(title);
   if (m) return clamp(Number(m[1]), 1, 480);

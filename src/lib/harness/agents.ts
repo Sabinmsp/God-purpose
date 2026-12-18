@@ -3,6 +3,7 @@
  * skills its AGENT.md allows, and returns recommendations that cite evidence. They are
  * logical roles, not running processes, and none of them needs a language model.
  */
+import { statedMinutes } from "../shared/lifeos/score";
 import type { ScoreTask } from "../shared/lifeos/score";
 import type { Pillar } from "../shared/pillars";
 import type { RecDraft, RunContext } from "./runtime";
@@ -72,13 +73,14 @@ export async function mental(h: RunContext): Promise<RecDraft[]> {
     const top = ordered[0];
     if (top) {
       const late = day.hour >= 15 && !hasWon(t.score.winPillars, "mental");
+      const stated = statedMinutes(top.title);   // your own "60 minutes" wins over the usual 25
       out.push({
         kind: "start_focus",
-        action: `Focus 25 min on "${top.title}"`,
+        action: stated ? `Focus on "${top.title}"` : `Focus 25 min on "${top.title}"`,
         reason: `${top.why}${analysis.reliable ? ` ${analysis.headline}` : ""}`.slice(0, 400),
         evidenceIds: [`task:${top.taskId}`, "score:today", "time:now", ...(analysis.reliable ? ["activity:today"] : [])],
         goal,
-        estimatedMinutes: Math.min(25, top.minutes),
+        estimatedMinutes: stated ?? Math.min(25, top.minutes),
         priority: late ? "high" : "normal",
         confidence: 0.75,
         taskId: top.taskId,

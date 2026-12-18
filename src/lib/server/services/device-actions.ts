@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { timerMinutes } from "@/lib/shared/lifeos/score";
 import { AppError } from "../errors";
 import { getToday, pauseFocus, resumeFocus, startFocus, stopFocus } from "./lifeos";
 import type { Ctx } from "./progress";
@@ -15,7 +16,7 @@ export type DeviceAction = z.infer<typeof deviceActionSchema>;
 const FOCUS_MINUTES = 25;
 
 /**
- * toggle   = right tap:  start a 25 min session on the shown task, or pause, or resume
+ * toggle   = right tap:  start a session as long as the shown task (none for food or logging), or pause, or resume
  * stop     = left hold:  end the session, keeping the minutes
  * complete = right hold: mark the shown task done (same rules as the app: auto-verified tasks refuse)
  * Returns a short plain result for the screen. Harmless refusals are reported, not thrown.
@@ -26,7 +27,10 @@ export async function runDeviceAction(ctx: Ctx, input: DeviceAction): Promise<st
     switch (input.action) {
       case "toggle":
         if (!t.focus) {
-          await startFocus(ctx, input.taskId ?? null, FOCUS_MINUTES);
+          const task = t.tasks.find((x) => x.id === input.taskId);
+          const minutes = task ? timerMinutes(task) : FOCUS_MINUTES;
+          if (minutes === 0) return "no timer: hold done";
+          await startFocus(ctx, input.taskId ?? null, minutes);
           return "started";
         }
         if (t.focus.status === "running") {

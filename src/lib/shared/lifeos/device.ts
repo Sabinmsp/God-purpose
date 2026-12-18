@@ -1,3 +1,4 @@
+import { timerMinutes } from "./score";
 import type { LifeToday } from "./types";
 import { PILLARS, type Pillar } from "../pillars";
 import { fitSay, hasMoney } from "./purpose";
@@ -28,7 +29,8 @@ export interface DeviceStateV1 {
   /** The one task to show. The id lets the device say which task a button press is about. */
   task: { id: string; title: string; pillar: string } | null;
   /** Today's list for the board to show and choose from: open tasks first, at most 5. */
-  tasks: { id: string; title: string; done: boolean }[];
+  /** `min` is how long the right button would time it; 0 = no timer, just mark it done. */
+  tasks: { id: string; title: string; done: boolean; min: number }[];
   /**
    * The pet speaks for the four agents, one at a time: Iris (mental), Rafa (physical),
    * Hana (spiritual), Otto (financial). Always four entries, in that order.
@@ -113,7 +115,7 @@ export function deviceState(t: LifeToday, now: Date, voices: { pillar: string; s
     tasks: [...t.tasks.filter((x) => !x.skipped)]
       .sort((a, b) => Number(a.done) - Number(b.done))
       .slice(0, 5)
-      .map((x) => ({ id: x.id, title: x.title.slice(0, 24), done: x.done })),
+      .map((x) => ({ id: x.id, title: x.title.slice(0, 24), done: x.done, min: timerMinutes(x) })),
     agents: PILLARS.map((p) => ({ pillar: p, name: MENTOR_NAMES[p], say: p === "mental" && companionLine(t) ? companionLine(t)! : fit(voices.find((v) => v.pillar === p)?.say ?? plainLine(t, p)) })),
     world: worldOf(t, facts, task ? { title: task.title, pillar: task.pillar } : null),
     weather,

@@ -38,7 +38,7 @@ describe("device tokens (contract only, no hardware)", () => {
     expect(body.wins).toHaveLength(4);
     expect(body.tasks.length).toBeGreaterThan(0);
     expect(body.tasks.length).toBeLessThanOrEqual(5);
-    expect(Object.keys(body.tasks[0]).sort()).toEqual(["done", "id", "title"]);
+    expect(Object.keys(body.tasks[0]).sort()).toEqual(["done", "id", "min", "title"]);
   });
 
   it("the token itself is never stored, only its hash", async () => {
@@ -259,5 +259,24 @@ describe("the living world uses real records", () => {
     const manual = tasks.find((t) => !t.autoOnly && !t.done)!;
     await press(token, { action: "complete", taskId: manual.id });
     expect((await world(token)).xp).toBeGreaterThan(0);
+  });
+});
+
+describe("the right button times a task by its own length", () => {
+  const press = (token: string, taskId: string) =>
+    deviceAction(new NextRequest("http://localhost:3000/api/os/device-action", { method: "POST", headers: { authorization: `Bearer ${token}`, host: "localhost:3000", "content-type": "application/json" }, body: JSON.stringify({ action: "toggle", taskId }) }));
+  const taskNamed = async (title: RegExp) => (await getToday(ctxAt(base, new Date()))).tasks.find((t) => title.test(t.title))!;
+
+  it("60 minutes of code is a 60 minute timer", async () => {
+    const { token } = await mint("b", true);
+    const body = await (await press(token, (await taskNamed(/60 minutes/)).id)).json();
+    expect(body.focus.plannedSeconds).toBe(3600);
+  });
+
+  it("food starts no timer", async () => {
+    const { token } = await mint("b", true);
+    const body = await (await press(token, (await taskNamed(/nutrition/i)).id)).json();
+    expect(body.focus).toBeNull();
+    expect(body.result).toBe("no timer: hold done");
   });
 });
