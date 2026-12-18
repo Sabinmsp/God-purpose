@@ -3,6 +3,7 @@ import { PILLARS, type Pillar } from "../pillars";
 import { fitSay, hasMoney } from "./purpose";
 import { worldOf, type WorldFacts, type WorldV1 } from "./world";
 import type { WeatherV1 } from "./weather";
+import { safeVision, type VisionV1 } from "./vision";
 
 /**
  * Device-state contract, version 1. This is everything a 135x240 screen is allowed to know.
@@ -39,6 +40,12 @@ export interface DeviceStateV1 {
    * money. Older firmware ignores the field.
    */
   brief?: string[];
+  /**
+   * The living vision board (optional, omitted when you have no confirmed purposes): which of your purposes appear as
+   * scenery in the world (a bit mask over the six purposes) and which one an open reminder is about. Two small
+   * numbers, never a goal's text or an amount. See docs/life-os/VISION_BOARD.md.
+   */
+  vision?: VisionV1;
   /** The miniature world: what mini-you is doing, what is unlocked, today's XP. */
   world: WorldV1;
   /** The real weather at the configured place (an estimate), or null when it is switched off or has never been fetched. */
@@ -87,7 +94,7 @@ export function safeBrief(lines: unknown): string[] {
 
 const NO_FACTS: WorldFacts = { xpToday: 0, focusCompleted: 0, fourWinsDays: 0, mentalWinDays: 0, activeDaysLast7: 0, savedCents: 0, tuitionReached: false, tuitionPct: null, depositToday: false };
 
-export function deviceState(t: LifeToday, now: Date, voices: { pillar: string; say: string }[] = [], facts: WorldFacts = NO_FACTS, weather: WeatherV1 | null = null, brief: string[] = []): DeviceStateV1 {
+export function deviceState(t: LifeToday, now: Date, voices: { pillar: string; say: string }[] = [], facts: WorldFacts = NO_FACTS, weather: WeatherV1 | null = null, brief: string[] = [], vision: VisionV1 | null = null): DeviceStateV1 {
   const task =
     t.tasks.find((x) => x.id === t.focus?.dailyQuestId) ?? t.tasks.find((x) => x.id === t.path.steps.find((s) => s.kind === "task")?.id);
   return {
@@ -112,5 +119,6 @@ export function deviceState(t: LifeToday, now: Date, voices: { pillar: string; s
     weather,
     wins: PILLARS.map((p) => t.score.winPillars[p]) as DeviceStateV1["wins"],
     ...(safeBrief(brief).length ? { brief: safeBrief(brief) } : {}),
+    ...(safeVision(vision) ? { vision: safeVision(vision)! } : {}),
   };
 }

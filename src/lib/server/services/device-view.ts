@@ -7,6 +7,10 @@ import { worldFacts } from "./world";
 import { getToday } from "./lifeos";
 import { currentWeather, refreshWeatherIfDue, weatherConfig } from "./weather";
 import { radarConfig, refreshRadarIfDue } from "./radar";
+import { purposeSources } from "./purpose";
+import { retrievePurpose, FACTOR_IDS, type FactorId } from "@/lib/shared/lifeos/purpose";
+import { goalMask, type VisionV1 } from "@/lib/shared/lifeos/vision";
+import type { LifeToday } from "@/lib/shared/lifeos/types";
 import type { Ctx } from "./progress";
 
 /**
@@ -20,15 +24,29 @@ async function morningBrief(ctx: Ctx): Promise<string[]> {
   return safeBrief((b?.payload as { yesterday?: { brief?: unknown } } | null)?.yesterday?.brief);
 }
 
+/**
+ * Which of your purposes the world shows, and which one an open reminder is about. Only what you confirmed
+ * (goals and confirmed context), read the same way as the reminders. Two small numbers: never any text or amount.
+ */
+async function visionOf(ctx: Ctx, t: LifeToday): Promise<VisionV1 | null> {
+  const src = await purposeSources(ctx);
+  const ids: FactorId[] = retrievePurpose({ contexts: src.contexts, goals: src.goals, today: src.date }).factors.map((f) => f.id);
+  const f = t.intervention?.reminder?.factor;
+  const focus = f && (FACTOR_IDS as readonly string[]).includes(f) ? FACTOR_IDS.indexOf(f as FactorId) : null;
+  return ids.length === 0 && focus === null ? null : { goals: goalMask(ids), focus };
+}
+
 /** The device answer: today, plus what each of the four agents is saying through the pet. */
 export async function stateFor(ctx: Ctx) {
+  const today = await getToday(ctx);
   return deviceState(
-    await getToday(ctx),
+    today,
     ctx.now,
     await mentorVoices(ctx.sql, ctx.playerId, ctx.now),
     await worldFacts(ctx.sql, ctx.playerId, ctx.now),
     await currentWeather(ctx.now.getTime()),
     await morningBrief(ctx),
+    await visionOf(ctx, today),
   );
 }
 

@@ -8,6 +8,8 @@ import type { DogState } from "./journey/dogFsm";
 import { seedFromDate, hash32 } from "./journey/rng";
 import { BIOMES, BIOME_NAME, seasonOfMonth, type Biome, type Season } from "./journey/worldGen";
 import { describe, type WeatherV1 } from "@/lib/shared/lifeos/weather";
+import { FACTORS, FACTOR_IDS, type FactorId } from "@/lib/shared/lifeos/purpose";
+import { VISION, goalsOf, type VisionV1 } from "@/lib/shared/lifeos/vision";
 
 const IDLE_SECONDS = 10; // the board goes to the world after this long without a button press
 const ACTS: WorldAct[] = ["idle", "coding", "reading", "exercise", "reflect", "sleep"];
@@ -50,7 +52,7 @@ const UNLOCK_WHY: Record<UnlockName, string> = {
 };
 
 /** The same scene the board draws, with every state and event available as a switch. */
-export default function WorldSimulator({ real, task }: { real: { world: WorldV1; minute: number; pet: PetState; focusRunning: boolean; remaining: number; weather: WeatherV1 | null; score: number | null } | null; task: string | null }) {
+export default function WorldSimulator({ real, task }: { real: { world: WorldV1; minute: number; pet: PetState; focusRunning: boolean; remaining: number; weather: WeatherV1 | null; score: number | null; vision?: VisionV1 | null; companion?: string | null } | null; task: string | null }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [useReal, setUseReal] = useState(false);
   const [minute, setMinute] = useState(8 * 60);
@@ -74,6 +76,11 @@ export default function WorldSimulator({ real, task }: { real: { world: WorldV1;
   const [source, setSource] = useState<"actual" | "simulated">("simulated");
   const [mode, setMode] = useState<"world" | "dashboard">("dashboard");
   const lastPress = useRef(0);
+  /** The living vision board: which of your purposes appear as scenery (pretend ones here), and a pretend reminder. */
+  const [visionOn, setVisionOn] = useState(true);
+  const [pretendGoals, setPretendGoals] = useState<FactorId[]>([...FACTOR_IDS]);
+  const [pretendFocus, setPretendFocus] = useState<FactorId>("macbook");
+  const [pretendPhase, setPretendPhase] = useState<"remember" | "next">("remember");
 
   const live = useRef<SceneInput | null>(null);
   const scene = useRef(new WorldScene());
@@ -82,13 +89,18 @@ export default function WorldSimulator({ real, task }: { real: { world: WorldV1;
   const build = (nowMs: number): SceneInput => {
     const season: Season = seasonSel === "auto" ? seasonOfMonth(new Date().getMonth() + 1) : seasonSel;
     if (useReal && real) {
-      return { minute: real.minute, act: real.world.act, unlocks: real.world.unlocks, home: real.world.home, xp: real.world.xp, pet: real.pet, celebrating: celebrateUntil > nowMs, coin: real.world.coin, task, focusRunning: real.focusRunning, remaining: real.remaining, seed: seedOf(seedText), weather: real.weather, score: real.score, goal: real.world.goal, season, simulated: false, biome };
+      const rv = real.vision;
+      const vision = rv ? { goals: goalsOf(rv.goals), focus: rv.focus !== null ? FACTOR_IDS[rv.focus] : null, line: rv.focus !== null ? real.companion ?? null : null } : null;
+      return { minute: real.minute, act: real.world.act, unlocks: real.world.unlocks, home: real.world.home, xp: real.world.xp, pet: real.pet, celebrating: celebrateUntil > nowMs, coin: real.world.coin, task, focusRunning: real.focusRunning, remaining: real.remaining, seed: seedOf(seedText), weather: real.weather, score: real.score, goal: real.world.goal, season, simulated: false, biome, vision };
     }
     const running = act !== "idle" && act !== "sleep";
     const base = WEATHERS[kind].w;
     const actual = source === "actual" && real?.weather ? real.weather : null;
     const pretend: WeatherV1 | null = actual ?? (noData ? null : { ...base, tempC: temp ?? base.tempC, windKmh: wind ?? base.windKmh, windDir: windDir ?? base.windDir, ...SUN, ageMin: stale ? 75 : 3, stale });
-    return { minute, act, unlocks, home, xp, pet: act === "sleep" ? "sleeping" : pet, celebrating: celebrateUntil > nowMs, coin, task: task ?? "Code for 60 minutes", focusRunning: running, remaining: 25 * 60 - 7 * 60, seed: seedOf(seedText), weather: pretend, score: 72, goal: 15, season, simulated: actual === null, biome };
+    const def = FACTORS.find((f) => f.id === pretendFocus);
+    const pretendLine = def ? (pretendPhase === "remember" ? def.say : `Next: ${def.action.minutes} min on it`.slice(0, 34)) : null;
+    const vision = visionOn && pretendGoals.length > 0 ? { goals: pretendGoals, focus: pet === "grumpy" && pretendGoals.includes(pretendFocus) ? pretendFocus : null, line: pet === "grumpy" ? pretendLine : null } : null;
+    return { minute, act, unlocks, home, xp, pet: act === "sleep" ? "sleeping" : pet, celebrating: celebrateUntil > nowMs, coin, task: task ?? "Code for 60 minutes", focusRunning: running, remaining: 25 * 60 - 7 * 60, seed: seedOf(seedText), weather: pretend, score: 72, goal: 15, season, simulated: actual === null, biome, vision };
   };
 
   useEffect(() => {
@@ -225,6 +237,21 @@ export default function WorldSimulator({ real, task }: { real: { world: WorldV1;
                 <button type="button" className={`os-btn${pet === "idle" ? " on" : ""}`} onClick={() => setPet("idle")}>calm</button>
                 <button type="button" className={`os-btn${pet === "happy" ? " on" : ""}`} onClick={() => setPet("happy")}>happy</button>
                 <button type="button" className={`os-btn${pet === "grumpy" ? " on" : ""}`} onClick={() => setPet("grumpy")}>distracted (grumpy)</button>
+              </div>
+            </div>
+            <div>
+              <div className="os-note">Vision board (your purposes appear as scenery now and then; pretend ones here, your real ones in &quot;real data&quot;)</div>
+              <label className="os-row"><input type="checkbox" checked={visionOn} onChange={(e) => setVisionOn(e.target.checked)} /> show the vision board</label>
+              <div className="os-row">
+                {FACTOR_IDS.map((id) => (
+                  <button key={id} type="button" className={`os-btn${pretendGoals.includes(id) ? " on" : ""}`} aria-pressed={pretendGoals.includes(id)} onClick={() => setPretendGoals((g) => (g.includes(id) ? g.filter((x) => x !== id) : [...g, id]))}>{VISION[id].scenery}</button>
+                ))}
+              </div>
+              <div className="os-note">When the dog is distracted (grumpy) the reminder is about:</div>
+              <div className="os-row">
+                {FACTOR_IDS.map((id) => <button key={id} type="button" className={`os-btn${pretendFocus === id ? " on" : ""}`} aria-pressed={pretendFocus === id} onClick={() => { setPretendFocus(id); setPet("grumpy"); }}>{id}</button>)}
+                <button type="button" className={`os-btn${pretendPhase === "remember" ? " on" : ""}`} onClick={() => setPretendPhase("remember")}>why</button>
+                <button type="button" className={`os-btn${pretendPhase === "next" ? " on" : ""}`} onClick={() => setPretendPhase("next")}>next step</button>
               </div>
             </div>
             <div>

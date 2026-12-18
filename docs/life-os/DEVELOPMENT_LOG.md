@@ -130,3 +130,11 @@
 - Found live: Berrimah pictures were 65 minutes old (stopped at 00:19 UTC while other radars were current), so the radar was correctly not used and the forecast stayed in charge. The anonymous FTP carries real pictures only when the radar is publishing.
 - Not done: the Bureau's terms page was unreadable to automated tools (HTTP 403), so the legal confirmation is open; no other radar sites; no radar picture shown in the app.
 
+## 2026-12-18 · The living vision board (web simulator first)
+
+- The pet's world now shows your purposes as scenery, now and then, in the low haze: a university, a developer workspace, your own business, your future home, a gym and trail, a quiet sunrise. One short reminder at the bottom ("Remember why you started." between the others; faith lines only if faith is one of your purposes; rest lines at night). When a Remember Your Why reminder is open, a card shows the purpose picture, its name and the line the board speaks. See [Vision board](VISION_BOARD.md).
+- Reuses `retrievePurpose`, the reminder and the world scene. No new agent, score, dashboard, table or migration. Device state gains an optional `vision` (two small numbers).
+- Verified by drawing the real scene in headless Chrome (all six pictures; day, evening, night; reminder cards; no-faith case; no-vision case unchanged).
+- Tests: 14 unit, 1 database test; one existing key-list test now expects `vision` (the seeded goals are real purposes).
+- Not done: the firmware port (the board ignores the field), the memory and frame-time check on the board, any push.
+

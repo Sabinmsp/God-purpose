@@ -146,7 +146,7 @@ export default function DeviceStudio() {
       <div className="os-grid">
         <div className="os-col">
           <WorldSimulator
-            real={{ world: data.state.world, minute: data.state.time.hour * 60 + data.state.time.minute, pet: data.state.pet, focusRunning: data.state.focus?.status === "running", remaining, weather: data.state.weather, score: data.state.score }}
+            real={{ world: data.state.world, minute: data.state.time.hour * 60 + data.state.time.minute, pet: data.state.pet, focusRunning: data.state.focus?.status === "running", remaining, weather: data.state.weather, score: data.state.score, vision: data.state.vision ?? null, companion: data.state.agents[0]?.say ?? null }}
             task={data.state.task?.title ?? null}
           />
           <WeatherControl onChange={() => void load()} />

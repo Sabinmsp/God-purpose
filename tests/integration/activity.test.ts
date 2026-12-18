@@ -15,6 +15,9 @@ import {
 import { ActivityUnavailable, type Fetched } from "@/lib/server/lifeos/activitywatch";
 import { addContext, getToday, startFocus } from "@/lib/server/services/lifeos";
 import { seedPlayer } from "@/lib/server/services/seed";
+import { stateFor } from "@/lib/server/services/device-view";
+import { FACTOR_IDS } from "@/lib/shared/lifeos/purpose";
+import { goalsOf } from "@/lib/shared/lifeos/vision";
 import type { Interval } from "@/lib/shared/lifeos/activity";
 import { apiRequest, closeDb, ctxAt, resetDb, sessionCookie } from "../helpers/db";
 
@@ -192,6 +195,26 @@ describe("Remember Your Why", () => {
     // The stored row keeps the plain, factual message (the audit trail); the view is composed from your purposes.
     const [row] = await base.sql<{ message: string }[]>`select message from intervention_events`;
     expect(row.message).toContain("reddit.com");
+  });
+
+  it("the world shows the purposes you really have (two small numbers), and the reminder's purpose while one is open", async () => {
+    const calm = await stateFor(ctx(NOON));
+    // The seeded goals already state purposes (tuition, engineering, health, mindfulness): they appear, the others do not yet.
+    expect(calm.vision?.focus).toBeNull();
+    const have = goalsOf(calm.vision!.goals);
+    expect(have).toEqual(expect.arrayContaining(["education", "career", "health"]));
+    expect(have).not.toContain("macbook");
+    await addContext(ctx(NOON), "long_term_goal", "Save towards a MacBook upgrade");
+    expect(goalsOf((await stateFor(ctx(NOON))).vision!.goals)).toContain("macbook");
+    expect(JSON.stringify((await stateFor(ctx(NOON))).vision)).not.toMatch(/MacBook|tuition|university/i);
+
+    await focusing();
+    const now = at(0);
+    await tickActivity(ctx(now), { fetcher: feed(distracted(now)), force: true });
+    const open = await stateFor(ctx(now));
+    expect(FACTOR_IDS[open.vision!.focus!]).toBe("education");
+    expect(open.agents[0].say).toBe((await getToday(ctx(now))).intervention!.reminder!.say); // the card shows the same line the board speaks
+    expect(JSON.stringify(open).length).toBeLessThan(2000);
   });
 
   it("is briefly grumpy, then encouraging, then happy once you return", async () => {

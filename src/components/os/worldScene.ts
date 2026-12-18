@@ -27,6 +27,9 @@ import { CALM, envFromWeather, stepEnv, type Env } from "./journey/weatherEnv";
 import { MAX_DROPS, MAX_FIREFLIES, MAX_LEAVES, drop, firefly, leaf } from "./journey/particles";
 import { DEFAULT_SUNRISE, DEFAULT_SUNSET, type WeatherV1 } from "@/lib/shared/lifeos/weather";
 import { Poodle } from "./poodle";
+import type { FactorId } from "@/lib/shared/lifeos/purpose";
+import { VISION, VISION_CELL, reminderFor, visionInCell, wrapLine } from "@/lib/shared/lifeos/vision";
+import { ART_W, drawVision } from "./visionArt";
 
 export interface SceneInput {
   /** Minutes after midnight. */
@@ -57,6 +60,12 @@ export interface SceneInput {
   simulated: boolean;
   /** Simulator override. */
   biome?: Biome | "auto";
+  /**
+   * The living vision board. null (or missing) leaves the world exactly as it was. `goals` are the purposes you
+   * confirmed (they appear as scenery), `focus` the one an open reminder is about, `line` the reminder text
+   * (at most 34 characters, no amounts) that came with it.
+   */
+  vision?: { goals: FactorId[]; focus: FactorId | null; line: string | null } | null;
 }
 
 const css = (c: Rgb) => `rgb(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])})`;
@@ -370,6 +379,23 @@ export class WorldScene {
         rect(bx + 14, by - 11, 3, 3, shade([200, 70, 60]));
       }
       if (night > 0.35) rect(bx + 3, by - 6, 1, 1, "#ffd98a");
+    }
+
+    // ── The vision board: now and then one of YOUR purposes stands in the low background, in the haze ──
+    // (a university, a workspace, your own business, your future home, a gym and trail, a quiet sunrise).
+    const vg = s.vision?.goals ?? [];
+    if (vg.length > 0) {
+      const lit = night > 0.4;
+      const ink = { rect, disc, tri, shade: (c: Rgb) => shade(mix(grey(c), bottom, 0.1)) };
+      for (let c = floorDiv(i25 - ART_W, VISION_CELL); c <= floorDiv(i25 + 135, VISION_CELL); c++) {
+        const id = visionInCell(s.seed, c, vg);
+        if (!id) continue;
+        const lx = c * VISION_CELL + 20 + (hash32(s.seed, c, 91) % (VISION_CELL - ART_W - 40));
+        const sx = lx - i25;
+        if (sx > 135 || sx + ART_W < 0) continue;
+        // On land it stands on the horizon; at the harbour it stands on the waterfront, like the skyline.
+        drawVision(id, ink, sx, seaAt(cam + sx + ART_W / 2) > 0.5 ? GROUND - 9 : GROUND + 3, lit);
+      }
     }
 
     // ── Ground, painted in strips so the colour can change as the environment changes ──
@@ -729,8 +755,33 @@ export class WorldScene {
       }
     }
 
-    // Playfully grumpy: the original task shows above the dog, nothing else changes.
-    if (grumpy && s.task) {
+    // A reminder is open: the dog stays put (a running session keeps it at camp) and shows the goal it is about
+    // and ONE next step, briefly. Without a vision board it is the old playfully grumpy "back to: task".
+    const vf = s.vision?.focus ?? null;
+    const card = vf !== null && Boolean(s.vision?.line);
+    if (card && vf !== null) {
+      rect(4, 34, 127, 70, "rgba(10,14,24,0.82)");
+      ctx.save();
+      ctx.translate(9, 96);
+      ctx.scale(1.4, 1.4);
+      drawVision(vf, { rect, disc, tri, shade: (c) => css(c) }, 0, 0, night > 0.4);
+      ctx.restore();
+      ctx.font = "bold 8px ui-monospace, Menlo, monospace";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      let ry = 44;
+      ctx.fillStyle = "#ffd98a";
+      for (const row of wrapLine(VISION[vf].label, 12, 2)) {
+        ctx.fillText(row, 68, ry);
+        ry += 10;
+      }
+      ry += 3;
+      ctx.fillStyle = "#f2f4f8";
+      for (const row of wrapLine(s.vision?.line ?? "", 12, 4)) {
+        ctx.fillText(row, 68, ry);
+        ry += 10;
+      }
+    } else if (grumpy && s.task) {
       ctx.font = "bold 8px ui-monospace, Menlo, monospace";
       const msg = `back to: ${s.task}`.slice(0, 24);
       rect(6, 100, ctx.measureText(msg).width + 8, 12, "rgba(0,0,0,0.65)");
@@ -772,6 +823,18 @@ export class WorldScene {
     if (s.focusRunning) line = `${two(Math.floor(s.remaining / 60))}:${two(s.remaining % 60)}  ${line}`;
     while (line.length > 3 && ctx.measureText(line).width > 128) line = `${line.slice(0, -3)}..`;
     ctx.fillText(line, 67, 16);
+
+    // ── Bottom: ONE short reminder in your own words (faith lines only if faith is one of your purposes) ──
+    if (s.vision && s.vision.goals.length > 0 && !card) {
+      const rows = wrapLine(reminderFor(t, { faith: s.vision.goals.includes("faith"), resting: sleeping }), 26, 2);
+      const top = 240 - 4 - rows.length * 10;
+      rect(0, top - 2, 135, 240 - top + 2, "rgba(0,0,0,0.42)");
+      ctx.font = "bold 8px ui-monospace, Menlo, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#f6e7b4";
+      rows.forEach((row, i) => ctx.fillText(row, 67, top + 5 + i * 10));
+    }
   }
 
   /** Home, mini-you, chest, books, tree. Drawn in camp coordinates (the caller moves the origin). */

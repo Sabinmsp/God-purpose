@@ -31,7 +31,7 @@ describe("device tokens (contract only, no hardware)", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.version).toBe(DEVICE_STATE_VERSION);
-    expect(Object.keys(body).sort()).toEqual(["agents", "date", "energy", "focus", "focusMinutes", "focusSessions", "generatedAt", "pet", "provisional", "score", "task", "tasks", "time", "version", "weather", "wins", "world"]);
+    expect(Object.keys(body).sort()).toEqual(["agents", "date", "energy", "focus", "focusMinutes", "focusSessions", "generatedAt", "pet", "provisional", "score", "task", "tasks", "time", "version", "vision", "weather", "wins", "world"]); // vision: the seeded goals are real purposes (two small numbers)
     expect(body.weather).toBeNull(); // the test setup switches real weather off, so nothing goes to the internet
     expect(JSON.stringify(body)).not.toContain("SECRET-CONTEXT-VALUE");
     expect(JSON.stringify(body).length).toBeLessThan(2000);
