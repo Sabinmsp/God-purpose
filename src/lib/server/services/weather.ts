@@ -1,4 +1,5 @@
 import "server-only";
+import { radarConfig, radarView, resetRadar } from "./radar";
 import { fromOpenMeteo, outlookFrom, withAge, type OutlookDay, type WeatherV1 } from "@/lib/shared/lifeos/weather";
 
 /**
@@ -87,6 +88,7 @@ export function resetWeatherCache() {
   lastFailure = 0;
   inflight = null;
   override = null;
+  resetRadar();
 }
 
 export type Fetcher = (url: string, init: { signal: AbortSignal }) => Promise<{ ok: boolean; json(): Promise<unknown> }>;
@@ -138,5 +140,10 @@ export async function currentWeather(now = Date.now(), c = weatherConfig(), fetc
   if (!cache || cache.key !== key) return null;
   const w = withAge(cache.reading, cache.fetchedAt, now);
   const o = weatherOverride(now);
-  return o ? { ...w, rain: o.rain, storm: false } : w;
+  if (o) return { ...w, rain: o.rain, storm: false }; // what you say beats everything
+  const r = radarView(now, radarConfig(c));
+  // A fresh Bureau radar picture beats the forecast: it sees the rain that is falling. Radar cannot hear thunder,
+  // so a storm flag from the forecast is kept only when the radar also shows heavy rain.
+  if (r.used && r.level !== null) return { ...w, rain: r.level, storm: r.level === 2 ? w.storm : false };
+  return w;
 }

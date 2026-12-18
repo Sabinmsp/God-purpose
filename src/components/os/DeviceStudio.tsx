@@ -23,7 +23,7 @@ const FIELDS: [string, string][] = [
 ];
 
 type OutlookDay = { date: string; words: string; storm: boolean; mm: number; chance: number | null; maxC: number | null };
-type WeatherView = { weather: { words: string; tempC: number; rain: number } | null; override: { rain: number; minutesLeft: number } | null; outlook?: OutlookDay[] };
+type WeatherView = { weather: { words: string; tempC: number; rain: number } | null; override: { rain: number; minutesLeft: number } | null; outlook?: OutlookDay[]; radar?: { enabled: boolean; used: boolean; level: number | null; ageMin: number | null; why: string } };
 const dayName = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", timeZone: "UTC" });
 
 /** The forecast can miss a local shower, so you can tell the board what the sky is really doing. */
@@ -50,6 +50,11 @@ function WeatherControl({ onChange }: { onChange: () => void }) {
         {w?.weather ? `Now: ${w.weather.words}, ${w.weather.tempC} °C.` : "No weather reading yet."}{" "}
         {w?.override ? `Set by you for about ${w.override.minutesLeft} more minutes.` : "From the forecast model (an estimate; it can miss a local shower)."}
       </p>
+      {w?.radar?.enabled && (
+        <p className="os-note">
+          Rain radar (Berrimah): {w.radar.used ? `${["no rain", "light rain", "heavy rain"][w.radar.level ?? 0]} over you, picture ${w.radar.ageMin} min old` : w.radar.why}. © Bureau of Meteorology.
+        </p>
+      )}
       {err && <p className="os-alert" role="alert">{err}</p>}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <button type="button" className="os-btn" onClick={() => void set("light")}>It is raining</button>

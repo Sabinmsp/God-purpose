@@ -5,7 +5,8 @@ import { localClock } from "@/lib/shared/time";
 import { briefingsToday, mentorVoices, wakeAgents } from "./harness";
 import { worldFacts } from "./world";
 import { getToday } from "./lifeos";
-import { currentWeather, refreshWeatherIfDue } from "./weather";
+import { currentWeather, refreshWeatherIfDue, weatherConfig } from "./weather";
+import { radarConfig, refreshRadarIfDue } from "./radar";
 import type { Ctx } from "./progress";
 
 /**
@@ -36,6 +37,7 @@ export function wakeLater(ctx: Ctx) {
   try {
     after(async () => {
       await refreshWeatherIfDue(ctx.now.getTime()); // outside the answer, so a slow network never slows the board
+      await refreshRadarIfDue(ctx.now.getTime(), radarConfig(weatherConfig())); // the Bureau radar, at most every 5 minutes
       await wakeAgents(ctx);
     });
   } catch {

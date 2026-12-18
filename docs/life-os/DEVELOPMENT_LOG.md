@@ -123,3 +123,10 @@
 - Checked at 10:45 Darwin: the model's own rows were dry for this hour (drizzle returns around 12:00; thunderstorms every day from 20 December, about 90 mm on 23 December), so the board correctly stayed dry. The manual "It is raining" button remains for a shower the model misses.
 - Tests: 4 new unit tests (this hour's rain, dry hour ignores later hours, no hourly data, outlook).
 
+## 2026-12-18 · Bureau of Meteorology radar
+
+- New `services/radar.ts` (anonymous FTP, own small FTP client) and `shared/lifeos/radar.ts` (PNG reader, pixel mapping, rain at a place). See [Rain radar](RAIN_RADAR.md).
+- Order for the board's `rain`: you, then a fresh radar picture, then the forecast. Device Studio shows the radar status and the credit "© Bureau of Meteorology".
+- Found live: Berrimah pictures were 65 minutes old (stopped at 00:19 UTC while other radars were current), so the radar was correctly not used and the forecast stayed in charge. The anonymous FTP carries real pictures only when the radar is publishing.
+- Not done: the Bureau's terms page was unreadable to automated tools (HTTP 403), so the legal confirmation is open; no other radar sites; no radar picture shown in the app.
+
