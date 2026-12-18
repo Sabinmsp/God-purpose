@@ -64,8 +64,8 @@ const READING = /\b(read|study|learn|book|course|notes?)\b/i;
 /** What mini-you is doing. Only a RUNNING focus session counts as evidence of an activity. */
 export function actOf(t: LifeToday, taskTitle: string | null, taskPillar: string | null): WorldAct {
   const minute = t.time.hour * 60 + t.time.minute;
-  if (t.pet.state === "sleeping" || minute >= t.plan.bedtimeMinute || t.time.hour < 5) return "sleep";
-  if (t.focus?.status !== "running") return "idle";
+  // A running timer means you are up and working, so it beats bedtime.
+  if (t.focus?.status !== "running") return t.pet.state === "sleeping" || minute >= t.plan.bedtimeMinute || t.time.hour < 5 ? "sleep" : "idle";
   if (taskPillar === "physical") return "exercise";
   if (taskPillar === "spiritual") return "reflect";
   if (taskPillar === "mental" && taskTitle && READING.test(taskTitle)) return "reading";

@@ -59,8 +59,8 @@ describe("living world: nothing is invented", () => {
     expect(actOf(today({ focus: "running" }), "Meditate for 10 minutes", "spiritual")).toBe("reflect");
   });
 
-  it("night means sleep, even in the middle of a session, and computer activity never changes the pose", () => {
-    expect(actOf(today({ hour: 23, focus: "running" }), "Code", "mental")).toBe("sleep");
+  it("night means sleep unless a timer is running, and computer activity never changes the pose", () => {
+    expect(actOf(today({ hour: 23, focus: "running" }), "Code", "mental")).toBe("coding");
     expect(actOf(today({ hour: 3 }), null, null)).toBe("sleep");
     expect(actOf(today({ pet: "sleeping" }), null, null)).toBe("sleep");
     expect(actOf(today({ pet: "grumpy" }), null, null)).toBe("idle");
