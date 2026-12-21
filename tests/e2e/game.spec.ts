@@ -4,22 +4,23 @@ import { E2E_PASSWORD } from "../../playwright.config";
 
 const worldReady = (page: Page) => expect(page.locator(`[data-testid="game-canvas"][data-ready="true"] canvas`)).toBeVisible({ timeout: 30_000 });
 
-async function openVillage(page: Page) {
-  await page.getByRole("button", { name: "Village", exact: true }).click();
-  await worldReady(page);
-}
-
-async function login(page: Page, destination: "today" | "village" = "village") {
+/** Phones open on the calm Today view; larger screens open in the world. */
+async function login(page: Page, opens: "world" | "today" = "world") {
   await page.goto("/login");
   await page.getByLabel("Username").fill("sabin");
   await page.getByLabel("Password", { exact: true }).fill(E2E_PASSWORD);
   await page.getByRole("button", { name: /Enter the world/ }).click();
   await page.waitForURL("/");
-  if (destination === "village") await openVillage(page);
-}
-
-async function openJournal(page: Page) {
-  await page.getByRole("button", { name: "Journal", exact: true }).click();
+  if (opens === "world") await worldReady(page);
+  else await expect(page.getByTestId("today-app")).toBeVisible({ timeout: 30_000 });
+  // The game opens on either the welcome-back screen or the daily title screen (never both).
+  const welcome = page.getByTestId("welcome");
+  const title = page.getByTestId("title-screen");
+  await welcome.or(title).first().waitFor({ timeout: 5_000 }).catch(() => {});
+  if (await welcome.isVisible().catch(() => false)) await welcome.getByRole("button").click();
+  if (await title.isVisible().catch(() => false)) await title.getByRole("button", { name: /Continue/ }).click();
+  await expect(welcome).toBeHidden();
+  await expect(title).toBeHidden();
 }
 
 async function state(page: Page) {
@@ -82,7 +83,7 @@ test("reminders: the worker and scheduler are reachable without a session, and n
   expect((await request.post("/api/push/subscribe", { data: {}, headers: { origin: baseURL! } })).status()).toBe(401);
 });
 
-test("first visit: opens on Today, real progress, and persistence", async ({ page, baseURL }) => {
+test("first visit: welcome screen, real progress, and persistence", async ({ page, baseURL }) => {
   await page.goto("/login");
   await page.getByLabel("Username").fill("sabin");
   await page.getByLabel("Password", { exact: true }).fill(E2E_PASSWORD);
@@ -96,8 +97,11 @@ test("first visit: opens on Today, real progress, and persistence", async ({ pag
   expect(session.sameSite).toBe("Strict");
   expect(await page.evaluate(() => document.cookie)).not.toContain("fw_session");
 
-  await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
-  await openVillage(page);
+  const welcome = page.getByTestId("welcome");
+  await expect(welcome).toBeVisible({ timeout: 30_000 });
+  await expect(welcome).toContainText("Welcome, Sabin!");
+  await expect(welcome).toContainText("Nothing is earned just by logging in");
+  await welcome.getByRole("button").click();
 
   await expect(page.getByTestId("hud-name")).toHaveText("Sabin");
   await expect(page.getByTestId("hud-level")).toContainText("LV 1");
@@ -121,7 +125,6 @@ test("first visit: opens on Today, real progress, and persistence", async ({ pag
   await page.keyboard.press("Escape");
 
   // Save toward tuition in the Wealth Kingdom.
-  await openJournal(page);
   await page.getByRole("button", { name: /Financial level/ }).click();
   const wealth = page.getByRole("dialog", { name: "Wealth Kingdom" });
   const tuition = wealth.getByTestId("vault-tuition");
@@ -145,7 +148,8 @@ test("first visit: opens on Today, real progress, and persistence", async ({ pag
 
   // Refresh: everything is still there.
   await page.reload();
-  await openVillage(page);
+  await expect(page.locator(`[data-testid="game-canvas"][data-ready="true"] canvas`)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("welcome")).toBeHidden();
   const reloaded = await state(page);
   expect(reloaded.stats.pillars.mental.xp).toBe(20);
   expect(reloaded.savings.goals.find((g: { key: string }) => g.key === "tuition").balanceCents).toBe(130000);
@@ -171,22 +175,61 @@ test("another device sees the same character, goals, balances and unlocks", asyn
   await login(page, "today");
   const s = await state(page);
 
-  // Today shows the saved wins and a readable checklist.
+  // Today view: the wins ring matches the server, one next step, no horizontal scroll.
   const wonPillars = new Set(s.today.quests.filter((q: { status: string }) => q.status === "done").map((q: { pillar: string }) => q.pillar));
   await expect(page.getByTestId("today-wins")).toHaveAttribute("aria-label", `${wonPillars.size} of 4`);
-  await expect(page.getByRole("heading", { name: "Your habits" })).toBeVisible();
+  await expect(page.getByTestId("next-step")).toBeVisible();
+  // The story chapter and the daily mission board: one featured mission per pillar, the read one already won.
+  await expect(page.getByTestId("today-chapter")).toContainText(/Chapter [IV]+/);
+  await expect(page.getByTestId("mission-mental")).toHaveText("Read for 20 minutes");
+  await expect(page.getByTestId("tick-mental")).toHaveAttribute("aria-label", "Undo Read for 20 minutes");
+  await expect(page.getByTestId("board-footer")).toContainText(`XP today ${s.today.xpToday.mental + s.today.xpToday.physical + s.today.xpToday.spiritual + s.today.xpToday.financial}`);
+  // One pixel-art look: pillars are drawn as pixel icons, not emoji.
+  for (const p of ["mental", "physical", "spiritual", "financial"]) await expect(page.getByTestId("today-app").locator(`svg[data-icon="${p}"]`).first()).toBeVisible();
+  await expect(page.getByTestId("mission-board")).not.toContainText(/🧠|💪|🧘|💰/u);
+  // The weekly boss: last week's weakest pillar, with its health as the wins still needed.
+  await expect(page.getByTestId("boss-card")).toContainText(s.boss.name);
+  await expect(page.getByTestId("boss-hp")).toHaveAttribute("aria-valuenow", String(s.boss.hp));
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.getByRole("button", { name: "Progress" }).click();
   await expect(page.getByText(`Level ${s.stats.overall.level}`)).toBeVisible();
   // The pixel world is one tap away.
-  await page.getByRole("button", { name: "Village" }).click();
+  await page.getByRole("button", { name: "World" }).click();
   await worldReady(page);
   expect(s.stats.pillars.mental.xp).toBe(20);
   expect(s.savings.goals.find((g: { key: string }) => g.key === "tuition").balanceCents).toBe(130001);
   expect(s.today.quests.find((q: { title: string }) => q.title === "Read for 20 minutes").status).toBe("done");
   expect(s.goals.find((g: { linkedSource: string }) => g.linkedSource === "savings:tuition").currentValue).toBeCloseTo(1300.01);
 
-  // Mobile layout: touch joystick + action button, no horizontal scroll.
+  // Mobile layout: all the rooms side by side with today's next step on one screen; the joystick is for walking, so it waits in the village.
+  await expect(page.getByTestId("phone-strip")).toBeVisible();
+  await expect(page.getByTestId("joystick")).toHaveCount(0);
+  await expect(page.getByTestId("switch-place")).toHaveText(/Village/);
+  // The rooms are floors of one tower: the floor buttons ride the lift, a second tap walks in,
+  // and inside a room the switcher hops to the next room or back up to the tower.
+  await expect(page.getByTestId("tower-nav")).toBeVisible();
+  await expect(page.getByTestId("floor-home")).toHaveAttribute("aria-current", "location");
+  await page.getByTestId("floor-bank").click();
+  await expect(page.getByTestId("floor-bank")).toHaveAttribute("aria-current", "location");
+  await page.getByTestId("floor-bank").click();
+  await expect(page.getByTestId("room-switcher")).toContainText("Wealth Bank");
+  await page.getByTestId("room-next").click();
+  await expect(page.getByTestId("room-switcher")).toContainText("Home");
+  await page.getByTestId("room-tower").click();
+  await expect(page.getByTestId("tower-nav")).toBeVisible();
+  await page.getByTestId("switch-place").click();
+  await expect(page.getByTestId("joystick")).toBeVisible();
+  await expect(page.getByTestId("switch-place")).toHaveText(/Rooms/);
+  // The village is shown close up; the map button shows all of it and back.
+  await expect(page.getByTestId("zoom-controls")).toBeVisible();
+  await page.getByTestId("zoom-map").click();
+  await expect(page.getByTestId("zoom-map")).toHaveAttribute("aria-pressed", "true");
+  await page.getByTestId("zoom-in").click();
+  await expect(page.getByTestId("zoom-map")).toHaveAttribute("aria-pressed", "false");
+  const strip = await page.getByTestId("phone-strip").boundingBox();
+  const stick = await page.getByTestId("joystick").boundingBox();
+  expect(strip!.y + strip!.height).toBeLessThanOrEqual(stick!.y + 1);
+  // Touch joystick + action button, no horizontal scroll.
   await expect(page.getByTestId("joystick")).toBeVisible();
   await expect(page.getByTestId("action-button")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -237,7 +280,7 @@ test("keyboard movement, interaction and the home scene", async ({ page }) => {
     data: { scene: "village", x: 512, y: 240, facing: "up" },
   });
   await page.reload();
-  await openVillage(page);
+  await expect(page.locator(`[data-testid="game-canvas"][data-ready="true"] canvas`)).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("focus-prompt")).toContainText("Your Home", { timeout: 10_000 });
   await page.keyboard.press("e");
   await expect(page.getByTestId("focus-prompt")).not.toContainText("Your Home", { timeout: 5000 });
@@ -260,7 +303,7 @@ test("winning all four pillars grows the village, celebrates, and is recorded in
     data: { scene: "village", x: 472, y: 404, facing: "up" },
   });
   await page.reload();
-  await openVillage(page);
+  await expect(page.locator(`[data-testid="game-canvas"][data-ready="true"] canvas`)).toBeVisible({ timeout: 30_000 });
   const canvas = page.getByTestId("game-canvas");
   const s0 = await state(page);
   const wonToday = new Set(s0.today.quests.filter((q: { status: string }) => q.status === "done").map((q: { pillar: string }) => q.pillar));
@@ -276,13 +319,23 @@ test("winning all four pillars grows the village, celebrates, and is recorded in
   await page.keyboard.press("Escape");
   await expect(chest).toBeHidden();
 
+  // The minimap shows you and a quest marker over each building with missions left today.
+  await expect(page.getByTestId("minimap")).toBeVisible();
+  await expect(page.getByTestId("minimap-you")).toBeVisible();
+  for (const pillar of ["mental", "physical", "spiritual", "financial"]) {
+    if (!wonToday.has(pillar)) await expect(page.getByTestId(`minimap-${pillar}`)).toHaveAttribute("data-marker", /^quest(-boss)?$/);
+  }
+
   await page.keyboard.press("q");
   const board = page.getByRole("dialog", { name: "The Daily Four Wins" });
+  let ticked = 0;
   for (const pillar of ["mental", "physical", "spiritual", "financial"]) {
     if (wonToday.has(pillar)) continue;
     const quest = s0.today.quests.find((q: { pillar: string; status: string; autoOnly: boolean }) => q.pillar === pillar && q.status === "open" && !q.autoOnly);
     await board.getByRole("button", { name: `Complete ${quest.title}`, exact: true }).click();
     await expect(board.getByRole("button", { name: `Undo ${quest.title}`, exact: true })).toBeVisible();
+    // Missions ticked back to back build a combo (shown only; nothing extra is awarded).
+    if (++ticked === 2 && wonToday.size + ticked < 4) await expect(page.getByTestId("combo")).toContainText("COMBO x2");
   }
 
   // The celebration only appears once the fourth pillar is won.
@@ -291,10 +344,11 @@ test("winning all four pillars grows the village, celebrates, and is recorded in
   await page.keyboard.press("Escape");
   await expect(canvas).toHaveAttribute("data-decorations", "4");
   await expect(canvas).toHaveAttribute("data-lanterns", "1");
+  for (const pillar of ["mental", "physical", "spiritual", "financial"]) await expect(page.getByTestId(`minimap-${pillar}`)).toHaveAttribute("data-marker", "quest-done");
 
   // Growth is stored, not cosmetic: it survives a reload.
   await page.reload();
-  await openVillage(page);
+  await expect(page.locator(`[data-testid="game-canvas"][data-ready="true"] canvas`)).toBeVisible({ timeout: 30_000 });
   await expect(canvas).toHaveAttribute("data-lanterns", "1");
   const s1 = await state(page);
   expect(s1.campaign.progress).toMatchObject({ fourWinsDays: 1, tier: 1 });
@@ -311,11 +365,13 @@ test("winning all four pillars grows the village, celebrates, and is recorded in
   expect((await state(page)).stats.overall.totalXp).toBe(s1.stats.overall.totalXp);
 
   // The journey timeline records the day and its visual upgrades.
-  await openJournal(page);
   await page.getByTestId("hud-campaign").click();
   const journey = page.getByRole("dialog", { name: "75-Day Journey" });
   await expect(journey.getByTestId("journey-day-number")).toHaveText("Day 1 of 75");
   await expect(journey.getByTestId("journey-fourwins")).toContainText("1 Four Wins day");
+  // Story chapter and each room's next upgrade, counted from days won.
+  await expect(journey.getByTestId("journey-chapters").locator("[aria-current=step]")).toContainText("Awakening");
+  await expect(journey.getByTestId("journey-room-mental")).toContainText("next Reading Lamp in 2 days");
   await expect(journey.getByTestId("journey-day-1")).toHaveAccessibleName("Day 1, Four Wins");
   await expect(journey.getByTestId("journey-changes")).toContainText("Victory lantern #1 lit in the plaza");
   await expect(journey.getByTestId("journey-changes")).toContainText("You evolved into Initiate");
@@ -323,14 +379,14 @@ test("winning all four pillars grows the village, celebrates, and is recorded in
   await expect(journey.getByTestId("before-after")).toBeVisible();
 });
 
-test("Four Wins AI: talk to the NPC, chat, approve a mission, manage memory, check location", async ({ page, context, baseURL }) => {
-  await context.grantPermissions(["geolocation"], { origin: baseURL });
+test("Four Wins AI: talk to the NPC, chat, approve a mission, manage memory, check location", async ({ page, context }) => {
+  await context.grantPermissions(["geolocation"], { origin: "http://localhost:3100" });
   await context.setGeolocation({ latitude: -12.463441, longitude: 130.845642, accuracy: 25 });
   await login(page);
 
   // Seed a past exchange in which the AI suggested a mission (as the server would store it).
   const db = postgres(process.env.E2E_DATABASE_URL ?? `postgres://${process.env.USER}@localhost:5432/fourwins_e2e`, { max: 1 });
-  const [player] = await db`select player_id as id from auth_credentials where username = ${"sabin"}`;
+  const [player] = await db`select id from players limit 1`;
   const [msg] = await db`insert into ai_messages (player_id, role, content) values (${player.id}, 'assistant', 'Earlier: here is a mission idea.') returning id`;
   await db`insert into ai_proposals (player_id, message_id, kind, payload) values (${player.id}, ${msg.id}, 'mission', ${db.json({ pillar: "spiritual", title: "Ten minutes of quiet breathing", xp: 20, reason: "A calm reset." })})`;
   await db.end();
@@ -341,7 +397,7 @@ test("Four Wins AI: talk to the NPC, chat, approve a mission, manage memory, che
     data: { scene: "village", x: 440, y: 270, facing: "up" },
   });
   await page.reload();
-  await openVillage(page);
+  await expect(page.locator(`[data-testid="game-canvas"][data-ready="true"] canvas`)).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("focus-prompt")).toContainText("Four Wins AI", { timeout: 10_000 });
   await page.keyboard.press("e");
   const panel = page.getByRole("dialog", { name: "Four Wins AI" });
@@ -393,8 +449,7 @@ test("Four Wins AI: talk to the NPC, chat, approve a mission, manage memory, che
 
   await page.unroute("**/api/ai/chat");
   await page.reload();
-  await openVillage(page);
-  await openJournal(page);
+  await expect(page.locator(`[data-testid="game-canvas"][data-ready="true"] canvas`)).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: "Four Wins AI", exact: true }).click();
   await panel.getByRole("tab", { name: /Memory/ }).click();
   await expect(panel.getByTestId("ai-memory-list")).toContainText("I prefer workouts before 8am");
@@ -413,10 +468,9 @@ test("Four Wins AI: talk to the NPC, chat, approve a mission, manage memory, che
   await expect(panel.getByTestId("location-check")).toHaveCount(0);
 });
 
-test("journal: attributes, hotbar and a wellbeing check-in that persists", async ({ page }) => {
+test("one-page HUD: attributes, hotbar and a wellbeing check-in that persists", async ({ page }) => {
   await login(page);
   const s = await state(page);
-  await openJournal(page);
   const bar = page.getByTestId("character-bar");
   await expect(bar).toBeVisible();
   await expect(bar.getByRole("button", { name: `Intelligence ${s.stats.missionsDone.mental}`, exact: true })).toBeVisible();
@@ -429,7 +483,6 @@ test("journal: attributes, hotbar and a wellbeing check-in that persists", async
   await expect(chat.getByTestId("ai-brief")).toContainText(`Day ${s.campaign.dayNumber} of your 75-day journey`);
   await chat.getByRole("button", { name: "Close", exact: true }).click();
 
-  await openJournal(page);
   const card = page.getByTestId("wellbeing");
   await expect(card.getByTestId("wellbeing-sleepMinutes")).toHaveText("—");
   await card.getByRole("button", { name: /Check in/ }).click();
@@ -442,16 +495,181 @@ test("journal: attributes, hotbar and a wellbeing check-in that persists", async
   await expect(card.getByTestId("wellbeing-mood")).toHaveText("4/5");
 
   await page.reload();
-  await openVillage(page);
-  await openJournal(page);
+  await expect(page.locator(`[data-testid="game-canvas"][data-ready="true"] canvas`)).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("wellbeing").getByTestId("wellbeing-sleepMinutes")).toHaveText("7.5h");
   const after = await state(page);
   expect(after.stats.overall.totalXp).toBe(s.stats.overall.totalXp);
 });
 
+test("pillar mentors: pick Coach Rafa, see his intro, and the message goes to him", async ({ page }) => {
+  await login(page);
+  let sent: { message: string; mentor?: string } | null = null;
+  await page.route("**/api/ai/chat", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    sent = route.request().postDataJSON();
+    await route.fulfill({
+      json: {
+        ok: true,
+        messages: [
+          { id: crypto.randomUUID(), role: "user", content: sent!.message, createdAt: new Date().toISOString() },
+          { id: crypto.randomUUID(), role: "assistant", content: "PHYSICAL: one 20-minute walk today.", createdAt: new Date().toISOString() },
+        ],
+        proposals: [],
+        status: { configured: true, provider: "anthropic", model: "test", memoryEnabled: true, remainingToday: 149 },
+      },
+    });
+  });
+  await page.getByRole("button", { name: "Four Wins AI", exact: true }).click();
+  const chat = page.getByRole("dialog", { name: "Four Wins AI" });
+  await chat.getByTestId("mentor-picker").getByRole("button", { name: /Rafa/ }).click();
+  const rafa = page.getByRole("dialog", { name: "Coach Rafa" });
+  await expect(rafa.getByTestId("mentor-intro")).toContainText("Physical growth");
+  await rafa.getByRole("button", { name: "Give me a 20-minute home workout." }).click();
+  await expect(rafa.getByTestId("ai-reply")).toContainText("20-minute walk");
+  expect(sent).toMatchObject({ mentor: "rafa", message: "Give me a 20-minute home workout." });
+});
+
+test("weekly review: counts the week from recorded progress and points at the next step", async ({ page }) => {
+  await login(page);
+  await page.getByRole("button", { name: "Weekly review" }).click();
+  await expect(page.getByTestId("weekly-headline")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Days this week" }).getByRole("listitem")).toHaveCount(7);
+  await expect(page.getByTestId("weekly-notes")).not.toBeEmpty();
+  await expect(page.getByTestId("weekly-focus")).toContainText("A small win there is a good place to start");
+  await page.getByRole("button", { name: "Open today's quests" }).click();
+  await expect(page.getByTestId("weekly-headline")).toBeHidden();
+  await expect(page.getByRole("dialog").first()).toBeVisible();
+});
+
+test("study: write a linked note, turn it into flashcards, take the quiz and log it", async ({ page }) => {
+  await login(page);
+  await page.getByRole("button", { name: "Notes & quiz" }).click();
+  await page.getByRole("button", { name: "+ New note" }).click();
+  await page.getByLabel("Title", { exact: true }).fill("Money basics");
+  await page.getByRole("textbox", { name: /^Note Link notes/ }).fill("APR :: Annual percentage rate\nSee [[Habits]] too");
+  await page.getByLabel("Tags (comma separated)").fill("Finance, #money");
+  await page.getByRole("button", { name: "Save note" }).click();
+  await expect(page.getByTestId("note-title")).toHaveText("Money basics");
+  await expect(page.getByTestId("note-text")).toContainText("See Habits too");
+  await expect(page.getByTestId("note-cards")).toContainText("This note has 1 flashcard");
+  await page.getByRole("button", { name: "Add 1 to my quiz" }).click();
+  await expect(page.getByTestId("note-cards")).toContainText("1 already added");
+
+  await page.getByRole("button", { name: "← All notes" }).click();
+  await page.getByLabel("Search notes").fill("percentage");
+  await expect(page.getByTestId("note-list").getByRole("listitem")).toHaveCount(1);
+  await page.getByLabel("Search notes").fill("nothing like this");
+  await expect(page.getByTestId("note-list")).toHaveCount(0);
+
+  await page.getByRole("tab", { name: /Quiz/ }).click();
+  await expect(page.getByTestId("quiz-due-today")).toHaveText("1");
+  await page.getByTestId("quiz-start").click();
+  await expect(page.getByTestId("quiz-front")).toHaveText("APR");
+  await page.getByRole("button", { name: "Show answer" }).click();
+  await expect(page.getByTestId("quiz-back")).toHaveText("Annual percentage rate");
+  await page.getByRole("button", { name: "I knew it" }).click();
+  await expect(page.getByTestId("quiz-done")).toContainText("1/1 correct");
+  await page.getByRole("button", { name: "Log this as learning" }).click();
+  await expect(page.getByRole("button", { name: /Logged as learning/ })).toBeVisible();
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByTestId("quiz-due-today")).toHaveText("0");
+  await expect(page.getByTestId("quiz-start")).toBeDisabled();
+
+  // It all persists on the server.
+  const res = await page.request.get("/api/notes");
+  const data = await res.json();
+  expect(data.notes[0]).toMatchObject({ title: "Money basics", tags: ["finance", "money"] });
+  expect(data.cards[0]).toMatchObject({ front: "APR", box: 1 });
+});
+
+test("the four pillar buildings open as interiors you can walk around in", async ({ page }) => {
+  await login(page);
+  const origin = new URL(page.url()).origin;
+  const buildings = [
+    { name: "Mind Temple", scene: "temple", x: 208, y: 234 },
+    { name: "Strength Arena", scene: "arena", x: 816, y: 234 },
+    { name: "Spirit Sanctuary", scene: "sanctuary", x: 208, y: 554 },
+    { name: "Wealth Kingdom Bank", scene: "bank", x: 800, y: 554 },
+  ];
+  for (const b of buildings) {
+    // Stand just below the door, in the village.
+    await page.request.post("/api/player/position", { headers: { origin }, data: { scene: "village", x: b.x, y: b.y + 8, facing: "up" } });
+    await page.reload();
+    await worldReady(page);
+    await expect(page.getByTestId("focus-prompt")).toContainText(b.name, { timeout: 10_000 });
+    await page.keyboard.press("e");
+    await expect(page.getByTestId("focus-prompt").filter({ hasText: b.name })).toHaveCount(0, { timeout: 5000 });
+    // Walking inside saves the position in the new scene.
+    await page.keyboard.down("ArrowUp");
+    let scene = "village";
+    for (let i = 0; i < 30 && scene !== b.scene; i++) {
+      await page.waitForTimeout(1000);
+      scene = (await state(page)).player.position.scene;
+    }
+    await page.keyboard.up("ArrowUp");
+    expect(scene, b.name).toBe(b.scene);
+  }
+});
+
+test("room stations: the shrine's prayer timer and sacred reading, and the research desk, complete real missions", async ({ page }) => {
+  await login(page);
+  const origin = new URL(page.url()).origin;
+  const before = await state(page);
+  const meditate = before.today.quests.find((q: { title: string }) => q.title === "Meditate for 10 minutes");
+  // Earlier tests may have won it already; start from an open mission.
+  if (meditate.status === "done") await page.request.post("/api/quests/undo", { headers: { origin }, data: { dailyQuestId: meditate.id } });
+  // A prayer session that has already run its course (the timer lives in this browser only).
+  await page.evaluate((id) => localStorage.setItem("fw-station-session", JSON.stringify({ pillar: "spiritual", questId: id, minutes: 5, endsAt: Date.now() - 1000 })), meditate.id);
+
+  // Stand at the shrine in the Spirit Sanctuary and use it.
+  await page.request.post("/api/player/position", { headers: { origin }, data: { scene: "sanctuary", x: 189, y: 120, facing: "up" } });
+  await page.reload();
+  await worldReady(page);
+  await expect(page.getByTestId("focus-prompt")).toContainText("Shrine", { timeout: 10_000 });
+  await page.keyboard.press("e");
+  await expect(page.getByRole("heading", { name: "Shrine" })).toBeVisible();
+  await expect(page.getByTestId("station-timer")).toContainText("Session complete");
+  await page.getByTestId("station-mark-done").click();
+  await expect(page.getByTestId("station-setup")).toBeVisible();
+  expect((await state(page)).today.quests.find((q: { id: string }) => q.id === meditate.id).status).toBe("done");
+
+  // Sacred reading is saved as today's reflection, which completes "Evening reflection".
+  await page.getByRole("tab", { name: "Reading" }).click();
+  const reading = page.getByTestId("sacred-reading");
+  await reading.getByLabel("Chapter").fill("2");
+  await reading.getByLabel("Verse").fill("47");
+  await reading.getByLabel("What does it say to me today?").fill("Do the work and let go of the result.");
+  await reading.getByRole("button", { name: /Save reading/ }).click();
+  await expect(reading.getByLabel("Verse")).toHaveValue("48");
+  const after = await state(page);
+  expect(after.today.journal.map((j: { body: string }) => j.body)).toContain("Bhagavad Gita 2.47: Do the work and let go of the result.");
+  expect(after.today.quests.find((q: { title: string }) => q.title === "Evening reflection").status).toBe("done");
+  await page.keyboard.press("Escape");
+
+  // The research desk in the Mind Temple opens a focus session for a Mental mission.
+  await page.request.post("/api/player/position", { headers: { origin }, data: { scene: "temple", x: 173, y: 178, facing: "up" } });
+  await page.reload();
+  await worldReady(page);
+  await expect(page.getByTestId("focus-prompt")).toContainText("Research Desk", { timeout: 10_000 });
+  await page.keyboard.press("e");
+  await expect(page.getByRole("heading", { name: "Research Desk" })).toBeVisible();
+  await page.getByTestId("station-start").click();
+  await expect(page.getByTestId("station-timer")).toContainText(/Focus · 50 min/);
+  await page.getByTestId("station-stop").click();
+  await expect(page.getByTestId("station-setup")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // A room upgrade that isn't built yet stands as a ghost and says how many days are left.
+  await page.request.post("/api/player/position", { headers: { origin }, data: { scene: "temple", x: 198, y: 154, facing: "up" } });
+  await page.reload();
+  await worldReady(page);
+  await expect(page.getByTestId("focus-prompt")).toContainText("Coding Station", { timeout: 10_000 });
+  await page.keyboard.press("e");
+  await expect(page.getByText(/Win Mental on \d+ more days? \(14 in all\) and the Coding Station appears here/)).toBeVisible();
+});
+
 test("logout ends the session on the server", async ({ page }) => {
   await login(page);
-  await openJournal(page);
   await page.getByRole("button", { name: "Settings" }).click();
   await page.getByRole("button", { name: "Log out" }).click();
   await page.waitForURL(/\/login$/);

@@ -18,7 +18,17 @@ export type PanelId =
   | "settings"
   | "guide"
   | "journey"
+  | "weekly"
+  | "study"
+  | "focus"
+  | "altar"
   | "ai";
+
+/** Every explorable scene: the village and the isometric interiors you can walk into. */
+export const INTERIOR_SCENES = ["home", "temple", "arena", "sanctuary", "bank"] as const;
+export type InteriorScene = (typeof INTERIOR_SCENES)[number];
+export type SceneName = "village" | InteriorScene;
+export const isSceneName = (v: unknown): v is SceneName => v === "village" || (INTERIOR_SCENES as readonly unknown[]).includes(v);
 
 export interface Focus {
   id: string;
@@ -30,6 +40,8 @@ export interface Dialog {
   speaker: string;
   lines: string[];
   action?: { label: string; panel: PanelId };
+  /** Opens the AI chat with this pillar mentor. */
+  ask?: { label: string; mentor: "iris" | "rafa" | "hana" | "otto" };
 }
 
 type Events = {
@@ -38,12 +50,24 @@ type Events = {
   events: [GameEvent[]];
   "ui-blocking": [boolean];
   interact: [];
+  /** Zoom the world: buttons in the HUD. */
+  zoom: ["in" | "out" | "map"];
+  /** The world's zoom changed (for the zoom buttons). */
+  zoomed: [{ map: boolean; canZoomIn: boolean; canZoomOut: boolean }];
+  /** Go straight to a place: the tower (rooms overview), the village or one of the rooms. */
+  go: [SceneName | "rooms"];
+  /** Tower floor buttons: ride the lift to a floor. */
+  "rooms-goto": [InteriorScene | "village"];
   // Phaser → React
   "open-panel": [PanelId];
   focus: [Focus | null];
   dialog: [Dialog];
-  position: [{ scene: "village" | "home"; x: number; y: number; facing: "up" | "down" | "left" | "right" }];
-  scene: ["village" | "home"];
+  position: [{ scene: SceneName; x: number; y: number; facing: "up" | "down" | "left" | "right" }];
+  scene: [SceneName | "rooms"];
+  /** The tower floor now in the middle of the view (for the floor buttons). */
+  "rooms-focus": [InteriorScene | "village"];
+  /** Where the character is right now, a few times a second while moving (for the minimap). */
+  where: [{ scene: SceneName; x: number; y: number }];
   ready: [];
   /** Visible growth currently in the world (decorations, lanterns, building stages). */
   world: [{ decorations: number; lanterns: number; stages: Record<string, number> }];

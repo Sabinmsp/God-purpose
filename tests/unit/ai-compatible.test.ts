@@ -168,3 +168,10 @@ describe("backup AI when the main one is busy", () => {
     expect(getAiProvider()).toMatchObject({ name: "openrouter", model: "some/free-model" });
   });
 });
+
+describe("open_panels from open-weight models", () => {
+  it("keeps real screen ids and drops the rest", () => {
+    const r = readCompatibleReply(JSON.stringify({ reply: "Go quiz.", open_panels: ["study", "bogus", 3] }));
+    expect(r?.open_panels).toEqual(["study"]);
+  });
+});

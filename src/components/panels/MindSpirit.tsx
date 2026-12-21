@@ -23,7 +23,7 @@ function Entries({ kind }: { kind: JournalEntryView["kind"] }) {
   );
 }
 
-export function JournalBox({ kind, label, placeholder, cta, onSaved }: { kind: JournalEntryView["kind"]; label: string; placeholder: string; cta: string; onSaved?: () => void }) {
+export function JournalBox({ kind, label, placeholder, cta }: { kind: JournalEntryView["kind"]; label: string; placeholder: string; cta: string }) {
   const { act } = useGame();
   const { busy, run } = useBusy();
   const [text, setText] = useState("");
@@ -32,10 +32,7 @@ export function JournalBox({ kind, label, placeholder, cta, onSaved }: { kind: J
       onSubmit={(e) => {
         e.preventDefault();
         void run(async () => {
-          if (await act("/api/journal", { kind, body: text.trim() })) {
-            setText("");
-            onSaved?.();
-          }
+          if (await act("/api/journal", { kind, body: text.trim() })) setText("");
         });
       }}
     >

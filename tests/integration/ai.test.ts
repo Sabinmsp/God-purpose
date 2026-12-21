@@ -41,6 +41,74 @@ afterAll(closeDb);
 
 const chat = (message: string, c = cookie, extra: Record<string, unknown> = {}) => postChat(apiRequest("/api/ai/chat", { cookie: c, body: { message, ...extra } }));
 
+describe("/weekly-report", () => {
+  it("sends the full weekly request and the 7-day review, but stores only the command", async () => {
+    const res = await chat("/weekly-report");
+    expect(res.status).toBe(200);
+    expect(provider.calls[0].message).toContain("weekly report");
+    expect(provider.calls[0].context).toContain("Last 7 days (weekly review");
+    const stored = (await (await getChat(apiRequest("/api/ai/chat", { cookie }))).json()).messages;
+    expect(stored.find((m: { role: string }) => m.role === "user").content).toBe("/weekly-report");
+  });
+});
+
+describe("guiding the player around the app", () => {
+  it("tells the AI about study cards that are due and returns only real screens as buttons", async () => {
+    provider.next = {
+      reply: "Your cards are due — a quick quiz will help.",
+      proposed_missions: [],
+      proposed_memories: [],
+      open_panels: ["study", "study", "not-a-screen" as never, "weekly", "goals", "settings"],
+    };
+    const res = await chat("What should I do next?");
+    const body = await res.json();
+    expect(provider.calls[0].context).toContain("Study (notes & quiz): 0 notes, 0 flashcards, 0 due for review today.");
+    expect(provider.calls[0].system).toContain("study: Notes & quiz");
+    expect(body.panels).toEqual(["study", "weekly", "goals"]);
+  });
+});
+
+describe("pillar mentors", () => {
+  it("keeps a separate conversation per mentor, with that mentor's persona", async () => {
+    await chat("hello guide");
+    const res = await chat("plan my week", cookie, { mentor: "rafa" });
+    expect(res.status).toBe(200);
+    const rafa = provider.calls[1];
+    expect(rafa.system).toContain("Coach Rafa");
+    expect(rafa.system).toContain("Your pillar is Physical");
+    expect(rafa.history).toHaveLength(0);
+    const guide = provider.calls[0];
+    expect(guide.system).not.toContain("Coach Rafa");
+
+    const list = async (m: string) => (await (await getChat(apiRequest(`/api/ai/chat?mentor=${m}`, { cookie }))).json()).messages.map((x: { content: string }) => x.content);
+    expect(await list("rafa")).toEqual(["plan my week", "Hello!"]);
+    expect(await list("guide")).toEqual(["hello guide", "Hello!"]);
+    expect(await list("iris")).toEqual([]);
+
+    // Clearing one mentor leaves the others alone.
+    await clearChatRoute(apiRequest("/api/ai/chat?mentor=rafa", { cookie, method: "DELETE" }));
+    expect(await list("rafa")).toEqual([]);
+    expect(await list("guide")).toHaveLength(2);
+  });
+
+  it("only lets a mentor suggest missions in its own pillar", async () => {
+    provider.next = {
+      reply: "Here you go.",
+      proposed_missions: [
+        { pillar: "physical", title: "Walk for 20 minutes", xp: 30, reason: "Movement helps." },
+        { pillar: "financial", title: "Open a savings account", xp: 30, reason: "Not my lane." },
+      ],
+      proposed_memories: [],
+    };
+    const body = await (await chat("what now?", cookie, { mentor: "rafa" })).json();
+    expect(body.proposals.map((p: { payload: { title: string } }) => p.payload.title)).toEqual(["Walk for 20 minutes"]);
+  });
+
+  it("rejects an unknown mentor", async () => {
+    expect((await chat("hi", cookie, { mentor: "zed" })).status).toBe(400);
+  });
+});
+
 describe("authentication and validation", () => {
   it("requires a session for every AI endpoint", async () => {
     expect((await postChat(apiRequest("/api/ai/chat", { body: { message: "hi" } }))).status).toBe(401);

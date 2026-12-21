@@ -6,10 +6,13 @@ import { DECORATION_NAMES, EVOLUTION } from "@/lib/shared/campaign";
 import { PILLAR_META } from "@/lib/shared/pillars";
 import type { GameEvent, GameState, MutationResult } from "@/lib/shared/types";
 import { UNLOCKS_BY_KEY } from "@/lib/shared/unlocks";
-import { play, setMusicEnabled, setMuted } from "@/game/audio";
+import { play, playCombo, setMusicEnabled, setMuted } from "@/game/audio";
 import { bridge, type Dialog, type PanelId } from "@/game/bridge";
 import { ApiError, api } from "./api";
 import { getView } from "./view";
+import { BOSSES } from "@/lib/shared/boss";
+import { haptic, HAPTICS } from "./haptics";
+import { nextCombo, type Combo } from "./combo";
 
 export interface Toast {
   id: number;
@@ -38,8 +41,13 @@ interface Store {
   applyResult: (res: Pick<MutationResult, "state" | "events">) => GameEvent[];
   /** Set for a few seconds after a complete Four Wins day. */
   celebration: { day: number; total: number } | null;
+  /** Set for a moment when missions are ticked back to back (2 or more). */
+  combo: { count: number; key: number } | null;
   /** Set for a few seconds after an overall level-up (not shown during a Four Wins celebration). */
   levelUp: { level: number } | null;
+  /** The daily title screen covers the game, so movement pauses while it is open. */
+  titleOpen: boolean;
+  setTitleOpen: (open: boolean) => void;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -106,6 +114,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [celebration, setCelebration] = useState<{ day: number; total: number } | null>(null);
   const [levelUp, setLevelUp] = useState<{ level: number } | null>(null);
+  const [titleOpen, setTitleOpen] = useState(false);
+  const [combo, setCombo] = useState<{ count: number; key: number } | null>(null);
+  const comboRef = useRef<Combo | null>(null);
   const stateRef = useRef<GameState | null>(null);
 
   const toast = useCallback((t: Omit<Toast, "id">) => {
@@ -154,7 +165,18 @@ export function GameProvider({ children }: { children: ReactNode }) {
   /** Applies a server result: new state, then toasts, sounds and world effects for its events. */
   const applyResult = useCallback(
     (res: Pick<MutationResult, "state" | "events">) => {
+      const before = stateRef.current?.boss;
       apply(res.state);
+      // The win that beats this week's boss gets its own moment (worked out from recorded wins, like everything else).
+      const boss = res.state.boss;
+      if (before && boss && before.weekStart === boss.weekStart && !before.beaten && boss.beaten) {
+        const b = BOSSES[boss.pillar];
+        setTimeout(() => {
+          toast({ kind: "unlock", title: `Boss beaten: ${boss.name}`, detail: `${b.defeat} The ${b.trophy} is now on your shelf at home.`, color: PILLAR_META[boss.pillar].color });
+          play("fanfare");
+          haptic(HAPTICS.boss);
+        }, 600);
+      }
       const events = res.events ?? [];
       if (events.length) {
         bridge.emit("events", events);
@@ -170,6 +192,20 @@ export function GameProvider({ children }: { children: ReactNode }) {
           setTimeout(() => setLevelUp(null), 3800);
           play("levelup");
         };
+        // Missions ticked back to back build a combo (counted from real completions, never rewarded).
+        const done = events.filter((e) => e.type === "action").length;
+        if (done) {
+          const c = nextCombo(comboRef.current, done, Date.now());
+          comboRef.current = c;
+          if (c.count >= 2) {
+            const key = c.at;
+            setCombo({ count: c.count, key });
+            setTimeout(() => setCombo((cur) => (cur?.key === key ? null : cur)), 2200);
+            if (!fourWins) setTimeout(() => playCombo(c.count), 380);
+          }
+        }
+        // A small buzz for every recorded win, a bigger one for a pillar won or a Four Wins day.
+        haptic(fourWins ? HAPTICS.fourWins : events.some((e) => e.type === "decoration") ? HAPTICS.win : events.some((e) => e.type === "xp") ? HAPTICS.tick : 0);
         if (fourWins) {
           setCelebration({ day: fourWins.day, total: fourWins.total });
           setTimeout(() => setCelebration(null), 5200);
@@ -232,9 +268,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
   // What else is covering the game, so closing the welcome screen can unpause it at once.
   const otherCovers = useRef(false);
   useEffect(() => {
-    otherCovers.current = Boolean(panel || dialog || locked);
+    otherCovers.current = Boolean(panel || dialog || locked || titleOpen);
     bridge.emit("ui-blocking", Boolean(otherCovers.current || state?.welcome));
-  }, [panel, dialog, locked, state?.welcome]);
+  }, [panel, dialog, locked, state?.welcome, titleOpen]);
 
   const value = useMemo<Store>(
     () => ({
@@ -252,7 +288,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
       toast,
       dismissToast,
       celebration,
+      combo,
       levelUp,
+      titleOpen,
+      setTitleOpen,
       applyResult,
       dismissWelcome: () => {
         if (stateRef.current) apply({ ...stateRef.current, welcome: null });
@@ -261,7 +300,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         void api("/api/welcome/ack", { body: {} }).catch(() => {});
       },
     }),
-    [state, loading, locked, panel, dialog, toasts, celebration, levelUp, openPanel, act, refresh, toast, dismissToast, apply, applyResult],
+    [state, loading, locked, panel, dialog, toasts, celebration, combo, levelUp, titleOpen, openPanel, act, refresh, toast, dismissToast, apply, applyResult],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -1,6 +1,11 @@
 import "server-only";
 import {
   AI_LIMITS,
+  APP_PANEL_IDS,
+  MENTORS_BY_ID,
+  type MentorId,
+  type AppPanelId,
+  SLASH_COMMANDS,
   type AiMemoryView,
   type AiMessageView,
   type AiProposalView,
@@ -14,13 +19,14 @@ import { ALLOWED_QUEST_XP } from "@/lib/shared/progression";
 import type { GameEvent } from "@/lib/shared/types";
 import { addDays } from "@/lib/shared/time";
 import { RECORD_DAYS, buildAiContext } from "../ai/context";
-import { SYSTEM_PROMPT } from "../ai/prompt";
+import { SYSTEM_PROMPT, mentorPrompt } from "../ai/prompt";
 import { AiError, configuredProviderName, getAiProvider, type AiTurn } from "../ai/provider";
 import type { Q } from "../db";
 import { AppError, conflict, notFound } from "../errors";
 import { getPlayer, settingsOf } from "./player";
 import { mutate, type Ctx } from "./progress";
 import { insertQuestDef } from "./quests";
+import { listCards, listNotes } from "./notes";
 import { buildState } from "./state";
 
 const MAX_MEMORIES = 100;
@@ -35,10 +41,11 @@ export async function listMemories(q: Q, playerId: string): Promise<AiMemoryView
   return rows.map((r) => ({ id: r.id, category: r.category, content: r.content, source: r.source, updatedAt: r.updated_at.toISOString() }));
 }
 
-export async function listMessages(q: Q, playerId: string, limit = 60): Promise<AiMessageView[]> {
+/** One conversation: a mentor's, or (null) the all-round companion's. */
+export async function listMessages(q: Q, playerId: string, limit = 60, mentor: MentorId | null = null): Promise<AiMessageView[]> {
   const rows = await q<{ id: string; role: "user" | "assistant"; content: string; created_at: Date }[]>`
     select id, role, content, created_at from (
-      select * from ai_messages where player_id = ${playerId} order by created_at desc, role asc limit ${limit}
+      select * from ai_messages where player_id = ${playerId} and mentor is not distinct from ${mentor} order by created_at desc, role asc limit ${limit}
     ) m order by created_at asc, role desc
   `;
   return rows.map((r) => ({ id: r.id, role: r.role, content: r.content, createdAt: r.created_at.toISOString() }));
@@ -85,16 +92,23 @@ function snapXp(xp: number): number {
   return ALLOWED_QUEST_XP.reduce((best, v) => (Math.abs(v - xp) < Math.abs(best - xp) ? v : best), ALLOWED_QUEST_XP[0]);
 }
 
+/** Navigation suggestions: known screens only, no repeats, a few at most. */
+export function sanitizePanels(panels: readonly string[] | undefined): AppPanelId[] {
+  const known = new Set<string>(APP_PANEL_IDS);
+  return [...new Set((panels ?? []).filter((p) => known.has(p)))].slice(0, AI_LIMITS.maxPanelLinks) as AppPanelId[];
+}
+
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
 
 /**
  * The AI's suggestions are untrusted: clamp and validate every field and drop
  * duplicates. They are stored as *pending* proposals — never applied.
  */
-export function sanitizeProposals(reply: AiReply, existingQuestTitles: string[], existingMemories: string[], memoryEnabled: boolean) {
+export function sanitizeProposals(reply: AiReply, existingQuestTitles: string[], existingMemories: string[], memoryEnabled: boolean, onlyPillar?: string) {
   const seen = new Set(existingQuestTitles.map(norm));
   const missions: MissionProposal[] = [];
   for (const m of reply.proposed_missions ?? []) {
+    if (onlyPillar && m.pillar !== onlyPillar) continue;
     const title = m.title.trim().slice(0, 80);
     if (title.length < 2 || seen.has(norm(title))) continue;
     seen.add(norm(title));
@@ -115,7 +129,24 @@ export function sanitizeProposals(reply: AiReply, existingQuestTitles: string[],
   return { missions, memories };
 }
 
-export async function sendChat(ctx: Ctx, input: { message: string; location?: { lat: number; lon: number } | null }) {
+/** Everything the AI is allowed to know this turn, from stored records only. */
+export async function gatherContext(ctx: Ctx) {
+  const state = await buildState(ctx);
+  const memoryEnabled = state.player.settings.aiMemory;
+  const memories = memoryEnabled ? await listMemories(ctx.sql, ctx.playerId) : null;
+  const restDates = (
+    await ctx.sql<{ local_date: string }[]>`
+      select distinct local_date from rest_days
+      where player_id = ${ctx.playerId} and scope = 'all' and local_date between ${addDays(state.now.date, -(RECORD_DAYS - 1))} and ${state.now.date}
+    `
+  ).map((r) => r.local_date);
+  const [notes, cards] = await Promise.all([listNotes(ctx.sql, ctx.playerId), listCards(ctx.sql, ctx.playerId)]);
+  const study = { notes: notes.length, cards: cards.length, due: cards.filter((c) => c.dueOn <= state.now.date).length };
+  return { state, memories, memoryEnabled, restDates, study };
+}
+
+export async function sendChat(ctx: Ctx, input: { message: string; location?: { lat: number; lon: number } | null; mentor?: MentorId | null }) {
+  const mentor = input.mentor ?? null;
   const provider = getAiProvider();
   if (!provider) {
     throw new AppError(503, "Four Wins AI isn't connected yet. Add an AI key to the server configuration to turn it on.", "AI_NOT_CONFIGURED");
@@ -127,28 +158,21 @@ export async function sendChat(ctx: Ctx, input: { message: string; location?: { 
     throw new AppError(429, "You've sent a lot of messages — give Four Wins AI a few minutes to rest.", "AI_RATE_LIMITED");
   }
 
-  const state = await buildState(ctx);
-  const memoryEnabled = state.player.settings.aiMemory;
-  const memories = memoryEnabled ? await listMemories(ctx.sql, ctx.playerId) : null;
-  const restDates = (
-    await ctx.sql<{ local_date: string }[]>`
-      select distinct local_date from rest_days
-      where player_id = ${ctx.playerId} and scope = 'all' and local_date between ${addDays(state.now.date, -(RECORD_DAYS - 1))} and ${state.now.date}
-    `
-  ).map((r) => r.local_date);
-  const recent = await listMessages(ctx.sql, ctx.playerId, AI_LIMITS.historyTurns);
+  const { state, memories, memoryEnabled, restDates, study } = await gatherContext(ctx);
+  const recent = await listMessages(ctx.sql, ctx.playerId, AI_LIMITS.historyTurns, mentor);
   const firstUser = recent.findIndex((m) => m.role === "user");
   const history: AiTurn[] = (firstUser >= 0 ? recent.slice(firstUser) : []).map((m) => ({ role: m.role, content: m.content }));
   // Coordinates are rounded to ~1 km and used for this one request only; they are never stored.
   const location = input.location ? { lat: Math.round(input.location.lat * 100) / 100, lon: Math.round(input.location.lon * 100) / 100 } : null;
 
+
   let reply: AiReply;
   try {
     reply = await provider.reply({
-      system: SYSTEM_PROMPT,
+      system: mentor ? SYSTEM_PROMPT + mentorPrompt(mentor) : SYSTEM_PROMPT,
       history,
-      context: buildAiContext(state, { memories, location, restDates }),
-      message: input.message,
+      context: buildAiContext(state, { memories, location, restDates, study }),
+      message: SLASH_COMMANDS[input.message.trim().toLowerCase()] ?? input.message,
     });
   } catch (err) {
     await ctx.sql`insert into ai_requests (player_id, ok, created_at) values (${ctx.playerId}, false, ${ctx.now})`;
@@ -157,17 +181,18 @@ export async function sendChat(ctx: Ctx, input: { message: string; location?: { 
   }
 
   const questTitles = [...state.today.quests.map((q) => q.title), ...state.questLibrary.map((q) => q.title)];
-  const { missions, memories: memoryProposals } = sanitizeProposals(reply, questTitles, (memories ?? []).map((m) => m.content), memoryEnabled);
+  const { missions, memories: memoryProposals } = sanitizeProposals(reply, questTitles, (memories ?? []).map((m) => m.content), memoryEnabled, mentor ? MENTORS_BY_ID[mentor].pillar : undefined);
+  const panels = sanitizePanels(reply.open_panels);
   const text = reply.reply.trim().slice(0, 11000) || "I couldn't put an answer together — could you ask that another way?";
 
   return ctx.sql.begin(async (tx) => {
     // Assistant timestamp is 1 ms later so ordering is stable.
     const [user] = await tx<{ id: string }[]>`
-      insert into ai_messages (player_id, role, content, created_at) values (${ctx.playerId}, 'user', ${input.message}, ${ctx.now}) returning id
+      insert into ai_messages (player_id, role, content, created_at, mentor) values (${ctx.playerId}, 'user', ${input.message}, ${ctx.now}, ${mentor}) returning id
     `;
     const [assistant] = await tx<{ id: string }[]>`
-      insert into ai_messages (player_id, role, content, created_at)
-      values (${ctx.playerId}, 'assistant', ${text}, ${new Date(ctx.now.getTime() + 1)}) returning id
+      insert into ai_messages (player_id, role, content, created_at, mentor)
+      values (${ctx.playerId}, 'assistant', ${text}, ${new Date(ctx.now.getTime() + 1)}, ${mentor}) returning id
     `;
     const proposals: AiProposalView[] = [];
     for (const [kind, list] of [
@@ -189,15 +214,27 @@ export async function sendChat(ctx: Ctx, input: { message: string; location?: { 
         { id: assistant.id, role: "assistant" as const, content: text, createdAt: new Date(ctx.now.getTime() + 1).toISOString() },
       ],
       proposals,
+      panels,
     };
   });
 }
 
-/** Deletes the conversation (and any undecided suggestions). Memories are kept. */
-export async function clearChat(ctx: Ctx) {
+/**
+ * Deletes a conversation (and its suggestions): one mentor's, the companion's
+ * (`null`), or with "all" every conversation. Memories are kept.
+ */
+export async function clearChat(ctx: Ctx, scope: MentorId | null | "all" = "all") {
   await ctx.sql.begin(async (tx) => {
-    await tx`delete from ai_proposals where player_id = ${ctx.playerId}`;
-    await tx`delete from ai_messages where player_id = ${ctx.playerId}`;
+    if (scope === "all") {
+      await tx`delete from ai_proposals where player_id = ${ctx.playerId}`;
+      await tx`delete from ai_messages where player_id = ${ctx.playerId}`;
+      return;
+    }
+    await tx`
+      delete from ai_proposals where player_id = ${ctx.playerId}
+        and message_id in (select id from ai_messages where player_id = ${ctx.playerId} and mentor is not distinct from ${scope})
+    `;
+    await tx`delete from ai_messages where player_id = ${ctx.playerId} and mentor is not distinct from ${scope}`;
   });
 }
 

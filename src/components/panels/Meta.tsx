@@ -12,6 +12,9 @@ import { Bar, Field, Portrait, Section, Sheet, Tabs, useBusy } from "../ui";
 import { GoalCard, GoalEditor } from "./common";
 import { RemindersSection } from "../Reminders";
 import { TwoFactorSection } from "./TwoFactor";
+import { ConnectClaudeSection } from "./ConnectClaude";
+import { PillarIcon } from "@/components/PixelIcon";
+import { haptic, hapticsOn, HAPTICS, setHaptics } from "@/client/haptics";
 
 const SLOT_LABEL: Record<EquipSlot, string> = { outfit: "Outfit", hat: "Headwear", aura: "Aura", companion: "Companion" };
 
@@ -42,7 +45,7 @@ export function ProfilePanel({ onClose }: { onClose: () => void }) {
           <div key={p} className="px-card p-2">
             <div className="flex justify-between">
               <span className="font-pixel text-sm" style={{ color: PILLAR_META[p].color }}>
-                {PILLAR_META[p].icon} {PILLAR_META[p].name}
+                <PillarIcon p={p} /> {PILLAR_META[p].name}
               </span>
               <span className="font-pixel text-sm">Lv {s.stats.pillars[p].level}</span>
             </div>
@@ -185,7 +188,7 @@ export function GoalsPanel({ onClose }: { onClose: () => void }) {
         PILLARS.map((p) => (
           <Section
             key={p}
-            title={`${PILLAR_META[p].icon} ${PILLAR_META[p].name}`}
+            title={<><PillarIcon p={p} /> {PILLAR_META[p].name}</>}
             right={
               <button className="px-ghost text-xs" onClick={() => setAdding(adding === p ? null : p)}>
                 + Goal
@@ -228,6 +231,26 @@ export function AchievementsPanel({ onClose }: { onClose: () => void }) {
         })}
       </ul>
     </Sheet>
+  );
+}
+
+/** Phones only, and per device: a short buzz when a win is recorded. */
+function VibrationToggle() {
+  const [on, setOn] = useState(hapticsOn);
+  if (typeof navigator === "undefined" || !("vibrate" in navigator)) return null;
+  return (
+    <button
+      className="px-btn secondary w-full !justify-start"
+      aria-pressed={on}
+      onClick={() => {
+        setHaptics(!on);
+        setOn(!on);
+        if (!on) haptic(HAPTICS.win);
+      }}
+      data-testid="vibration-toggle"
+    >
+      {on ? "📳 Vibration on this phone: on" : "📳 Vibration on this phone: off"}
+    </button>
   );
 }
 
@@ -284,6 +307,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
               {label}
             </button>
           ))}
+          <VibrationToggle />
           <button
             className="px-btn secondary w-full !justify-start"
             disabled={busy}
@@ -358,6 +382,9 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
         </form>
         <TwoFactorSection />
       </Section>
+      <Section title="Connect Claude">
+        <ConnectClaudeSection />
+      </Section>
       <Section title="Your data">
         <p className="mb-2 text-sm text-cream-dim">Download a full JSON backup of your quests, XP, workouts, measurements, journal, money and goals.</p>
         <a className="px-btn secondary w-full" href="/api/export" download>
@@ -391,7 +418,7 @@ export function GuidePanel({ onClose }: { onClose: () => void }) {
   const { busy, run } = useBusy();
   const [answer, setAnswer] = useState<{ title: string; lines: string[]; basis: string } | null>(null);
   return (
-    <Sheet title="The Guide" subtitle="Answers from your own records" icon="🧙" onClose={onClose}>
+    <Sheet title="The Guide" subtitle="Answers from your own records" icon="🤖" onClose={onClose}>
       <p className="mb-4 text-sm text-cream-dim">
         The Guide reads only what you&apos;ve logged — quests, workouts, vaults and journal — and never invents progress. It works without any AI subscription.
       </p>

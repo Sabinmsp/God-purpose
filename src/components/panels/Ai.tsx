@@ -3,10 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api } from "@/client/api";
 import { useGame, useGameState } from "@/client/store";
+import { takeMentor } from "@/client/mentor";
 import { aiBot } from "@/game/art/companion";
 import { play } from "@/game/audio";
 import {
   AI_LIMITS,
+  APP_PANELS,
+  MENTORS,
+  MENTORS_BY_ID,
   COACH_PRESETS,
   MEMORY_CATEGORIES,
   MEMORY_LABELS,
@@ -16,6 +20,8 @@ import {
   type AiMessageView,
   type AiProposalView,
   type AiStatus,
+  type AppPanelId,
+  type MentorId,
   type MemoryCategory,
 } from "@/lib/shared/ai";
 import { getLocation, setLocation, useLocation } from "@/client/location";
@@ -27,6 +33,7 @@ import { localDate } from "@/lib/shared/time";
 import type { GameEvent, GameState } from "@/lib/shared/types";
 import { Empty, Field, Section, Sheet, Tabs, useBusy } from "../ui";
 import { PixelArt } from "./common";
+import { PillarIcon, PixelIcon } from "@/components/PixelIcon";
 
 const drawBot = () => aiBot(0);
 
@@ -129,7 +136,7 @@ function ProposalCard({ p, onDecide }: { p: AiProposalView; onDecide: (p: AiProp
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <div className="font-pixel text-[11px]" style={{ color: m.color }}>
-              {m.icon} SUGGESTED {m.name.toUpperCase()} MISSION
+              <PillarIcon p={p.payload.pillar} size={14} /> SUGGESTED {m.name.toUpperCase()} MISSION
             </div>
             <div className="leading-tight">{p.payload.title}</div>
             {p.payload.reason && <div className="mt-0.5 text-xs text-cream-faint">{p.payload.reason}</div>}
@@ -179,10 +186,14 @@ function ProposalCard({ p, onDecide }: { p: AiProposalView; onDecide: (p: AiProp
 function Message({
   m,
   proposals,
+  jumps = [],
+  onOpen,
   onDecide,
 }: {
   m: AiMessageView;
   proposals: AiProposalView[];
+  jumps?: AppPanelId[];
+  onOpen?: (id: AppPanelId) => void;
   onDecide: (p: AiProposalView, decision: "approve" | "dismiss", repeat?: boolean) => Promise<void>;
 }) {
   if (m.role === "user") {
@@ -201,6 +212,15 @@ function Message({
         <div className="px-card whitespace-pre-wrap px-3 py-2 text-sm leading-relaxed" data-testid="ai-reply">
           {m.content}
         </div>
+        {jumps.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-1.5" data-testid="ai-jumps">
+            {jumps.map((id) => (
+              <button key={id} className="px-btn secondary small" onClick={() => onOpen?.(id)}>
+                Open {APP_PANELS.find((p) => p.id === id)?.label ?? id} →
+              </button>
+            ))}
+          </div>
+        )}
         {proposals
           .filter((p) => p.messageId === m.id)
           .map((p) => (
@@ -211,8 +231,24 @@ function Message({
   );
 }
 
+/** Suggestions the player's connected Claude made through the connector (they belong to no chat message). */
+function ClaudeSuggestions({ proposals, onDecide }: { proposals: AiProposalView[]; onDecide: (p: AiProposalView, decision: "approve" | "dismiss", repeat?: boolean) => Promise<void> }) {
+  const waiting = proposals.filter((p) => p.messageId === null && p.status === "pending");
+  if (waiting.length === 0) return null;
+  return (
+    <div className="px-card p-3" data-testid="claude-suggestions">
+      <p className="font-pixel mb-1 text-gold">🔗 Suggestions from Claude</p>
+      <p className="mb-2 text-xs text-cream-faint">Your connected Claude suggested these. Nothing is added until you approve.</p>
+      {waiting.map((p) => (
+        <ProposalCard key={p.id} p={p} onDecide={onDecide} />
+      ))}
+    </div>
+  );
+}
+
 function ChatTab({
   status,
+  mentor,
   messages,
   proposals,
   setMessages,
@@ -222,6 +258,7 @@ function ChatTab({
   onClear,
 }: {
   status: AiStatus | null;
+  mentor: MentorId | null;
   messages: AiMessageView[];
   proposals: AiProposalView[];
   setMessages: (fn: (m: AiMessageView[]) => AiMessageView[]) => void;
@@ -237,6 +274,8 @@ function ChatTab({
   const [shareLocation, setShareLocation] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const location = useLocation();
+  const { openPanel } = useGame();
+  const [jumps, setJumps] = useState<Record<string, AppPanelId[]>>({});
   const canShare = s.player.settings.locationAwareness && location !== null;
 
   useEffect(() => {
@@ -251,11 +290,13 @@ function ChatTab({
     setDraft("");
     try {
       const here = getLocation();
-      const res = await api<{ messages: AiMessageView[]; proposals: AiProposalView[]; status: AiStatus }>("/api/ai/chat", {
-        body: { message, location: shareLocation && here ? approximate(here.lat, here.lon) : null },
+      const res = await api<{ messages: AiMessageView[]; proposals: AiProposalView[]; panels?: AppPanelId[]; status: AiStatus }>("/api/ai/chat", {
+        body: { message, ...(mentor ? { mentor } : {}), location: shareLocation && here ? approximate(here.lat, here.lon) : null },
       });
       setMessages((m) => [...m, ...res.messages]);
       setProposals((p) => [...res.proposals, ...p]);
+      const reply = res.messages.find((m) => m.role === "assistant");
+      if (reply && res.panels?.length) setJumps((j) => ({ ...j, [reply.id]: res.panels! }));
       setStatus(res.status);
       play("xp");
     } catch (err) {
@@ -271,7 +312,8 @@ function ChatTab({
   if (status && !status.configured) {
     return (
       <div className="space-y-3">
-        <DailyBriefCard />
+        {!mentor && <DailyBriefCard />}
+        {!mentor && <ClaudeSuggestions proposals={proposals} onDecide={onDecide} />}
         <div className="px-card p-4" data-testid="ai-not-configured">
           <p className="font-pixel mb-1 text-gold">💤 Chat is sleeping</p>
           <p className="text-sm text-cream-dim">
@@ -293,11 +335,22 @@ function ChatTab({
     <div className="flex min-h-full flex-col">
       <div className="flex-1 space-y-3" aria-live="polite" data-testid="ai-messages">
         {messages.slice(0, briefAt).map((m) => (
-          <Message key={m.id} m={m} proposals={proposals} onDecide={onDecide} />
+          <Message key={m.id} m={m} proposals={proposals} jumps={jumps[m.id]} onOpen={openPanel} onDecide={onDecide} />
         ))}
-        <DailyBriefCard />
+        {!mentor && <DailyBriefCard />}
+        {!mentor && <ClaudeSuggestions proposals={proposals} onDecide={onDecide} />}
+        {mentor && messages.length === 0 && !pending && (
+          <div className="px-card p-3 text-sm" data-testid="mentor-intro">
+            <p className="font-pixel mb-1" style={{ color: PILLAR_META[MENTORS_BY_ID[mentor].pillar].color }}>
+              <PillarIcon p={MENTORS_BY_ID[mentor].pillar} size={16} /> {MENTORS_BY_ID[mentor].name}
+            </p>
+            <p className="text-cream-dim">
+              I look after your {PILLAR_META[MENTORS_BY_ID[mentor].pillar].name} growth: {MENTORS_BY_ID[mentor].focus}. I read only what you&apos;ve recorded, and I can suggest missions, but you decide what goes on your board.
+            </p>
+          </div>
+        )}
         {messages.slice(briefAt).map((m) => (
-          <Message key={m.id} m={m} proposals={proposals} onDecide={onDecide} />
+          <Message key={m.id} m={m} proposals={proposals} jumps={jumps[m.id]} onOpen={openPanel} onDecide={onDecide} />
         ))}
         {pending && (
           <>
@@ -320,7 +373,7 @@ function ChatTab({
 
       <div className="sticky bottom-0 mt-3 bg-navy-900 pt-2">
         <div className="mb-2 flex gap-1.5 overflow-x-auto pb-1">
-          {SUGGESTED_QUESTIONS.map((q) => (
+          {(mentor ? MENTORS_BY_ID[mentor].starters : SUGGESTED_QUESTIONS).map((q) => (
             <button key={q} className="px-btn secondary small shrink-0" disabled={Boolean(pending)} onClick={() => send(q)}>
               {q}
             </button>
@@ -657,11 +710,13 @@ export function AiPanel({ onClose }: { onClose: () => void }) {
   const [proposals, setProposals] = useState<AiProposalView[]>([]);
   const [memories, setMemories] = useState<AiMemoryView[]>([]);
   const [loadError, setLoadError] = useState("");
+  // A keeper's "Ask … (AI)" button opens the chat on that mentor.
+  const [mentor, setMentor] = useState<MentorId | null>(() => takeMentor());
 
   useEffect(() => {
     let alive = true;
     Promise.all([
-      api<{ status: AiStatus; messages: AiMessageView[]; proposals: AiProposalView[] }>("/api/ai/chat"),
+      api<{ status: AiStatus; messages: AiMessageView[]; proposals: AiProposalView[] }>(`/api/ai/chat?mentor=${mentor ?? "guide"}`),
       api<{ memories: AiMemoryView[] }>("/api/ai/memories"),
     ])
       .then(([c, m]) => {
@@ -675,7 +730,14 @@ export function AiPanel({ onClose }: { onClose: () => void }) {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [mentor]);
+
+  const pickMentor = (next: MentorId | null) => {
+    if (next === mentor) return;
+    setMessages([]);
+    setProposals([]);
+    setMentor(next);
+  };
 
   const decide = useCallback(
     async (p: AiProposalView, decision: "approve" | "dismiss", repeat = false) => {
@@ -702,13 +764,33 @@ export function AiPanel({ onClose }: { onClose: () => void }) {
   );
 
   const clear = useCallback(async () => {
-    await api("/api/ai/chat", { method: "DELETE" });
+    await api(`/api/ai/chat?mentor=${mentor ?? "guide"}`, { method: "DELETE" });
     setMessages([]);
     setProposals([]);
-  }, []);
+  }, [mentor]);
 
+  const m = mentor ? MENTORS_BY_ID[mentor] : null;
   return (
-    <Sheet title="Four Wins AI" subtitle="Your Personal Guide" icon={<BotAvatar size={1} />} accent="#5ff0e0" onClose={onClose} variant="float">
+    <Sheet
+      title={m ? m.name : "Four Wins AI"}
+      subtitle={m ? `${m.role} · ${PILLAR_META[m.pillar].name}` : "Your Personal Guide"}
+      icon={m ? <PillarIcon p={m.pillar} size={28} /> : <BotAvatar size={1} />}
+      accent={m ? PILLAR_META[m.pillar].color : "#5ff0e0"}
+      onClose={onClose}
+      variant="float"
+    >
+      {tab === "chat" && (
+        <div className="mb-2 flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Choose who to talk to" data-testid="mentor-picker">
+          <button className={`px-btn small shrink-0 ${mentor === null ? "" : "secondary"}`} aria-pressed={mentor === null} onClick={() => pickMentor(null)}>
+            <PixelIcon name="ai" size={16} /> Guide
+          </button>
+          {MENTORS.map((x) => (
+            <button key={x.id} className={`px-btn small shrink-0 ${mentor === x.id ? "" : "secondary"}`} aria-pressed={mentor === x.id} onClick={() => pickMentor(x.id)} title={`${x.role}: ${x.focus}`}>
+              <PillarIcon p={x.pillar} size={16} /> {x.name.split(" ")[1]}
+            </button>
+          ))}
+        </div>
+      )}
       <Tabs
         tabs={[
           { id: "chat", label: "Chat" },
@@ -723,6 +805,7 @@ export function AiPanel({ onClose }: { onClose: () => void }) {
       {tab === "chat" && (
         <ChatTab
           status={status}
+          mentor={mentor}
           messages={messages}
           proposals={proposals}
           setMessages={setMessages}

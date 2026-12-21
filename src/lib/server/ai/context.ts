@@ -1,12 +1,22 @@
 import "server-only";
 import { ACHIEVEMENTS_BY_KEY } from "@/lib/shared/achievements";
 import type { AiMemoryView } from "@/lib/shared/ai";
-import { EVOLUTION, STAGE_NAMES, isFourWinsDay } from "@/lib/shared/campaign";
+import { EVOLUTION, STAGE_NAMES, chapterFor, isFourWinsDay } from "@/lib/shared/campaign";
 import { formatAud } from "@/lib/shared/money";
-import { PILLARS, PILLAR_META } from "@/lib/shared/pillars";
+import { PILLARS, PILLAR_META, type Pillar } from "@/lib/shared/pillars";
 import { addDays, daysBetween, formatLongDate, formatShortDate } from "@/lib/shared/time";
 import type { GameState } from "@/lib/shared/types";
+import { nextRoomUpgrade, roomUpgradesBuilt } from "@/lib/shared/rooms";
+import { weeklyReview } from "@/lib/shared/weekly";
+
+/** What the pillar's room has gained so far and what comes next. */
+function roomLine(p: Pillar, days: number) {
+  const built = roomUpgradesBuilt(p, days).map((u) => u.name);
+  const next = nextRoomUpgrade(p, days);
+  return `; room: ${built.length ? built.join(", ") : "no upgrades yet"}${next ? `, next ${next.upgrade.name} in ${next.daysLeft} more day${next.daysLeft === 1 ? "" : "s"} won` : ""}`;
+}
 import { WELLBEING_FIELDS, WELLBEING_META, formatWellbeing } from "@/lib/shared/wellbeing";
+import { bossLine } from "@/lib/shared/boss";
 
 /**
  * Builds the per-turn <game_data> block from stored records only. Nothing here
@@ -19,6 +29,8 @@ export function buildAiContext(
     location?: { lat: number; lon: number } | null;
     /** Full rest days in the record window; without it only the days already in the state are known. */
     restDates?: string[];
+    /** Study counts, when the caller has them. */
+    study?: { notes: number; cards: number; due: number } | null;
   },
 ): string {
   const lines: string[] = [];
@@ -29,7 +41,10 @@ export function buildAiContext(
   lines.push(`Today: ${formatLongDate(s.now.date)}, ${time} (${s.now.timezone})`);
   if (c.dayNumber < 1) lines.push(`Campaign "${c.title}" starts ${c.startDate} (in ${1 - c.dayNumber} days).`);
   else if (c.dayNumber > c.totalDays) lines.push(`Campaign "${c.title}" finished on ${c.endDate}.`);
-  else lines.push(`Campaign "${c.title}": day ${c.dayNumber} of ${c.totalDays} (${c.startDate} → ${c.endDate}).`);
+  else {
+    const ch = chapterFor(c.dayNumber, c.totalDays);
+    lines.push(`Campaign "${c.title}": day ${c.dayNumber} of ${c.totalDays} (${c.startDate} → ${c.endDate}). Chapter ${ch.numeral} of 5, "${ch.title}" (days ${ch.firstDay}–${ch.lastDay}): ${ch.tagline}`);
+  }
   const yesterday = c.days[c.days.length - 2];
   lines.push(
     `Four Wins days so far: ${c.progress.fourWinsDays}${yesterday ? ` · yesterday: ${isFourWinsDay(yesterday) ? "Four Wins" : `${yesterday.pillars.length}/4 pillars won`}` : ""}`,
@@ -52,11 +67,24 @@ export function buildAiContext(
   if (s.today.rest.all) lines.push("The player marked today as a full rest day.");
   else if (s.today.rest.physical) lines.push("The player marked today as a training rest day.");
 
+  const wk = weeklyReview(s);
+  lines.push(
+    "",
+    `Last 7 days (weekly review, counted from records): ${wk.headline}. Active on ${wk.activeDays}/7 days, ${wk.quests} quests, ${wk.xp} XP, ${wk.fourWinsDays} Four Wins day${wk.fourWinsDays === 1 ? "" : "s"}, ${wk.restDays} rest day${wk.restDays === 1 ? "" : "s"}, ${wk.workouts} workout${wk.workouts === 1 ? "" : "s"}.`,
+    `Days won per pillar this week: ${PILLARS.map((p) => `${PILLAR_META[p].name} ${wk.pillarWins[p]}`).join(", ")}. Weakest pillar: ${PILLAR_META[wk.focus].name}.${wk.best ? ` Best day: ${wk.best.date} (${wk.best.xp} XP).` : ""}`,
+  );
+  if (s.boss) lines.push(bossLine(s.boss));
+
+  if (opts.study) {
+    const st = opts.study;
+    lines.push("", `Study (notes & quiz): ${st.notes} note${st.notes === 1 ? "" : "s"}, ${st.cards} flashcard${st.cards === 1 ? "" : "s"}, ${st.due} due for review today.`);
+  }
+
   lines.push("", "Levels and XP:");
   for (const p of PILLARS) {
     const st = s.stats.pillars[p];
     lines.push(
-      `- ${PILLAR_META[p].name}: level ${st.level}, ${st.xp} XP total (${st.into}/${st.needed} to next level), ${s.today.xpToday[p]} XP today (daily cap ${s.today.dailyCap}), ${s.stats.pillarStreaks[p]}-day streak, building: ${STAGE_NAMES[p][c.progress.stages[p]]} (${c.progress.pillarDays[p]} campaign days won)`,
+      `- ${PILLAR_META[p].name}: level ${st.level}, ${st.xp} XP total (${st.into}/${st.needed} to next level), ${s.today.xpToday[p]} XP today (daily cap ${s.today.dailyCap}), ${s.stats.pillarStreaks[p]}-day streak, building: ${STAGE_NAMES[p][c.progress.stages[p]]} (${c.progress.pillarDays[p]} campaign days won)${roomLine(p, c.progress.pillarDays[p])}`,
     );
   }
   lines.push(`Overall streak: ${s.stats.streak.current} days (best ${s.stats.streak.best}). Rest days don't break streaks.`);

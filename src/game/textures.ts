@@ -4,11 +4,14 @@ import { aiBot, chatBubble } from "./art/companion";
 import { disciplineRing, fourCrest } from "./art/evolution";
 import { FONT_CELL, FONT_CHARS, buildFont } from "./art/font";
 import * as F from "./art/furniture";
+import * as I from "./art/iso";
+import { buildBuildingArt, buildUpgradeArt } from "./art/isoBuildings";
 import * as X from "./art/fx";
 import { packFrames, type Pixels } from "./art/paint";
 import * as P from "./art/props";
 import { ANIMATED_PROPS, WORLD_ART } from "./art/registry";
 import { buildTileset } from "./art/tiles";
+import { iconPixels, PIXEL_ICONS } from "./art/icons";
 
 export function addPixels(scene: Phaser.Scene, key: string, px: Pixels) {
   if (scene.textures.exists(key)) scene.textures.remove(key);
@@ -88,6 +91,44 @@ export function buildAllTextures(scene: Phaser.Scene) {
     addPixels(scene, `${key}-ghost`, F.ghost(px));
   }
   for (let n = 0; n <= 10; n++) addPixels(scene, `trophies-${n}`, F.trophyShelf(n));
+
+  // Isometric home: the room shell, furniture (+ ghosts) and wall decorations.
+  for (const theme of Object.values(I.THEMES)) addPixels(scene, theme.key, I.isoRoom(theme));
+  const isoFurniture: Record<string, Pixels> = {
+    "iso-bed": I.isoBed(),
+    "iso-desk-basic": I.isoDesk(false, false),
+    "iso-desk-lamp": I.isoDesk(false, true),
+    "iso-desk-fancy": I.isoDesk(true, true),
+    "iso-chair": I.isoChair(),
+    "iso-bookshelf": I.isoBookshelf(),
+    "iso-wardrobe": I.isoWardrobe(),
+    "iso-weight-bench": I.isoBench(),
+    "iso-squat-rack": I.isoRack(),
+    "iso-dumbbells": I.isoDumbbells(),
+    "iso-plant": I.isoPlant(),
+    "iso-cushion": I.isoCushion(),
+    "iso-bonsai": I.isoBonsai(),
+    "iso-piggy-bank": I.isoPiggy(),
+    "iso-sofa": I.isoSofa(),
+    "iso-rug": I.isoRug(),
+  };
+  for (const [key, px] of Object.entries(isoFurniture)) {
+    addPixels(scene, key, px);
+    addPixels(scene, `${key}-ghost`, F.ghost(px));
+  }
+  for (const [key, px] of Object.entries(buildBuildingArt())) addPixels(scene, key, px);
+  for (const [key, px] of Object.entries(buildUpgradeArt())) {
+    addPixels(scene, key, px);
+    addPixels(scene, `${key}-ghost`, F.ghost(px));
+  }
+  addPixels(scene, "iso-window-day", I.isoWindow(false));
+  addPixels(scene, "iso-window-night", I.isoWindow(true));
+  addPixels(scene, "iso-door", I.isoDoor());
+  for (let n = 0; n <= 10; n++) addPixels(scene, `iso-trophies-${n}`, I.isoTrophies(n));
+  for (let n = 0; n <= 6; n++) addPixels(scene, `iso-boss-shelf-${n}`, I.isoBossShelf(n));
+  // The weekly bosses that stand in the village.
+  for (const p of ["mental", "physical", "spiritual", "financial"] as const) addPixels(scene, `boss-${p}`, iconPixels(PIXEL_ICONS[`boss-${p}`], 3));
+  for (const k of ["quest", "quest-boss", "quest-done"] as const) addPixels(scene, `mark-${k}`, iconPixels(PIXEL_ICONS[k], 2));
 
   // Effects
   addPixels(scene, "fx-dot", X.dot(2));

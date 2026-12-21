@@ -10,6 +10,7 @@ import { formatShortDate } from "@/lib/shared/time";
 import type { GoalView } from "@/lib/shared/types";
 import { UNLOCKS } from "@/lib/shared/unlocks";
 import { Bar, Field, useBusy } from "../ui";
+import { PixelIcon } from "@/components/PixelIcon";
 
 /** Renders procedural pixel art (the same art the game world uses). */
 export function PixelArt({ draw, scale = 2, fit, className = "", label }: { draw: () => Pixels; scale?: number; fit?: number; className?: string; label?: string }) {
@@ -55,7 +56,7 @@ export function PillarHeader({ pillar }: { pillar: Pillar }) {
             </span>{" "}
             / {s.today.dailyCap} XP today
           </div>
-          <div>🔥 {s.stats.pillarStreaks[pillar]}-day streak</div>
+          <div><PixelIcon name="streak" size={16} /> {s.stats.pillarStreaks[pillar]}-day streak</div>
         </div>
       </div>
       <Bar value={p.pct} color={m.color} className="mt-2" label={`${m.name} XP`} />

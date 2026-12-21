@@ -1,10 +1,10 @@
 import * as Phaser from "phaser";
+import { questMarker, type QuestMarker } from "@/lib/shared/markers";
+import type { WeeklyBoss } from "@/lib/shared/boss";
 import { STAGE_NAMES } from "@/lib/shared/campaign";
 import { carStage } from "@/lib/shared/money";
 import { PILLARS, PILLAR_META, type Pillar } from "@/lib/shared/pillars";
 import type { GameState } from "@/lib/shared/types";
-import { bookshelf } from "../art/furniture";
-import { addPixels } from "../textures";
 import { STAGE_TOP } from "../art/evolution";
 import { buildingKey, decorationKey } from "../art/registry";
 import { T, TILE } from "../art/tiles";
@@ -13,18 +13,19 @@ import { bridge } from "../bridge";
 import type { Facing } from "../objects/Actor";
 import { Critter, type CritterSpec } from "../objects/Critter";
 import { Npc } from "../objects/Npc";
+import { VillageBoss } from "../objects/Boss";
 import { hasPackSprite, showEmote } from "../packSprites";
 import { burst, coinShower, floatText, pillarColor } from "../systems/effects";
 import { CHEST_SPOT, chestLines, chestOpened, chestStatus, markChestOpened } from "../world/chest";
 import { PILLAR_BUILDING, worldStages } from "../world/growth";
-import { SPOTS, buildVillage, type InteractAction, type Interactable } from "../world/village";
+import { BOSS_OFFSET, SPOTS, buildVillage, type InteractAction, type Interactable } from "../world/village";
 import { WorldScene } from "./WorldScene";
 
 /** Village animals (sprites from the asset pack). They live on open grass, away from doors. */
 const CRITTERS: CritterSpec[] = [
   { id: "cat", tex: "na-cat", name: "Miso the cat", x: 704, y: 206, roam: 22, speed: 22, pet: true },
   { id: "dog", tex: "na-dog", name: "Kuma the dog", x: 540, y: 410, roam: 48, speed: 30, pet: true, loyal: true },
-  { id: "hen-a", tex: "na-chicken-white", name: "Hen", x: 693, y: 247, roam: 23, speed: 16, skittish: true },
+  { id: "hen-a", tex: "na-chicken-white", name: "Hen", x: 636, y: 628, roam: 30, speed: 16, skittish: true },
   { id: "hen-b", tex: "na-chicken-brown", name: "Hen", x: 652, y: 648, roam: 30, speed: 16, skittish: true },
   { id: "hen-c", tex: "na-chicken-black", name: "Hen", x: 620, y: 652, roam: 30, speed: 16, skittish: true },
   { id: "frog", tex: "na-frog", name: "Frog", x: 152, y: 664, roam: 9, speed: 34, skittish: true, hops: true },
@@ -38,14 +39,12 @@ const LIGHT_TEX = { warm: "glow-warm", cool: "glow-cool", purple: "glow-purple",
 export class VillageScene extends WorldScene {
   readonly sceneName = "village" as const;
   private buildings: Record<string, Phaser.GameObjects.Image> = {};
-  private shelf!: Phaser.GameObjects.Image;
-  private shelfCount = -1;
-  private pennant!: Phaser.GameObjects.Image;
-  private reflectionLantern!: Phaser.GameObjects.Image;
-  private reflectionLight?: Phaser.GameObjects.Image;
   private layer!: Phaser.Tilemaps.TilemapLayer;
   private from?: string;
   private petals?: Phaser.GameObjects.Particles.ParticleEmitter;
+  /** Quest markers over the pillar buildings, and which one each shows. */
+  private markers: Partial<Record<Pillar, Phaser.GameObjects.Image>> = {};
+  private shownMarks: Partial<Record<Pillar, QuestMarker | null>> = {};
 
   constructor() {
     super("village");
@@ -58,6 +57,10 @@ export class VillageScene extends WorldScene {
   protected spawnPoint(): { x: number; y: number; facing: Facing } {
     const pos = bridge.state?.player.position;
     if (this.from === "home") return { x: SPOTS.spawn.x, y: SPOTS.spawn.y + 4, facing: "down" };
+    // Stepping out of a pillar building puts you on the path in front of its door.
+    if (this.from === "temple" || this.from === "arena" || this.from === "sanctuary" || this.from === "bank") {
+      return { x: SPOTS[this.from].x, y: SPOTS[this.from].y + 42, facing: "down" };
+    }
     if (pos && pos.scene === "village" && pos.x != null && pos.y != null) {
       return { x: pos.x, y: pos.y, facing: (pos.facing as Facing) ?? "down" };
     }
@@ -82,15 +85,9 @@ export class VillageScene extends WorldScene {
       },
     });
 
-    this.shelfCount = -1;
-    this.reflectionLight = undefined;
     for (const p of v.props) {
       const obj = p.anim ? this.add.sprite(p.x, p.y, p.anim).play(p.anim) : this.add.image(p.x, p.y, p.key);
       obj.setOrigin(0.5, 1).setDepth(p.flat ? -5 : p.y);
-      if (p.key === "empty-shelf") this.shelf = obj;
-      if (p.key === "reeds" && !bridge.state?.player.settings.reducedMotion) {
-        this.tweens.add({ targets: obj, angle: 5, duration: 1100 + p.x, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
-      }
       if (p.key === "ai-bot") this.setupAiCompanion(obj);
     }
     for (const c of v.colliders) this.addSolid(c.x, c.y, c.w, c.h);
@@ -106,23 +103,23 @@ export class VillageScene extends WorldScene {
     this.lanterns = [];
     this.stageAuras = {};
     this.shownStages = {};
+    this.boss = undefined;
+    this.bossSolid = undefined;
+    this.shownBoss = null;
     this.live = false;
     this.plates = {};
     const roof = (img: Phaser.GameObjects.Image, headroom: number) => img.y - (img.height - headroom) * 0.66;
-    this.makePlate(SPOTS.home.x, roof(this.buildings.home, 0), bridge.state?.player.name ?? "Home", "Home", 0xf2c14e);
+    this.makePlate(SPOTS.home.x, roof(this.buildings.home, 0), "Home", null, 0xf2c14e);
     for (const p of PILLARS) {
       const b = this.buildings[p];
       this.plates[p] = this.makePlate(b.x, roof(b, STAGE_TOP), STAGE_NAMES[p][0], PILLAR_META[p].name, pillarColor(p));
+      this.markers[p] = this.add.image(Math.round(b.x), Math.round(roof(b, STAGE_TOP)) - 3, "mark-quest").setOrigin(0.5, 1).setDepth(200011).setVisible(false);
     }
+    this.shownMarks = {};
     this.makePlate(SPOTS.ai.x - 14, SPOTS.ai.y - 66, "Four Wins AI", "Your guide", 0x5ff0e0);
     this.buildings.vault = this.add.image(SPOTS.vault.x, SPOTS.vault.y, "vault-0").setOrigin(0.5, 1).setDepth(SPOTS.vault.y);
     this.buildings.garage = this.add.image(SPOTS.garage.x, SPOTS.garage.y, "garage-0").setOrigin(0.5, 1).setDepth(SPOTS.garage.y);
 
-    const flagX = SPOTS.arena.x + 34;
-    const flagBase = SPOTS.arena.y - 4;
-    this.add.rectangle(flagX, flagBase, 2, 52, 0x81572f).setOrigin(.5, 1).setDepth(flagBase + 1);
-    this.pennant = this.add.image(flagX, flagBase - 25, "banner-red").setOrigin(.5, 1).setDepth(flagBase + 2).setVisible(false);
-    this.reflectionLantern = this.add.image(254, 550, "victory-lantern").setOrigin(.5, 1).setDepth(550).setVisible(false);
     this.interactables = v.interact;
     for (const spawn of v.npcs) this.npcs.push(new Npc(this, spawn));
     this.addVillageLife();
@@ -234,16 +231,8 @@ export class VillageScene extends WorldScene {
   }
 
   protected runAction(action: InteractAction) {
-    if (action.type === "shelf") {
-      const count = bridge.state?.learningEntries ?? 0;
-      bridge.emit("dialog", {
-        speaker: "Learning shelf",
-        lines: [count ? `Your collection holds ${count} learning ${count === 1 ? "note" : "notes"}.` : "The first space is yours. Write down something you learned today."],
-        action: { label: "Visit Mind Temple", panel: "mental" },
-      });
-      return;
-    }
     if (action.type === "chest") return this.openChest();
+    if (action.type === "boss") return this.faceBoss();
     if (action.type === "pet") {
       if (this.critters.find((c) => c.spec.id === action.id)?.pet()) play("pet");
       return;
@@ -281,9 +270,9 @@ export class VillageScene extends WorldScene {
       head.setText(text.toUpperCase());
       const w = Math.ceil(Math.max(head.width, tail?.width ?? 0) / 2) * 2 + 10;
       bg.clear()
-        .fillStyle(0x212538, 1)
+        .fillStyle(0x04061a, 1)
         .fillRoundedRect(-w / 2 - 1, -1, w + 2, h + 3, 3)
-        .fillStyle(0x292f3b, 0.96)
+        .fillStyle(0x0b1030, 0.94)
         .fillRoundedRect(-w / 2, 0, w, h, 2)
         .lineStyle(1, accent, 0.85)
         .strokeRoundedRect(-w / 2 + 1.5, 1.5, w - 3, h - 3, 2);
@@ -311,7 +300,7 @@ export class VillageScene extends WorldScene {
   private ambient() {
     // Chimney smoke
     this.add
-      .particles(SPOTS.home.x + 30, SPOTS.home.y - 70, "fx-dot", {
+      .particles(SPOTS.home.x + 20, SPOTS.home.y - 70, "fx-dot", {
         speedY: { min: -14, max: -8 },
         speedX: { min: -3, max: 6 },
         lifespan: 2600,
@@ -426,53 +415,192 @@ export class VillageScene extends WorldScene {
       lanterns: this.lanterns.length,
       stages,
     });
+    // Upgrades earned while away from the village (say, ticking missions on the Today screen) play when you come back.
+    if (!this.live) {
+      const seen = loadSeenStages(state.player.name);
+      const missed = PILLARS.filter((p) => seen && seen[p] !== undefined && stages[p] > seen[p]);
+      missed.forEach((p, i) => this.time.delayedCall(900 + i * 3200, () => this.celebrateBuilding(p, this.buildings[p])));
+    }
+    saveSeenStages(state.player.name, stages);
     this.live = true;
   }
 
+  /**
+   * A building upgrade is a moment: the camera goes to the building, it rises
+   * out of a puff of dust into its new form, and the camera comes back. With
+   * reduced motion it is just the new building and its name.
+   */
   private celebrateBuilding(p: Pillar, building: Phaser.GameObjects.Image) {
     const reduced = this.player?.reducedMotion;
-    const y = building.y - building.height / 2;
-    building.setTintFill(0xffffff);
-    this.time.delayedCall(140, () => building.clearTint());
-    burst(this, building.x, y, "fx-spark", [pillarColor(p), 0xfff1b0, 0xffffff], 40, reduced);
-    floatText(this, building.x, building.y - building.height - 4, `${STAGE_NAMES[p][this.shownStages[p] ?? 0]}!`, pillarColor(p));
+    const name = STAGE_NAMES[p][this.shownStages[p] ?? 0];
+    const top = building.y - building.height - 4;
+    if (reduced) {
+      floatText(this, building.x, top, `${name}!`, pillarColor(p));
+      return;
+    }
+    const cam = this.cameras.main;
+    const rise = () => {
+      burst(this, building.x, building.y - 4, "fx-dot", [0xd9c3a0, 0xb89f7c, 0xffffff], 26);
+      building.setScale(1, 0.55);
+      this.tweens.add({
+        targets: building,
+        scaleY: 1.08,
+        duration: 460,
+        ease: "Back.easeOut",
+        onComplete: () => {
+          building.setTintFill(0xffffff);
+          this.time.delayedCall(120, () => building.clearTint());
+          this.tweens.add({ targets: building, scaleY: 1, duration: 180, ease: "Sine.easeOut" });
+          burst(this, building.x, building.y - building.height / 2, "fx-spark", [pillarColor(p), 0xfff1b0, 0xffffff], 44);
+          floatText(this, building.x, top, `${name}!`, pillarColor(p));
+          play("levelup");
+        },
+      });
+    };
+    const target = { x: building.x, y: building.y - building.height / 2 };
+    if (cam.worldView.contains(target.x, target.y)) {
+      rise();
+      return;
+    }
+    // Off screen: pan over, celebrate, pan back and carry on following the player.
+    const offset = { x: cam.followOffset.x, y: cam.followOffset.y };
+    cam.stopFollow();
+    cam.pan(target.x, target.y, 700, "Sine.easeInOut", true, (_c: Phaser.Cameras.Scene2D.Camera, t: number) => {
+      if (t < 1) return;
+      rise();
+      this.time.delayedCall(2000, () =>
+        cam.pan(this.player.x, this.player.y - offset.y, 600, "Sine.easeInOut", true, (_c2: Phaser.Cameras.Scene2D.Camera, t2: number) => {
+          if (t2 === 1) cam.startFollow(this.player.sprite, true, 0.15, 0.15, offset.x, offset.y);
+        }),
+      );
+    });
+  }
+
+  // ── The weekly boss ───────────────────────────────────────────────────
+  private boss?: VillageBoss;
+  private bossSolid?: Phaser.GameObjects.Zone;
+  private shownBoss: WeeklyBoss | null = null;
+
+  /**
+   * Keeps the boss in step with the record: it appears on Monday, takes a hit
+   * for each day its pillar is won, and leaves when it's beaten. Changes that
+   * already happened before this visit just show their result.
+   */
+  private syncBoss(b: WeeklyBoss, live: boolean) {
+    const prev = this.shownBoss;
+    const reduced = this.player.reducedMotion;
+    const newWeek = !prev || prev.weekStart !== b.weekStart || prev.pillar !== b.pillar;
+    if (newWeek) {
+      this.boss?.destroy();
+      this.boss = undefined;
+      if (!b.beaten) {
+        const home = this.buildings[b.pillar];
+        const off = BOSS_OFFSET[b.pillar];
+        this.boss = new VillageBoss(this, home.x + off.x, home.y + off.y, b, reduced, live && Boolean(prev));
+      }
+    } else if (this.boss && !prev.beaten && b.beaten) {
+      const leaving = this.boss;
+      this.boss = undefined;
+      if (live) leaving.defeat(() => {});
+      else leaving.destroy();
+    } else if (this.boss) {
+      if (live && b.wins > prev.wins) this.boss.hit(b.wins - prev.wins);
+      this.boss.update(b, reduced);
+    }
+    this.shownBoss = b;
+
+    // You walk around it, not through it.
+    if (this.boss && !this.bossSolid) this.bossSolid = this.addSolid(this.boss.x, this.boss.y - 3, 18, 6);
+    if (!this.boss && this.bossSolid) {
+      this.solids.remove(this.bossSolid, true, true);
+      this.bossSolid = undefined;
+    }
+
+    this.interactables = this.interactables.filter((i) => i.id !== "boss");
+    if (this.boss) this.interactables.push({ id: "boss", x: this.boss.x, y: this.boss.y, r: 30, label: b.name, verb: "Face", action: { type: "boss" }, arrow: 50 });
+  }
+
+  /** What the boss says, from this week's recorded wins. */
+  private faceBoss() {
+    const b = bridge.state?.boss;
+    if (!b) return;
+    const pillar = PILLAR_META[b.pillar].name;
+    play("click");
+    bridge.emit("dialog", {
+      speaker: b.name,
+      lines: [
+        b.taunt,
+        b.beaten
+          ? "You beat me this week. Fine."
+          : b.canStillWin
+            ? `${pillar} won on ${b.wins} of the ${b.needed} days I need this week. ${b.hp} more and I'm gone. ${b.daysLeft} day${b.daysLeft === 1 ? "" : "s"} left.`
+            : `I can't be beaten this week any more. No harm done: I'll be back on Monday, or someone else will.`,
+        b.reason,
+      ],
+      action: !b.beaten && b.canStillWin ? { label: `Fight: log a ${pillar} win`, panel: b.pillar } : undefined,
+    });
+  }
+
+  /**
+   * "!" over each building with missions still open today (red where the boss
+   * waits), and a ✓ that pops in when the pillar is won.
+   */
+  private syncMarkers(state: GameState, live: boolean) {
+    const reduced = this.player.reducedMotion;
+    for (const p of PILLARS) {
+      const m = this.markers[p];
+      if (!m) continue;
+      const kind = questMarker(state, p);
+      const was = this.shownMarks[p];
+      if (was === kind) continue;
+      this.shownMarks[p] = kind;
+      m.setVisible(kind !== null);
+      if (!kind) continue;
+      m.setTexture(`mark-${kind}`);
+      if (!reduced && !m.getData("bob")) {
+        m.setData("bob", true);
+        this.tweens.add({ targets: m, y: m.y - 4, duration: 700 + PILLARS.indexOf(p) * 60, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+      }
+      if (live && was !== undefined && kind === "quest-done" && !reduced) {
+        m.setScale(0);
+        this.tweens.add({ targets: m, scale: 1, duration: 480, ease: "Back.easeOut" });
+        burst(this, m.x, m.y - 12, "fx-spark", [0x5fd068, 0xffffff], 12);
+      }
+    }
   }
 
   protected onState(state: GameState) {
-    const trained = state.body.workouts.some((workout) => workout.date === state.now.date);
-    const hoisted = this.pennant.visible;
-    this.pennant.setVisible(trained);
-    if (trained && !hoisted && this.live) {
-      const coach = this.npcs.find((npc) => npc.spawn.id === "coach");
-      if (coach && !state.player.settings.reducedMotion) {
-        coach.doActivity("celebrate", 1600);
-        showEmote(this, coach.sprite, "star", 36, 1500);
-        this.tweens.add({ targets: this.pennant, y: { from: this.pennant.y + 22, to: this.pennant.y }, duration: 850 });
-      }
-      floatText(this, this.pennant.x, this.pennant.y - 30, "Pennant raised!", 0xffdf86);
-    }
-
-    const count = Math.min(21, state.learningEntries);
-    if (count !== this.shelfCount) {
-      const key = `learning-shelf-${count}`;
-      if (!this.textures.exists(key)) addPixels(this, key, bookshelf(count));
-      this.shelf.setTexture(key);
-      this.shelfCount = count;
-    }
-    const reflected = state.today.journal.some((entry) => entry.kind === "reflection");
-    this.reflectionLantern.setVisible(reflected);
-    if (reflected && !this.reflectionLight) this.reflectionLight = this.dayNight.addLight(254, 537, 64, "glow-gold");
-    if (!reflected && this.reflectionLight) {
-      this.dayNight.removeLight(this.reflectionLight);
-      this.reflectionLight = undefined;
-    }
+    const live = this.live;
     this.syncGrowth(state);
+    this.syncBoss(state.boss, live);
     this.syncChest(state);
+    this.syncMarkers(state, live);
 
     const tuition = state.savings.goals.find((g) => g.key === "tuition");
     const car = state.savings.goals.find((g) => g.key === "car");
     const vaultLevel = tuition ? Math.min(10, Math.floor(tuition.progress * 10 + (tuition.balanceCents > 0 ? 0.999 : 0))) : 0;
     this.buildings.vault?.setTexture(`vault-${vaultLevel}`);
     this.buildings.garage?.setTexture(`garage-${car ? carStage(car.progress) : 0}`);
+  }
+}
+
+
+const SEEN_KEY = "fw-seen-stages";
+
+/** The building stages this device last showed, so an upgrade earned elsewhere still gets its moment here. */
+function loadSeenStages(player: string): Partial<Record<Pillar, number>> | null {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SEEN_KEY) ?? "null") as { player: string; stages: Record<Pillar, number> } | null;
+    return raw && raw.player === player ? raw.stages : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveSeenStages(player: string, stages: Record<Pillar, number>) {
+  try {
+    localStorage.setItem(SEEN_KEY, JSON.stringify({ player, stages }));
+  } catch {
+    /* the next visit just won't replay it */
   }
 }

@@ -8,9 +8,11 @@ import { renderVillage, type SnapshotState } from "@/game/snapshot";
 import { worldStages } from "@/game/world/growth";
 import { ACHIEVEMENTS_BY_KEY } from "@/lib/shared/achievements";
 import {
+  CHAPTERS,
   DECORATION_NAMES,
   EVOLUTION,
   STAGE_NAMES,
+  chapterFor,
   isFourWinsDay,
   nextStage,
   progressOn,
@@ -18,10 +20,12 @@ import {
   type CampaignDay,
 } from "@/lib/shared/campaign";
 import { carStage, formatAud } from "@/lib/shared/money";
-import { PILLARS, PILLAR_META } from "@/lib/shared/pillars";
+import { nextRoomUpgrade, roomUpgradesBuilt } from "@/lib/shared/rooms";
+import { PILLARS, PILLAR_META, type Pillar } from "@/lib/shared/pillars";
 import { formatLongDate } from "@/lib/shared/time";
 import { UNLOCKS_BY_KEY } from "@/lib/shared/unlocks";
 import { Bar, Empty, Section, Sheet, Tabs } from "../ui";
+import { PillarIcon } from "@/components/PixelIcon";
 
 interface DayDetail {
   date: string;
@@ -266,6 +270,7 @@ export function JourneyPanel({ onClose }: { onClose: () => void }) {
           </div>
         </div>
         <Bar value={Math.max(0, Math.min(c.dayNumber, c.totalDays)) / c.totalDays} className="mt-2" label="Campaign progress" />
+        <Chapters day={c.dayNumber} total={c.totalDays} />
         <p className="mt-2 text-sm">
           <span className="text-gold">{tier.title}</span>
           <span className="text-cream-dim">
@@ -283,7 +288,7 @@ export function JourneyPanel({ onClose }: { onClose: () => void }) {
               <li key={p} className="px-card p-2.5" data-testid={`journey-building-${p}`}>
                 <div className="flex justify-between gap-2 text-sm">
                   <span style={{ color: PILLAR_META[p].color }}>
-                    {PILLAR_META[p].icon} {STAGE_NAMES[p][c.progress.stages[p]]}
+                    <PillarIcon p={p} /> {STAGE_NAMES[p][c.progress.stages[p]]}
                   </span>
                   <span className="font-pixel text-xs text-cream-dim">Stage {c.progress.stages[p] + 1}/6</span>
                 </div>
@@ -291,6 +296,7 @@ export function JourneyPanel({ onClose }: { onClose: () => void }) {
                 <p className="mt-1 text-xs text-cream-faint">
                   {days} day{days === 1 ? "" : "s"} won{next ? ` · ${next.remaining} more → ${next.name}` : " · fully evolved"}
                 </p>
+                <RoomUpgrades pillar={p} days={days} />
               </li>
             );
           })}
@@ -320,5 +326,49 @@ export function JourneyPanel({ onClose }: { onClose: () => void }) {
       )}
       {tab === "compare" && <BeforeAfter />}
     </Sheet>
+  );
+}
+
+/** The five story chapters, with the current one highlighted. */
+function Chapters({ day, total }: { day: number; total: number }) {
+  const now = day >= 1 && day <= total ? chapterFor(day, total).index : day > total ? CHAPTERS.length : -1;
+  return (
+    <ol className="mt-3 grid grid-cols-5 gap-1" data-testid="journey-chapters" aria-label="Story chapters">
+      {CHAPTERS.map((ch, i) => {
+        const span = chapterFor(Math.floor((i * total) / CHAPTERS.length) + 1, total);
+        const state = i < now ? "done" : i === now ? "now" : "later";
+        return (
+          <li
+            key={ch.numeral}
+            aria-current={state === "now" ? "step" : undefined}
+            className={`rounded border-2 px-1 py-1.5 text-center ${state === "now" ? "border-gold bg-gold/10" : state === "done" ? "border-[#04061a] bg-navy-700" : "border-[#04061a] opacity-60"}`}
+            title={`${ch.title}: ${ch.tagline}`}
+          >
+            <div className={`font-pixel text-sm ${state === "now" ? "text-gold" : "text-cream-dim"}`}>{state === "done" ? "✓" : ch.numeral}</div>
+            <div className="text-[10px] leading-tight text-cream-dim [overflow-wrap:anywhere]">{ch.short}</div>
+            <div className="text-[10px] text-cream-faint">
+              {span.firstDay}–{span.lastDay}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** The room inside each building: upgrades built so far and the next one to come. */
+function RoomUpgrades({ pillar, days }: { pillar: Pillar; days: number }) {
+  const builtList = roomUpgradesBuilt(pillar, days);
+  const next = nextRoomUpgrade(pillar, days);
+  return (
+    <p className="mt-1 text-xs text-cream-dim" data-testid={`journey-room-${pillar}`}>
+      Room: {builtList.length ? builtList.map((u) => u.name).join(", ") : "nothing added yet"}
+      {next && (
+        <span className="text-cream-faint">
+          {" "}
+          · next {next.upgrade.name} in {next.daysLeft} day{next.daysLeft === 1 ? "" : "s"}
+        </span>
+      )}
+    </p>
   );
 }

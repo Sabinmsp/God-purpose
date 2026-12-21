@@ -166,11 +166,21 @@ A hovering robot stands by your front path. Walk up and press **E**, click/tap i
 - **Real model, server-side:** `POST /api/ai/chat` authenticates you, validates the message, rate-limits (20 per 10 min, 150 per day), loads your real game state and approved memories, and calls Claude through the official Anthropic SDK (`claude-opus-5-5` by default, with the server-side refusal fallback enabled). Configure with `ANTHROPIC_API_KEY`, `AI_MODEL`, `AI_EFFORT` (see `.env.example`). Without a key the companion says it is sleeping; nothing else is affected.
 - **Or a free open-source model:** set `AI_PROVIDER` to `groq`, `openrouter`, `ollama` or `openai-compatible` and the chat goes through `src/lib/server/ai/openai-compatible.ts` instead (any endpoint that speaks the OpenAI chat-completions format). Set `AI_API_KEY` for the hosted ones and `AI_MODEL` to choose the model. The same rules apply: the reply is read as JSON, malformed suggestions are dropped, and nothing changes without your approval. Ollama runs on your own computer, so it only works when the game is running there too, not on Vercel.
 - **Backup AI:** set `AI_FALLBACK` (for example `openrouter`) with `AI_FALLBACK_API_KEY` and the chat automatically asks the backup whenever the main AI is busy, down, slow or misconfigured. Free tiers count limits per account, so this roughly doubles how many messages you get for free. Refusals are never retried elsewhere.
+- **`/weekly-report`:** type it (or tap the first suggestion) and the server expands it into a full weekly-report request; the chat keeps only the short command. The model sees a "Last 7 days" summary counted from your records.
+- **The guide to the whole app:** the system prompt lists every screen (`APP_PANELS` in `src/lib/shared/ai.ts`) and the game data includes your study cards due and the last-7-days review. When a screen would help, the reply carries `open_panels` and the chat shows **Open … →** buttons. They only navigate; the AI can't open or change anything itself, and unknown ids are dropped.
 - **Grounded answers:** every message carries a `<game_data>` block built from your records — campaign day, done/open missions, levels, XP, streaks, Four Wins progress, savings and recent achievements — and the model is told to treat it as data and never invent progress.
 - **Approval before anything changes:** the model can only *propose* missions and memories (structured output). Proposals are sanitised on the server (allowed XP values, no duplicates, limits) and stored as pending cards. Nothing touches quests, XP or money until you press **Add to today** / **Add as daily quest** / **Save memory**, and approved missions go through the same validation as quests you create.
 - **Memory you control:** add, correct, delete, delete all, or switch memory off. Only memories you typed or approved are stored; the AI's guesses never are. Chat and memories are in your data export, and **Clear conversation** deletes the chat.
 - **Location (optional, off by default):** turning on *location awareness* reveals a one-off **Check my location** button (browser permission, no tracking). Coordinates stay in the browser tab; the AI receives an approximate position (±1 km) only on messages where you tick the box, and it is never stored.
 - **Maps later:** `src/lib/location/places.ts` defines the `PlacesProvider` interface for nearby gyms, libraries, universities and workplaces (MapLibre or a restricted Google Maps key behind a server route).
+
+## Connect your own Claude (MCP connector)
+
+Settings → **Connect Claude** makes a private link (`/api/mcp/<secret>`) that you add to claude.ai (or the Claude desktop or phone app) as a custom connector. Claude can then read your dashboard and coach you as the four mentors: money (Otto), health (Rafa), connection with God (Hana) and mental health (Iris). See **[docs/claude-project.md](docs/claude-project.md)** for the step-by-step setup and the project prompt to paste.
+
+- **Tools:** `get_dashboard` (the same records-only `<game_data>` the in-app AI sees), `get_mentor`, `suggest_mission`, `suggest_memory`. Suggestions are sanitised like in-app ones and stored as pending. They show in Four Wins AI under **Suggestions from Claude**, and nothing changes until you approve them. At most 10 can wait at once.
+- **Security:** the link's secret is the credential. Only its SHA-256 hash is stored (`connector_tokens`). It doesn't use your session cookie, and making a new link or disconnecting stops the old one at once.
+- **Protocol:** stateless Streamable HTTP with JSON responses (`src/lib/server/mcp.ts`). It supports `initialize`, `ping`, `tools/list` and `tools/call`. GET returns 405.
 
 ## Art
 
@@ -190,3 +200,7 @@ The character can also use PixelLab sprites. `src/lib/server/assets/pixellab.ts`
 ## Data export
 
 Settings → **Export backup** downloads a JSON file of every record: quests, XP ledger, workouts, measurements, journal, money and goals. Credentials and sessions are never included.
+
+## Working on this repo with Claude Code
+
+`CLAUDE.md` holds the project context and rules, and `.claude/skills/` has `/weekly-report` and `/verify`.

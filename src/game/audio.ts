@@ -5,7 +5,7 @@
  * Everything runs through one master chain: a soft echo for sparkle, then a
  * compressor so stacked sounds never clip. Music has its own quiet bus.
  */
-type Sfx = "click" | "complete" | "xp" | "levelup" | "coin" | "unlock" | "error" | "door" | "open" | "fanfare" | "start" | "win" | "whoosh" | "pet";
+type Sfx = "click" | "complete" | "xp" | "levelup" | "coin" | "unlock" | "error" | "door" | "open" | "fanfare" | "start" | "win" | "whoosh" | "pet" | "combo";
 
 let ctx: AudioContext | null = null;
 let sfxBus: GainNode | null = null;
@@ -111,6 +111,16 @@ function sparkle(start: number, count = 4) {
   for (let i = 0; i < count; i++) note(notes[i % notes.length], start + i * 0.05, 0.12, "sine", 0.018);
 }
 
+/** A rising arpeggio: each step of a combo climbs a little higher. */
+export function playCombo(step: number) {
+  if (muted || !ac()) return;
+  const base = [523, 587, 659, 698, 784, 880, 988, 1047][Math.min(7, Math.max(0, step - 2))];
+  note(base, 0, 0.07, "square", 0.04);
+  note(base * 1.25, 0.06, 0.07, "square", 0.04);
+  note(base * 1.5, 0.12, 0.16, "square", 0.045);
+  sparkle(0.16, Math.min(5, step));
+}
+
 export function play(sfx: Sfx) {
   if (muted) return;
   if (!ac()) return;
@@ -124,6 +134,9 @@ export function play(sfx: Sfx) {
       break;
     case "whoosh":
       noise(0, 0.28, 0.05, 400, 2400);
+      break;
+    case "combo":
+      playCombo(2);
       break;
     case "pet":
       note(784, 0, 0.07, "sine", 0.045);

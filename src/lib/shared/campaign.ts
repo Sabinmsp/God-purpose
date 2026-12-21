@@ -145,3 +145,35 @@ export function nextStage(pillar: Pillar, winDays: number) {
   if (stage >= MAX_STAGE) return null;
   return { stage: stage + 1, name: STAGE_NAMES[pillar][stage + 1], at: STAGE_THRESHOLDS[stage + 1], remaining: STAGE_THRESHOLDS[stage + 1] - winDays };
 }
+
+/**
+ * The campaign's story: five chapters that split the journey into equal parts
+ * (15 days each on a 75-day campaign). A chapter is only a frame for the days
+ * already lived — it never changes XP, and missed days are never punished.
+ */
+export const CHAPTERS = [
+  { numeral: "I", title: "The Awakening", short: "Awakening", tagline: "Wake up to the life you want to build." },
+  { numeral: "II", title: "Building the Foundation", short: "Foundation", tagline: "Lay one brick a day, in all four pillars." },
+  { numeral: "III", title: "The Discipline Arc", short: "Discipline", tagline: "Become the person you promised yourself to be." },
+  { numeral: "IV", title: "The Transformation", short: "Transform", tagline: "Look back and see how far you have come." },
+  { numeral: "V", title: "The Rise", short: "Rise", tagline: "Finish strong and carry it into everything after." },
+] as const;
+
+export interface ChapterInfo {
+  index: number;
+  numeral: string;
+  title: string;
+  short: string;
+  tagline: string;
+  /** Campaign days this chapter covers (1-based, inclusive). */
+  firstDay: number;
+  lastDay: number;
+}
+
+/** The chapter a campaign day falls in; before the start it is chapter I, after the end chapter V. */
+export function chapterFor(day: number, total: number): ChapterInfo {
+  const n = CHAPTERS.length;
+  const size = Math.max(1, total) / n;
+  const index = Math.min(n - 1, Math.max(0, Math.floor((Math.min(Math.max(day, 1), total) - 1) / size)));
+  return { index, ...CHAPTERS[index], firstDay: Math.floor(index * size) + 1, lastDay: Math.floor((index + 1) * size) };
+}
