@@ -176,6 +176,19 @@ export default function TodayView() {
 
       <div className="os-grid">
         <div className="os-col">
+          {t.ask && (
+            <section className="os-card os-nudge" aria-label="Done?" role="status">
+              <h2>Done?</h2>
+              <p style={{ fontSize: 18 }}>
+                Your timer ran {t.ask.minutes} minutes today on “{t.ask.title}”. Is it finished?
+              </p>
+              <div className="os-row" style={{ marginTop: 10 }}>
+                <button className="os-btn primary" disabled={busy} onClick={() => completeTask(t.ask!.taskId)}>Yes, it&apos;s done</button>
+                <button className="os-btn" disabled={busy} onClick={() => focusAction("not_yet", { dailyQuestId: t.ask!.taskId })}>Not yet</button>
+              </div>
+            </section>
+          )}
+
           {nudge && (
             <section className="os-card os-nudge" aria-label="Focus reminder" role="status">
               <h2>{nudge.reminder ? "Remember your why" : "A gentle nudge"}</h2>

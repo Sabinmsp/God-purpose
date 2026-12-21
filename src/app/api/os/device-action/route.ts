@@ -7,7 +7,7 @@ import { stateFor, wakeLater } from "@/lib/server/services/device-view";
 
 /**
  * The board's buttons (see docs/life-os/DEVICE_CONTRACT.md). Only a device token that was created
- * with "let the buttons control the app" may call this, and only for the three actions in the schema.
+ * with "let the buttons control the app" may call this, and only for the actions in the schema.
  * A login cookie is NOT accepted here, so a web page can never trigger it (no cross-site risk).
  */
 export async function POST(req: NextRequest) {

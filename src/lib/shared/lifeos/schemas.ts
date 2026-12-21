@@ -49,6 +49,8 @@ export const focusStartSchema = z.object({
   minutes: z.number().int().min(1).max(180).default(25),
 });
 
+export const notYetSchema = z.object({ dailyQuestId: z.uuid() });
+
 export type PlanInput = z.infer<typeof planSchema>;
 
 import { CATEGORIES } from "./activity";

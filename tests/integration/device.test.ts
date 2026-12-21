@@ -173,11 +173,12 @@ describe("device buttons (control token)", () => {
     expect((await press("fwd_" + "x".repeat(30), { action: "toggle" })).status).toBe(401);
   });
 
-  it("only the three buttons exist, and the task must be real and the owner's", async () => {
+  it("only the listed actions exist, and the task must be real and the owner's", async () => {
     const { token } = await mint("Board", true);
     expect((await press(token, { action: "delete-everything" })).status).toBe(400);
     expect((await press(token, { action: "complete", taskId: "not-a-uuid" })).status).toBe(400);
     expect((await press(token, { action: "complete" })).status).toBe(400);
+    expect((await press(token, { action: "not_yet" })).status).toBe(400);
     const stranger = "11111111-1111-4111-8111-111111111111";
     expect([404, 409, 400]).toContain((await press(token, { action: "complete", taskId: stranger })).status);
   });

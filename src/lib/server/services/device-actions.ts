@@ -2,13 +2,13 @@ import "server-only";
 import { z } from "zod";
 import { timerMinutes } from "@/lib/shared/lifeos/score";
 import { AppError } from "../errors";
-import { getToday, pauseFocus, resumeFocus, startFocus, stopFocus } from "./lifeos";
+import { answerNotYet, getToday, pauseFocus, resumeFocus, startFocus, stopFocus } from "./lifeos";
 import type { Ctx } from "./progress";
 import { completeQuest } from "./quests";
 
-/** The three physical buttons, and nothing else. A device cannot do anything not listed here. */
+/** What the two physical buttons can do, and nothing else. A device cannot do anything not listed here. */
 export const deviceActionSchema = z.object({
-  action: z.enum(["toggle", "stop", "complete"]),
+  action: z.enum(["toggle", "stop", "complete", "not_yet"]),
   taskId: z.uuid().optional(),
 });
 export type DeviceAction = z.infer<typeof deviceActionSchema>;
@@ -19,6 +19,7 @@ const FOCUS_MINUTES = 25;
  * toggle   = right tap:  start a session as long as the shown task (none for food or logging), or pause, or resume
  * stop     = left hold:  end the session, keeping the minutes
  * complete = right hold: mark the shown task done (same rules as the app: auto-verified tasks refuse)
+ * While the board shows "Done?" its buttons mean complete (right, yes) and not_yet (left): keep the task open.
  * Returns a short plain result for the screen. Harmless refusals are reported, not thrown.
  */
 export async function runDeviceAction(ctx: Ctx, input: DeviceAction): Promise<string> {
@@ -47,6 +48,10 @@ export async function runDeviceAction(ctx: Ctx, input: DeviceAction): Promise<st
         if (!input.taskId) throw new AppError(400, "taskId is required", "VALIDATION");
         await completeQuest(ctx, input.taskId);
         return "done";
+      case "not_yet":
+        if (!input.taskId) throw new AppError(400, "taskId is required", "VALIDATION");
+        await answerNotYet(ctx, input.taskId);
+        return "kept open";
     }
   } catch (err) {
     if (err instanceof AppError && ["ALREADY_DONE", "AUTO_ONLY", "FOCUS_ACTIVE"].includes(err.code ?? "")) {

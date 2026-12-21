@@ -1,3 +1,4 @@
+import type { AskView } from "./ask";
 import type { Path, PetState, Score, ScoreTask } from "./score";
 
 export interface FocusView {
@@ -60,6 +61,8 @@ export interface LifeToday {
   tasks: (ScoreTask & { skipped: boolean })[];
   plan: { saved: boolean; focusTargetMinutes: number; bedtimeMinute: number };
   focus: FocusView | null;
+  /** "Done?": a task your timers have given its full time. Waits for your answer, and never while a timer is going. */
+  ask?: AskView | null;
   focusMinutes: number;
   focusSessions: number;
   score: Score;

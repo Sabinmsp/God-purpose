@@ -6,9 +6,12 @@ import { POST as focusRoute } from "@/app/api/os/focus/[action]/route";
 import { PUT as putPlan } from "@/app/api/os/plan/route";
 import { GET as todayRoute } from "@/app/api/os/today/route";
 import { exportPlayerData } from "@/lib/server/services/export";
+import { runDeviceAction } from "@/lib/server/services/device-actions";
+import { stateFor } from "@/lib/server/services/device-view";
 import {
   addContext,
   addTask,
+  answerNotYet,
   deleteContext,
   getToday,
   listContext,
@@ -214,5 +217,85 @@ describe("API", () => {
     expect(text.length).toBeLessThan(1500); // task list and the four agents' lines included (DEVICE_CONTRACT.md)
     expect(JSON.parse(text)).toMatchObject({ version: 1, provisional: true, focus: null });
     expect(JSON.parse(text).wins).toHaveLength(4);
+  });
+});
+
+describe("the Done? question after a timer", () => {
+  const named = async (title: RegExp, now = MORNING) => (await getToday(at(now))).tasks.find((t) => title.test(t.title))!;
+  const ask = async (minutes: number) => (await getToday(at(later(minutes)))).ask;
+
+  it("is asked when the timer ends, ticks nothing by itself, and waits for an answer", async () => {
+    const code = await named(/^Code/);
+    await startFocus(at(MORNING), code.id, 60);
+    expect(await ask(59)).toBeNull();
+    expect(await ask(60)).toEqual({ taskId: code.id, title: "Code for 60 minutes", minutes: 60 });
+    expect((await named(/^Code/, later(180))).done).toBe(false);
+    expect((await ask(180))?.taskId).toBe(code.id);
+  });
+
+  it("yes is the normal way to finish a task, and ends the question", async () => {
+    const code = await named(/^Code/);
+    await startFocus(at(MORNING), code.id, 60);
+    const ctx = at(later(61));
+    const before = await stateFor(ctx);
+    expect(before.ask).toEqual({ id: code.id, title: "Code", min: 60 });
+    expect(JSON.stringify(before).length).toBeLessThan(2000);
+    expect(await runDeviceAction(ctx, { action: "complete", taskId: before.ask!.id })).toBe("done");
+    const after = await stateFor(at(later(62)));
+    expect(after).not.toHaveProperty("ask");
+    expect(after.wins[0]).toBe(true);
+    expect(after.world.xp).toBeGreaterThan(before.world.xp); // the board celebrates on this
+  });
+
+  it("not yet keeps the task open and stays quiet until you give it more time", async () => {
+    const code = await named(/^Code/);
+    await startFocus(at(MORNING), code.id, 60);
+    expect(await runDeviceAction(at(later(61)), { action: "not_yet", taskId: code.id })).toBe("kept open");
+    expect(await ask(62)).toBeNull();
+    expect((await named(/^Code/, later(62))).done).toBe(false);
+    await startFocus(at(later(70)), code.id, 25);
+    expect(await ask(95)).toMatchObject({ taskId: code.id, minutes: 85 });
+  });
+
+  it("two shorter timers add up", async () => {
+    const code = await named(/^Code/);
+    await startFocus(at(MORNING), code.id, 60);
+    await stopFocus(at(later(30)));
+    expect(await ask(31)).toBeNull();
+    await startFocus(at(later(40)), code.id, 30);
+    expect(await ask(70)).toMatchObject({ taskId: code.id, minutes: 60 });
+  });
+
+  it("never interrupts a timer, then asks about the newest task first", async () => {
+    const code = await named(/^Code/), read = await named(/^Read/);
+    await startFocus(at(MORNING), code.id, 60);
+    await startFocus(at(later(61)), read.id, 20);
+    expect(await ask(70)).toBeNull();
+    await pauseFocus(at(later(71)));
+    expect(await ask(72)).toBeNull();
+    await resumeFocus(at(later(73)));
+    expect((await ask(90))?.taskId).toBe(read.id);
+    await completeQuest(at(later(91)), read.id);
+    expect((await ask(92))?.taskId).toBe(code.id);
+  });
+
+  it("is never about another day, or about somebody else's timers", async () => {
+    const code = await named(/^Code/);
+    await startFocus(at(MORNING), code.id, 60);
+    expect(await ask(24 * 60)).toBeNull();
+    const ana = await otherPlayer();
+    await answerNotYet({ ...at(later(61)), playerId: ana.playerId }, code.id);
+    expect((await ask(62))?.taskId).toBe(code.id);
+    expect((await getToday({ ...at(later(62)), playerId: ana.playerId })).ask).toBeNull();
+  });
+
+  it("the web page can answer not yet, and refuses anything that is not a task", async () => {
+    const code = await named(/^Code/);
+    await startFocus(at(MORNING), code.id, 60);
+    await getToday(at(later(61)));
+    const cookie = await sessionCookie(base, new Date());
+    const send = (body: unknown) => focusRoute(apiRequest("/api/os/focus/not_yet", { body, cookie }), params({ action: "not_yet" }));
+    expect((await send({})).status).toBe(400);
+    expect((await send({ dailyQuestId: code.id })).status).toBe(200);
   });
 });

@@ -27,7 +27,7 @@ erDiagram
 |---|---|---|
 | `context_items` (0008) | Identity, values, goals, commitments, constraints | Imported = unconfirmed; only confirmed items ever reach an agent |
 | `day_plans`, `day_plan_items`, `plan_revisions` | Focus target, bedtime, chosen tasks, every saved version | Revisions are the audit trail of plan changes |
-| `focus_sessions` | Timestamps, paused seconds, status | Unique index: one running/paused session per player |
+| `focus_sessions` | Timestamps, paused seconds, status, `not_yet_at` (you answered "not yet" to "Done?") | Unique index: one running/paused session per player |
 | `lifeos_settings` (0009) | Tracking on/off (default **off**), budget, nudge timing, quiet hours, snooze, custom weights | |
 | `activity_minutes` | (minute, category, label, seconds) | **No title or URL column.** The label is an app name or a domain |
 | `activity_state`, `activity_rules` | Last sync; your corrections | Your rules beat the built-in ones |

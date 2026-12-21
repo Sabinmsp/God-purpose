@@ -7,6 +7,7 @@ import {
   petState,
   type ScoreInput,
 } from "@/lib/shared/lifeos/score";
+import { nextAsk, type TaskTime } from "@/lib/shared/lifeos/ask";
 import type { ContextKind, PlanInput, TaskInput } from "@/lib/shared/lifeos/schemas";
 import type { FocusView, LifeToday } from "@/lib/shared/lifeos/types";
 import { localClock } from "@/lib/shared/time";
@@ -113,6 +114,15 @@ export function stopFocus(ctx: Ctx) {
       where id = ${row.id}
     `;
   });
+}
+
+/** "Not yet": the task stays open, and you are not asked about it again until you give it more time. */
+export async function answerNotYet(ctx: Ctx, dailyQuestId: string) {
+  await ctx.sql`
+    update focus_sessions set not_yet_at = ${ctx.now}
+    where player_id = ${ctx.playerId} and local_date = ${today(ctx)} and daily_quest_id = ${dailyQuestId}
+      and ended_at is not null and not_yet_at is null
+  `;
 }
 
 export function savePlan(ctx: Ctx, input: PlanInput) {
@@ -230,6 +240,18 @@ export async function getToday(ctx: Ctx): Promise<LifeToday> {
       }
     : null;
 
+  // "Done?" is never asked while a timer is going. Newest first, so the question is about what you just did.
+  const times = active
+    ? []
+    : await q<TaskTime[]>`
+        select daily_quest_id as "taskId", coalesce(sum(focused_seconds), 0)::int as seconds
+        from focus_sessions
+        where player_id = ${ctx.playerId} and local_date = ${date} and daily_quest_id is not null and ended_at is not null
+        group by daily_quest_id
+        having bool_or(not_yet_at is null)
+        order by max(ended_at) desc
+      `;
+
   const [last] = await q<{ at: Date | null }[]>`
     select max(completed_at) as at from daily_quests where player_id = ${ctx.playerId} and local_date = ${date} and status = 'done'
   `;
@@ -266,6 +288,7 @@ export async function getToday(ctx: Ctx): Promise<LifeToday> {
     tasks,
     plan: { saved: Boolean(plan), focusTargetMinutes: input.focusTargetMinutes, bedtimeMinute: bedtime },
     focus,
+    ask: nextAsk(tasks, times),
     focusMinutes,
     focusSessions: sums.sessions,
     score,
