@@ -1,4 +1,5 @@
 import { askTitle } from "./ask";
+import { forDevice, type DeviceGoal } from "./deadlines";
 import { timerMinutes } from "./score";
 import type { LifeToday } from "./types";
 import { PILLARS, type Pillar } from "../pillars";
@@ -32,6 +33,8 @@ export interface DeviceStateV1 {
    * Right button = complete, left = not_yet. Older firmware ignores it.
    */
   ask?: { id: string; title: string; min: number };
+  /** Optional: your dated savings goals, nearest first, at most 3. A percentage and days left only, never an amount. */
+  goals?: DeviceGoal[];
   /** The one task to show. The id lets the device say which task a button press is about. */
   task: { id: string; title: string; pillar: string } | null;
   /** Today's list for the board to show and choose from: in the app's own order (a finished task stays where it was, so the board can cross it out), at most 8. */
@@ -127,6 +130,7 @@ export function deviceState(t: LifeToday, now: Date, voices: { pillar: string; s
     weather,
     wins: PILLARS.map((p) => t.score.winPillars[p]) as DeviceStateV1["wins"],
     ...(t.ask ? { ask: { id: t.ask.taskId, title: askTitle(t.ask.title), min: t.ask.minutes } } : {}),
+    ...(t.deadlines?.length ? { goals: forDevice(t.deadlines) } : {}),
     ...(safeBrief(brief).length ? { brief: safeBrief(brief) } : {}),
     ...(safeVision(vision) ? { vision: safeVision(vision)! } : {}),
   };

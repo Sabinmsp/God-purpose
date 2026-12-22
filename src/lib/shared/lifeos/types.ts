@@ -1,4 +1,5 @@
 import type { AskView } from "./ask";
+import type { Deadline } from "./deadlines";
 import type { Path, PetState, Score, ScoreTask } from "./score";
 
 export interface FocusView {
@@ -63,6 +64,8 @@ export interface LifeToday {
   focus: FocusView | null;
   /** "Done?": a task your timers have given its full time. Waits for your answer, and never while a timer is going. */
   ask?: AskView | null;
+  /** Savings vaults that have a target date, nearest first: what to save each week to arrive on time. */
+  deadlines?: Deadline[];
   focusMinutes: number;
   focusSessions: number;
   score: Score;

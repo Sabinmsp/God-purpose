@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { LifeToday } from "@/lib/shared/lifeos/types";
 import { PILLARS, PILLAR_META, type Pillar } from "@/lib/shared/pillars";
 import { timerMinutes } from "@/lib/shared/lifeos/score";
+import { formatAud } from "@/lib/shared/money";
 import type { SuggestionView } from "@/lib/server/services/harness";
 import Suggestions from "./Suggestions";
 import { message, osRequest } from "./request";
@@ -186,6 +187,29 @@ export default function TodayView() {
                 <button className="os-btn primary" disabled={busy} onClick={() => completeTask(t.ask!.taskId)}>Yes, it&apos;s done</button>
                 <button className="os-btn" disabled={busy} onClick={() => focusAction("not_yet", { dailyQuestId: t.ask!.taskId })}>Not yet</button>
               </div>
+            </section>
+          )}
+
+          {t.deadlines && t.deadlines.length > 0 && (
+            <section className="os-card" aria-label="Deadlines">
+              <h2>Deadlines</h2>
+              {t.deadlines.map((d) => (
+                <div key={d.key} style={{ marginTop: 10 }}>
+                  <p style={{ fontSize: 18, fontWeight: 800 }}>
+                    {d.short}{" "}
+                    <span className="os-note" style={{ fontWeight: 400 }}>
+                      {d.reached ? "reached" : d.daysLeft >= 0 ? `${d.daysLeft} days left` : `${-d.daysLeft} days past`} · {d.targetDate}
+                    </span>
+                  </p>
+                  <div className="os-bar" style={{ margin: "6px 0" }} role="progressbar" aria-label={`${d.short} saved`} aria-valuenow={d.pct} aria-valuemin={0} aria-valuemax={100}>
+                    <span style={{ width: `${d.pct}%`, background: d.onTrack ? "var(--mint)" : "var(--amber)" }} />
+                  </div>
+                  <p className="os-note">
+                    {formatAud(d.savedCents, { whole: true })} of {formatAud(d.targetCents, { whole: true })} ({d.pct}%) ·{" "}
+                    {d.reached ? "done" : `save ${formatAud(d.weeklyNeededCents, { whole: true })} a week`} · {d.onTrack ? "on track" : "behind"}
+                  </p>
+                </div>
+              ))}
             </section>
           )}
 

@@ -8,6 +8,7 @@ import {
   type ScoreInput,
 } from "@/lib/shared/lifeos/score";
 import { nextAsk, type TaskTime } from "@/lib/shared/lifeos/ask";
+import { deadlines } from "@/lib/shared/lifeos/deadlines";
 import type { ContextKind, PlanInput, TaskInput } from "@/lib/shared/lifeos/schemas";
 import type { FocusView, LifeToday } from "@/lib/shared/lifeos/types";
 import { localClock } from "@/lib/shared/time";
@@ -256,6 +257,15 @@ export async function getToday(ctx: Ctx): Promise<LifeToday> {
     select max(completed_at) as at from daily_quests where player_id = ${ctx.playerId} and local_date = ${date} and status = 'done'
   `;
 
+  // Vaults with a target date become deadlines (balances always from the ledger).
+  const vaults = await q<{ key: string; name: string; target_cents: number; saved_cents: number; start_date: string; target_date: string }[]>`
+    select g.key, g.name, g.target_cents::float8 as target_cents, coalesce(sum(l.amount_cents), 0)::float8 as saved_cents,
+           g.start_date::text as start_date, g.target_date::text as target_date
+    from savings_goals g left join savings_ledger l on l.goal_id = g.id
+    where g.player_id = ${ctx.playerId} and g.target_date is not null
+    group by g.id
+  `;
+
   const act = await activityFacts(ctx);
   const clock = localClock(ctx.now);
   const bedtime = plan?.bedtime_minute ?? DEFAULT_BEDTIME;
@@ -289,6 +299,10 @@ export async function getToday(ctx: Ctx): Promise<LifeToday> {
     plan: { saved: Boolean(plan), focusTargetMinutes: input.focusTargetMinutes, bedtimeMinute: bedtime },
     focus,
     ask: nextAsk(tasks, times),
+    deadlines: deadlines(
+      vaults.map((v) => ({ key: v.key, name: v.name, targetCents: v.target_cents, savedCents: v.saved_cents, startDate: v.start_date, targetDate: v.target_date })),
+      date,
+    ),
     focusMinutes,
     focusSessions: sums.sessions,
     score,

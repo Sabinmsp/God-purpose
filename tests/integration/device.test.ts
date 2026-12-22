@@ -292,3 +292,21 @@ describe("the right button times a task by its own length", () => {
     expect(body.result).toBe("no timer: hold done");
   });
 });
+
+describe("deadlines reach the Today page and the board", () => {
+  it("a vault with a target date becomes a deadline, and the board gets no amount", async () => {
+    const ctx = ctxAt(base, new Date());
+    const day = (await getToday(ctx)).date;
+    expect((await getToday(ctx)).deadlines).toEqual([]); // no dates yet: no deadlines
+    const in70 = new Date(Date.parse(`${day}T00:00:00Z`) + 70 * 86_400_000).toISOString().slice(0, 10);
+    await base.sql`update savings_goals set target_date = ${in70} where player_id = ${base.playerId} and key = 'tuition'`;
+    const t = await getToday(ctx);
+    expect(t.deadlines).toHaveLength(1);
+    expect(t.deadlines![0]).toMatchObject({ short: "Tuition", tag: "Uni", daysLeft: 70, pct: 0, weeklyNeededCents: 130_000, onTrack: true });
+    const { token } = await mint();
+    const body = await (await deviceState(bearer(token), params({}))).json();
+    expect(body.goals).toEqual([{ n: "Tuition", t: "Uni", p: 0, pct: 0, days: 70, ok: true }]);
+    expect(JSON.stringify(body.goals)).not.toMatch(/cents|\$|13,?000/);
+    expect(JSON.stringify(body).length).toBeLessThan(2000);
+  });
+});
