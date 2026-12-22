@@ -23,6 +23,13 @@ export async function worldFacts(q: Q, playerId: string, now: Date): Promise<Wor
          where g.player_id = ${playerId} and g.name ilike '%tuition%')::float8 as tuition_saved,
       exists (select 1 from savings_ledger where player_id = ${playerId} and kind = 'deposit' and occurred_on = ${date}) as deposit_today
   `;
+  // The goals that upgrade the world are the real vaults, each on its own (never the total of all savings).
+  const vaults = await q<{ key: string; target: number; saved: number }[]>`
+    select g.key, g.target_cents::float8 as target, coalesce(sum(l.amount_cents), 0)::float8 as saved
+    from savings_goals g left join savings_ledger l on l.goal_id = g.id
+    where g.player_id = ${playerId} and g.key in ('macbook', 'car') group by g.id
+  `;
+  const reached = (key: string) => vaults.some((v) => v.key === key && v.target > 0 && v.saved >= v.target);
   return {
     xpToday: xp.n,
     focusCompleted: focus.n,
@@ -33,5 +40,7 @@ export async function worldFacts(q: Q, playerId: string, now: Date): Promise<Wor
     tuitionReached: money.tuition_target !== null && (money.tuition_saved ?? 0) >= money.tuition_target,
     tuitionPct: money.tuition_target && money.tuition_target > 0 ? ((money.tuition_saved ?? 0) / money.tuition_target) * 100 : null,
     depositToday: money.deposit_today,
+    macbookReached: reached("macbook"),
+    carReached: reached("car"),
   };
 }

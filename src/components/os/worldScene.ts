@@ -36,7 +36,7 @@ export interface SceneInput {
   minute: number;
   act: WorldAct;
   unlocks: number;
-  home: 0 | 1;
+  home: 0 | 1 | 2;
   xp: number;
   pet: PetState;
   /** A task was just completed: the dog celebrates. */

@@ -46,9 +46,11 @@ const UNLOCK_WHY: Record<UnlockName, string> = {
   accessory: "complete Four Wins once",
   books: "win Mental on 5 days",
   tree: "be active on 5 of the last 7 days",
-  macbook: "save A$3,500",
+  macbook: "fill the MacBook vault",
   graduation: "save the tuition target",
   chest: "save any money",
+  desk: "complete 20 focus sessions (board only)",
+  car: "fill the Car vault (board only)",
 };
 
 /** The same scene the board draws, with every state and event available as a switch. */
@@ -59,7 +61,7 @@ export default function WorldSimulator({ real, task }: { real: { world: WorldV1;
   const [act, setAct] = useState<WorldAct>("idle");
   const [pet, setPet] = useState<PetState>("idle");
   const [unlocks, setUnlocks] = useState(UNLOCK.ball | UNLOCK.chest);
-  const [home, setHome] = useState<0 | 1>(0);
+  const [home, setHome] = useState<0 | 1 | 2>(0);
   const [xp, setXp] = useState(0);
   const [coin, setCoin] = useState(false);
   const [celebrateUntil, setCelebrateUntil] = useState(0);

@@ -133,7 +133,7 @@ function workOf(t: LifeToday, nextTitle: string | null): { work?: NonNullable<De
   return { work: { done: c.doneMinutes, goal: c.goalMinutes, behind: c.behindMinutes, say: c.say, ...(c.plan ? { plan: c.plan } : {}) } };
 }
 
-const NO_FACTS: WorldFacts = { xpToday: 0, focusCompleted: 0, fourWinsDays: 0, mentalWinDays: 0, activeDaysLast7: 0, savedCents: 0, tuitionReached: false, tuitionPct: null, depositToday: false };
+const NO_FACTS: WorldFacts = { xpToday: 0, focusCompleted: 0, fourWinsDays: 0, mentalWinDays: 0, activeDaysLast7: 0, savedCents: 0, tuitionReached: false, tuitionPct: null, depositToday: false, macbookReached: false, carReached: false };
 
 export function deviceState(t: LifeToday, now: Date, voices: { pillar: string; say: string }[] = [], facts: WorldFacts = NO_FACTS, weather: WeatherV1 | null = null, brief: string[] = [], vision: VisionV1 | null = null): DeviceStateV1 {
   const task =

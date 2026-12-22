@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { RULES, UNLOCK, actOf, unlocksOf, worldOf, type WorldFacts } from "@/lib/shared/lifeos/world";
 import type { LifeToday } from "@/lib/shared/lifeos/types";
 
-const none: WorldFacts = { xpToday: 0, focusCompleted: 0, fourWinsDays: 0, mentalWinDays: 0, activeDaysLast7: 0, savedCents: 0, tuitionReached: false, tuitionPct: null, depositToday: false };
+const none: WorldFacts = { xpToday: 0, focusCompleted: 0, fourWinsDays: 0, mentalWinDays: 0, activeDaysLast7: 0, savedCents: 0, tuitionReached: false, tuitionPct: null, depositToday: false, macbookReached: false, carReached: false };
 const today = (o: { hour?: number; focus?: "running" | "paused" | null; pet?: string } = {}) =>
   ({
     time: { hour: o.hour ?? 14, minute: 0 },
@@ -34,11 +34,16 @@ describe("living world: nothing is invented", () => {
     expect(JSON.stringify(worldOf(today(), { ...none, savedCents: 123456, tuitionPct: 9 }, null))).not.toContain("123456");
   });
 
-  it("savings milestones: A$500 upgrades the home, A$3,500 unlocks the MacBook, just under does not", () => {
+  it("real goals upgrade the world: the cabin at A$500, the house at half of tuition, the laptop and car only when THEIR vault is full", () => {
     expect(worldOf(today(), { ...none, savedCents: RULES.homeCents - 1 }, null).home).toBe(0);
     expect(worldOf(today(), { ...none, savedCents: RULES.homeCents }, null).home).toBe(1);
-    expect(unlocksOf({ ...none, savedCents: RULES.macbookCents - 1 }) & UNLOCK.macbook).toBe(0);
-    expect(unlocksOf({ ...none, savedCents: RULES.macbookCents }) & UNLOCK.macbook).toBe(UNLOCK.macbook);
+    expect(worldOf(today(), { ...none, savedCents: RULES.homeCents, tuitionPct: RULES.houseTuitionPct - 1 }, null).home).toBe(1);
+    expect(worldOf(today(), { ...none, savedCents: RULES.homeCents, tuitionPct: RULES.houseTuitionPct }, null).home).toBe(2);
+    expect(unlocksOf({ ...none, savedCents: 9_999_999 }) & UNLOCK.macbook).toBe(0); // lots saved elsewhere is not a new laptop
+    expect(unlocksOf({ ...none, macbookReached: true }) & UNLOCK.macbook).toBe(UNLOCK.macbook);
+    expect(unlocksOf({ ...none, carReached: true }) & UNLOCK.car).toBe(UNLOCK.car);
+    expect(unlocksOf({ ...none, focusCompleted: RULES.deskSessions - 1 }) & UNLOCK.desk).toBe(0);
+    expect(unlocksOf({ ...none, focusCompleted: RULES.deskSessions }) & UNLOCK.desk).toBe(UNLOCK.desk);
     expect(unlocksOf({ ...none, savedCents: 1 }) & UNLOCK.chest).toBe(UNLOCK.chest);
     expect(unlocksOf(none) & UNLOCK.chest).toBe(0);
   });
