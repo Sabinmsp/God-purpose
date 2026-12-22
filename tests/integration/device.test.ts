@@ -37,7 +37,7 @@ describe("device tokens (contract only, no hardware)", () => {
     expect(JSON.stringify(body).length).toBeLessThan(2000);
     expect(body.wins).toHaveLength(4);
     expect(body.tasks.length).toBeGreaterThan(0);
-    expect(body.tasks.length).toBeLessThanOrEqual(5);
+    expect(body.tasks.length).toBeLessThanOrEqual(8);
     expect(Object.keys(body.tasks[0]).sort()).toEqual(["done", "id", "min", "title"]);
   });
 
@@ -252,6 +252,17 @@ describe("the living world uses real records", () => {
     w = await world(token);
     expect(w.home).toBe(1);
     expect(w.unlocks & 16).toBe(0);
+  });
+
+  it("a finished task keeps its place in the list, so the board can cross it out", async () => {
+    const { token } = await mint("Board", true);
+    const read = async () => (await (await deviceState(bearer(token), params({}))).json()).tasks as { id: string; done: boolean }[];
+    const before = await read();
+    const manual = before.find((t) => !t.done && !(t as { min?: number }).min)!;
+    await press(token, { action: "complete", taskId: manual.id });
+    const after = await read();
+    expect(after.map((t) => t.id)).toEqual(before.map((t) => t.id));
+    expect(after.find((t) => t.id === manual.id)!.done).toBe(true);
   });
 
   it("a completed task adds to today's XP", async () => {
