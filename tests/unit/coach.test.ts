@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coach, expectedMinutes, hm, incomeLine, WORK_GOAL_MINUTES, type CoachIn } from "@/lib/shared/lifeos/coach";
+import { coach, expectedMinutes, hm, incomeLine, recoveryPlan, WORK_GOAL_MINUTES, type CoachIn } from "@/lib/shared/lifeos/coach";
 
 const base: CoachIn = { hour: 10, minute: 0, doneMinutes: 0, goalMinutes: WORK_GOAL_MINUTES, running: false, remainingSeconds: 0, asking: false, sinceSessionMinutes: null, nextTitle: "Code", openTasks: 5 };
 const say = (over: Partial<CoachIn>) => coach({ ...base, ...over }).say;
@@ -73,6 +73,21 @@ describe("the coach", () => {
     expect(say({ hour: 10, minute: 40, doneMinutes: 120, behindMoney: "tuition" })).toMatch(/to go/); // other slots stay about work
     expect(incomeLine("tuition", 9)).not.toMatch(/\$/);
     for (let h = 0; h < 24; h++) expect(incomeLine("tuition", h).length).toBeLessThanOrEqual(34);
+  });
+
+  it("gives a recovery plan from the time left, only while behind", () => {
+    // 14:00, 3h15 done: 285 to go = 6 sessions = 6*50+5*10 = 350 min needed, 360 left until 20:00
+    expect(coach({ ...base, hour: 14, doneMinutes: 195 }).plan).toBe("6 x 50m, 10m breaks. Go.");
+    // 17:00, 3h done: 300 to go needs 6 sessions = 350 min, only 180 left: 3 sessions fit (3*60-10)
+    expect(coach({ ...base, hour: 17, doneMinutes: 180 }).plan).toBe("Only 2h 30m fits. Do 3 x 50m.");
+    expect(coach({ ...base, hour: 19, minute: 50, doneMinutes: 100 }).plan).toBe("Rest now. Fresh start at 8.");
+    expect(coach({ ...base, hour: 14, doneMinutes: 240 }).plan).toBeNull(); // on pace: no plan
+    expect(coach({ ...base, hour: 14, doneMinutes: 195, running: true, remainingSeconds: 900 }).plan).toBeNull();
+    expect(recoveryPlan(14 * 60, 480, 480)).toBeNull();
+    for (let h = 8; h < 21; h++) for (const d of [0, 100, 300, 470]) {
+      const p = recoveryPlan(h * 60, d, 480);
+      if (p) { expect(p.length).toBeLessThanOrEqual(34); expect(p).not.toMatch(/\$/); }
+    }
   });
 
   it("winds down late in the evening", () => {

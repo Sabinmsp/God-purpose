@@ -36,6 +36,8 @@ export interface CoachOut {
   behindMinutes: number;
   /** At most 34 characters. */
   say: string;
+  /** A recovery plan from the time you have left today, only while you are behind (at most 34 characters); else null. */
+  plan: string | null;
 }
 
 /** Your working day: the goal is spread evenly over these hours. */
@@ -76,7 +78,7 @@ export function coach(i: CoachIn): CoachOut {
   else if (i.nextTitle === null && i.openTasks === 0) say = `${hm(left)} to go. Add a task.`;
   else if (i.behindMoney && Math.floor(now / 30) % 3 === 2) say = incomeLine(i.behindMoney, i.hour);
   else say = done === 0 ? `${hm(left)} to go. Let's start.` : `${hm(left)} to go. One more session.`;
-  return { ...base, say: say.slice(0, 34) };
+  return { ...base, say: say.slice(0, 34), plan: behindMinutes > 0 && !i.running && !i.asking ? recoveryPlan(now, done, i.goalMinutes) : null };
 }
 
 /** Practical things that bring money in. Generic on purpose: no names, no amounts. Tuition comes first. */
@@ -84,4 +86,23 @@ const INCOME = ["Message 1 client today.", "Send 1 invoice or quote.", "Apply fo
 export function incomeLine(kind: "tuition" | "other", hour: number): string {
   const task = INCOME[hour % INCOME.length];
   return kind === "tuition" ? `Tuition first. ${task}`.slice(0, 34) : `Earn more. ${task}`.slice(0, 34);
+}
+
+export const SESSION_MIN = 50;
+export const BREAK_MIN = 10;
+
+/**
+ * What to do with the time that is left today to catch up: sessions of 50 minutes with 10-minute breaks. When the
+ * whole goal no longer fits before the day ends, say what does fit instead of pretending.
+ */
+export function recoveryPlan(now: number, doneMinutes: number, goalMinutes: number): string | null {
+  const need = goalMinutes - doneMinutes;
+  if (need <= 0) return null;
+  const left = Math.max(0, DAY_END - Math.max(now, DAY_START));
+  const sessions = Math.ceil(need / SESSION_MIN);
+  const timeNeeded = sessions * SESSION_MIN + (sessions - 1) * BREAK_MIN;
+  if (timeNeeded <= left) return `${sessions} x ${SESSION_MIN}m, ${BREAK_MIN}m breaks. Go.`;
+  const fit = Math.floor((left + BREAK_MIN) / (SESSION_MIN + BREAK_MIN));
+  if (fit <= 0) return "Rest now. Fresh start at 8.";
+  return `Only ${hm(fit * SESSION_MIN)} fits. Do ${fit} x ${SESSION_MIN}m.`.slice(0, 34);
 }

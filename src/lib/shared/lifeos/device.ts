@@ -40,7 +40,7 @@ export interface DeviceStateV1 {
   /** Optional: the one task to start now and a short why (no amounts). Absent while a timer runs or a question waits. */
   next?: { id: string; title: string; min: number; why: string };
   /** Optional: the daily focused-work goal, in minutes: done so far, the goal, and the coach's one short line. */
-  work?: { done: number; goal: number; behind: number; say: string };
+  work?: { done: number; goal: number; behind: number; say: string; plan?: string };
   /** The one task to show. The id lets the device say which task a button press is about. */
   task: { id: string; title: string; pillar: string } | null;
   /** Today's list for the board to show and choose from: in the app's own order (a finished task stays where it was, so the board can cross it out), at most 8. */
@@ -130,7 +130,7 @@ function workOf(t: LifeToday, nextTitle: string | null): { work?: NonNullable<De
     openTasks: t.tasks.filter((x) => !x.done && !x.skipped).length,
     behindMoney: behindMoney.length ? (behindMoney.some((x) => x.key === "tuition") ? "tuition" : "other") : null,
   });
-  return { work: { done: c.doneMinutes, goal: c.goalMinutes, behind: c.behindMinutes, say: c.say } };
+  return { work: { done: c.doneMinutes, goal: c.goalMinutes, behind: c.behindMinutes, say: c.say, ...(c.plan ? { plan: c.plan } : {}) } };
 }
 
 const NO_FACTS: WorldFacts = { xpToday: 0, focusCompleted: 0, fourWinsDays: 0, mentalWinDays: 0, activeDaysLast7: 0, savedCents: 0, tuitionReached: false, tuitionPct: null, depositToday: false };
