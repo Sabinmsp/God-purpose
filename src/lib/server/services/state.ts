@@ -14,6 +14,7 @@ import { journalForDay } from "./journal";
 import { financeSummary, listSavings } from "./money";
 import { getPlayer, settingsOf } from "./player";
 import { campaignDays, getCampaign } from "./campaign";
+import { rewardFrom, rewardRow } from "./rewards";
 import { activeDays, levelsOf, pillarXp, streaksFrom, type Ctx } from "./progress";
 import { ensureBoard, listDaily, listDefinitions } from "./quests";
 import { wellbeingSummary } from "./wellbeing";
@@ -57,7 +58,7 @@ export async function buildState(ctx: Ctx, opts: { welcome?: boolean } = {}): Pr
   await ensureBoard(q, ctx.playerId, date);
   const campaign = await getCampaign(q, ctx.playerId);
 
-  const [player, xp, quests, library, savings, finance, body, goals, journal, week, days, unlockRows, achievementRows, xpTodayRows, creds, cDays, doneRows, wellbeing, devices] =
+  const [player, xp, quests, library, savings, finance, body, goals, journal, week, days, unlockRows, achievementRows, xpTodayRows, creds, cDays, doneRows, wellbeing, rewardStored, devices] =
     await Promise.all([
       getPlayer(q, ctx.playerId),
       pillarXp(q, ctx.playerId),
@@ -86,6 +87,7 @@ export async function buildState(ctx: Ctx, opts: { welcome?: boolean } = {}): Pr
         select pillar, count(*)::int as n from daily_quests where player_id = ${ctx.playerId} and status = 'done' group by pillar
       `,
       wellbeingSummary(q, ctx.playerId, date),
+      rewardRow(q, ctx.playerId),
       q<{ n: number }[]>`select count(*)::int as n from push_subscriptions where player_id = ${ctx.playerId}`.then((r) => r[0].n),
     ]);
 
@@ -137,6 +139,7 @@ export async function buildState(ctx: Ctx, opts: { welcome?: boolean } = {}): Pr
     finance,
     body,
     goals,
+    reward: rewardFrom(rewardStored, days, date),
     unlocks: unlockRows.map((r) => ({ key: r.key, unlockedAt: r.unlocked_at.toISOString() })),
     achievements: achievementRows.map((r) => ({ key: r.key, earnedAt: r.earned_at.toISOString() })),
     welcome: null,

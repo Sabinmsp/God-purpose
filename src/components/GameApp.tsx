@@ -32,6 +32,7 @@ import { WellbeingCard } from "./panels/Wellbeing";
 import { Bar, Portrait } from "./ui";
 import { PillarIcon, PixelIcon } from "@/components/PixelIcon";
 import { BossCard } from "./Boss";
+import { RewardCard, RewardPanel } from "./Reward";
 
 export default function GameApp() {
   return (
@@ -160,6 +161,7 @@ function SidePanel() {
     <aside className="hidden w-[340px] shrink-0 flex-col gap-3 border-l-4 border-[#04061a] bg-navy-950 p-3 lg:flex" aria-label="Today">
       <DailyFour />
       <BossCard className="px-panel shrink-0 !p-3" compact />
+      <RewardCard className="px-panel shrink-0 !p-3" compact />
       <WellbeingCard />
       <Hotbar />
     </aside>
@@ -239,6 +241,8 @@ function PanelHost() {
       return <StudyPanel onClose={close} />;
     case "weekly":
       return <WeeklyPanel onClose={close} />;
+    case "reward":
+      return <RewardPanel onClose={close} />;
     case "guide":
       return <GuidePanel onClose={close} />;
     case "focus":

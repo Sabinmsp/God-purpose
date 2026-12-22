@@ -668,6 +668,38 @@ test("room stations: the shrine's prayer timer and sacred reading, and the resea
   await expect(page.getByText(/Win Mental on \d+ more days? \(14 in all\) and the Coding Station appears here/)).toBeVisible();
 });
 
+test("real reward: name a prize, see the ladder, and the run is counted from recorded days", async ({ browser }) => {
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await phone.newPage();
+  await login(page, "today");
+  await expect(page.getByTestId("reward-card")).toHaveAttribute("data-state", "empty");
+  await page.getByTestId("reward-set").click();
+  await page.getByTestId("reward-title-input").fill("Laptop");
+  await expect(page.getByTestId("reward-label-3")).toHaveAttribute("placeholder", "Laptop");
+  await page.getByTestId("reward-save").click();
+  const card = page.getByTestId("reward-card");
+  await expect(card).toHaveAttribute("data-state", "active");
+  await expect(page.getByTestId("reward-title")).toHaveText("Laptop");
+  await expect(card.getByRole("list", { name: "Reward ladder" }).getByRole("listitem")).toHaveCount(4);
+  await expect(page.getByTestId("reward-step-21")).toContainText("Laptop");
+  // The run comes from the server's recorded days, never from the page.
+  const s = await state(page);
+  expect(s.reward.title).toBe("Laptop");
+  await expect(page.getByTestId("reward-run")).toHaveAttribute("data-run", String(s.reward.streak.current));
+  // Treats are locked until the run reaches them, and nothing awards XP.
+  await expect(page.getByTestId("reward-step-3")).toHaveAttribute("data-status", s.reward.streak.best >= 3 ? "earned" : "locked");
+  // Edit the name and remove the reward again.
+  await page.getByTestId("reward-edit").click();
+  await page.getByTestId("reward-title-input").fill("New laptop");
+  await page.getByTestId("reward-save").click();
+  await expect(page.getByTestId("reward-title")).toHaveText("New laptop");
+  await page.getByTestId("reward-edit").click();
+  await page.getByTestId("reward-remove").click();
+  await page.getByTestId("reward-remove-confirm").click();
+  await expect(page.getByTestId("reward-card")).toHaveAttribute("data-state", "empty");
+  expect((await state(page)).reward).toBeNull();
+});
+
 test("logout ends the session on the server", async ({ page }) => {
   await login(page);
   await page.getByRole("button", { name: "Settings" }).click();

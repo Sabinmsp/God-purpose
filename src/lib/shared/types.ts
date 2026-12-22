@@ -1,3 +1,4 @@
+import type { RewardView } from "./rewards";
 import type { WeeklyBoss } from "./boss";
 import type { ReminderLevel } from "./nudge";
 import type { CampaignDay, CampaignInfo, CampaignProgress } from "./campaign";
@@ -233,6 +234,8 @@ export interface GameState {
   finance: FinanceSummary;
   body: BodySummary;
   goals: GoalView[];
+  /** The real-life reward the player is working toward, with its ladder of treats (null when none is set). */
+  reward: RewardView | null;
   unlocks: { key: string; unlockedAt: string }[];
   achievements: { key: string; earnedAt: string }[];
   welcome: WelcomeData | null;
