@@ -1,5 +1,6 @@
 import { askTitle } from "./ask";
 import { forDevice, type DeviceGoal } from "./deadlines";
+import { nextStep } from "./next-step";
 import { timerMinutes } from "./score";
 import type { LifeToday } from "./types";
 import { PILLARS, type Pillar } from "../pillars";
@@ -35,6 +36,8 @@ export interface DeviceStateV1 {
   ask?: { id: string; title: string; min: number };
   /** Optional: your dated savings goals, nearest first, at most 3. A percentage and days left only, never an amount. */
   goals?: DeviceGoal[];
+  /** Optional: the one task to start now and a short why (no amounts). Absent while a timer runs or a question waits. */
+  next?: { id: string; title: string; min: number; why: string };
   /** The one task to show. The id lets the device say which task a button press is about. */
   task: { id: string; title: string; pillar: string } | null;
   /** Today's list for the board to show and choose from: in the app's own order (a finished task stays where it was, so the board can cross it out), at most 8. */
@@ -103,6 +106,11 @@ export function safeBrief(lines: unknown): string[] {
     .slice(0, 3);
 }
 
+function nextOf(t: LifeToday): { next?: NonNullable<DeviceStateV1["next"]> } {
+  const n = nextStep(t);
+  return n ? { next: { id: n.id, title: n.title, min: n.minutes, why: n.why } } : {};
+}
+
 const NO_FACTS: WorldFacts = { xpToday: 0, focusCompleted: 0, fourWinsDays: 0, mentalWinDays: 0, activeDaysLast7: 0, savedCents: 0, tuitionReached: false, tuitionPct: null, depositToday: false };
 
 export function deviceState(t: LifeToday, now: Date, voices: { pillar: string; say: string }[] = [], facts: WorldFacts = NO_FACTS, weather: WeatherV1 | null = null, brief: string[] = [], vision: VisionV1 | null = null): DeviceStateV1 {
@@ -131,6 +139,7 @@ export function deviceState(t: LifeToday, now: Date, voices: { pillar: string; s
     wins: PILLARS.map((p) => t.score.winPillars[p]) as DeviceStateV1["wins"],
     ...(t.ask ? { ask: { id: t.ask.taskId, title: askTitle(t.ask.title), min: t.ask.minutes } } : {}),
     ...(t.deadlines?.length ? { goals: forDevice(t.deadlines) } : {}),
+    ...nextOf(t),
     ...(safeBrief(brief).length ? { brief: safeBrief(brief) } : {}),
     ...(safeVision(vision) ? { vision: safeVision(vision)! } : {}),
   };
