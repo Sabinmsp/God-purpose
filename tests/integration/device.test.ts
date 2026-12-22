@@ -37,7 +37,7 @@ describe("device tokens (contract only, no hardware)", () => {
     expect(JSON.stringify(body).length).toBeLessThan(2000);
     expect(body.wins).toHaveLength(4);
     expect(body.tasks.length).toBeGreaterThan(0);
-    expect(body.tasks.length).toBeLessThanOrEqual(5);
+    expect(body.tasks.length).toBeLessThanOrEqual(8);
     expect(Object.keys(body.tasks[0]).sort()).toEqual(["done", "id", "min", "title"]);
   });
 
@@ -254,6 +254,17 @@ describe("the living world uses real records", () => {
     expect(w.unlocks & 16).toBe(0);
   });
 
+  it("a finished task keeps its place in the list, so the board can cross it out", async () => {
+    const { token } = await mint("Board", true);
+    const read = async () => (await (await deviceState(bearer(token), params({}))).json()).tasks as { id: string; done: boolean }[];
+    const before = await read();
+    const manual = before.find((t) => !t.done && !(t as { min?: number }).min)!;
+    await press(token, { action: "complete", taskId: manual.id });
+    const after = await read();
+    expect(after.map((t) => t.id)).toEqual(before.map((t) => t.id));
+    expect(after.find((t) => t.id === manual.id)!.done).toBe(true);
+  });
+
   it("a completed task adds to today's XP", async () => {
     const { token } = await mint("Board", true);
     const tasks = (await getToday(ctxAt(base, new Date()))).tasks;
@@ -279,5 +290,23 @@ describe("the right button times a task by its own length", () => {
     const body = await (await press(token, (await taskNamed(/nutrition/i)).id)).json();
     expect(body.focus).toBeNull();
     expect(body.result).toBe("no timer: hold done");
+  });
+});
+
+describe("deadlines reach the Today page and the board", () => {
+  it("a vault with a target date becomes a deadline, and the board gets no amount", async () => {
+    const ctx = ctxAt(base, new Date());
+    const day = (await getToday(ctx)).date;
+    expect((await getToday(ctx)).deadlines).toEqual([]); // no dates yet: no deadlines
+    const in70 = new Date(Date.parse(`${day}T00:00:00Z`) + 70 * 86_400_000).toISOString().slice(0, 10);
+    await base.sql`update savings_goals set target_date = ${in70} where player_id = ${base.playerId} and key = 'tuition'`;
+    const t = await getToday(ctx);
+    expect(t.deadlines).toHaveLength(1);
+    expect(t.deadlines![0]).toMatchObject({ short: "Tuition", tag: "Uni", daysLeft: 70, pct: 0, weeklyNeededCents: 130_000, onTrack: true });
+    const { token } = await mint();
+    const body = await (await deviceState(bearer(token), params({}))).json();
+    expect(body.goals).toEqual([{ n: "Tuition", t: "Uni", p: 0, pct: 0, days: 70, ok: true }]);
+    expect(JSON.stringify(body.goals)).not.toMatch(/cents|\$|13,?000/);
+    expect(JSON.stringify(body).length).toBeLessThan(2000);
   });
 });

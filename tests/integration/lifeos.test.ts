@@ -214,7 +214,7 @@ describe("API", () => {
     const res = await deviceState(apiRequest("/api/os/device-state", { cookie }));
     const text = await res.text();
     expect(text).not.toContain("SECRET-MARKER");
-    expect(text.length).toBeLessThan(1500); // task list and the four agents' lines included (DEVICE_CONTRACT.md)
+    expect(text.length).toBeLessThan(2000); // up to eight tasks and the four agents' lines included; the hard budget is 3000 (DEVICE_CONTRACT.md)
     expect(JSON.parse(text)).toMatchObject({ version: 1, provisional: true, focus: null });
     expect(JSON.parse(text).wins).toHaveLength(4);
   });

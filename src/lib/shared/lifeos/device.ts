@@ -1,4 +1,5 @@
 import { askTitle } from "./ask";
+import { forDevice, type DeviceGoal } from "./deadlines";
 import { timerMinutes } from "./score";
 import type { LifeToday } from "./types";
 import { PILLARS, type Pillar } from "../pillars";
@@ -32,9 +33,11 @@ export interface DeviceStateV1 {
    * Right button = complete, left = not_yet. Older firmware ignores it.
    */
   ask?: { id: string; title: string; min: number };
+  /** Optional: your dated savings goals, nearest first, at most 3. A percentage and days left only, never an amount. */
+  goals?: DeviceGoal[];
   /** The one task to show. The id lets the device say which task a button press is about. */
   task: { id: string; title: string; pillar: string } | null;
-  /** Today's list for the board to show and choose from: open tasks first, at most 5. */
+  /** Today's list for the board to show and choose from: in the app's own order (a finished task stays where it was, so the board can cross it out), at most 8. */
   /** `min` is how long the right button would time it; 0 = no timer, just mark it done. */
   tasks: { id: string; title: string; done: boolean; min: number }[];
   /**
@@ -118,15 +121,16 @@ export function deviceState(t: LifeToday, now: Date, voices: { pillar: string; s
     focusSessions: t.focusSessions,
     focusMinutes: t.focusMinutes,
     task: task ? { id: task.id, title: task.title.slice(0, 40), pillar: task.pillar } : null,
-    tasks: [...t.tasks.filter((x) => !x.skipped)]
-      .sort((a, b) => Number(a.done) - Number(b.done))
-      .slice(0, 5)
+    tasks: t.tasks
+      .filter((x) => !x.skipped)
+      .slice(0, 8)
       .map((x) => ({ id: x.id, title: x.title.slice(0, 24), done: x.done, min: timerMinutes(x) })),
     agents: PILLARS.map((p) => ({ pillar: p, name: MENTOR_NAMES[p], say: p === "mental" && companionLine(t) ? companionLine(t)! : fit(voices.find((v) => v.pillar === p)?.say ?? plainLine(t, p)) })),
     world: worldOf(t, facts, task ? { title: task.title, pillar: task.pillar } : null),
     weather,
     wins: PILLARS.map((p) => t.score.winPillars[p]) as DeviceStateV1["wins"],
     ...(t.ask ? { ask: { id: t.ask.taskId, title: askTitle(t.ask.title), min: t.ask.minutes } } : {}),
+    ...(t.deadlines?.length ? { goals: forDevice(t.deadlines) } : {}),
     ...(safeBrief(brief).length ? { brief: safeBrief(brief) } : {}),
     ...(safeVision(vision) ? { vision: safeVision(vision)! } : {}),
   };
