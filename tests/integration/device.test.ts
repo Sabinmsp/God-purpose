@@ -31,7 +31,7 @@ describe("device tokens (contract only, no hardware)", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.version).toBe(DEVICE_STATE_VERSION);
-    expect(Object.keys(body).sort()).toEqual(["agents", "date", "energy", "focus", "focusMinutes", "focusSessions", "generatedAt", "pet", "provisional", "score", "task", "tasks", "time", "version", "vision", "weather", "wins", "world"]); // vision: the seeded goals are real purposes (two small numbers)
+    expect(Object.keys(body).sort()).toEqual(["agents", "date", "energy", "focus", "focusMinutes", "focusSessions", "generatedAt", "next", "pet", "provisional", "score", "task", "tasks", "time", "version", "vision", "weather", "wins", "work", "world"]); // vision: the seeded goals are real purposes (two small numbers)
     expect(body.weather).toBeNull(); // the test setup switches real weather off, so nothing goes to the internet
     expect(JSON.stringify(body)).not.toContain("SECRET-CONTEXT-VALUE");
     expect(JSON.stringify(body).length).toBeLessThan(2000);
@@ -302,10 +302,10 @@ describe("deadlines reach the Today page and the board", () => {
     await base.sql`update savings_goals set target_date = ${in70} where player_id = ${base.playerId} and key = 'tuition'`;
     const t = await getToday(ctx);
     expect(t.deadlines).toHaveLength(1);
-    expect(t.deadlines![0]).toMatchObject({ short: "Tuition", tag: "Uni", daysLeft: 70, pct: 0, weeklyNeededCents: 130_000, onTrack: true });
+    expect(t.deadlines![0]).toMatchObject({ short: "Tuition", tag: "Uni", daysLeft: 70, pct: 0, weeklyNeededCents: 130_000, onTrack: false });
     const { token } = await mint();
     const body = await (await deviceState(bearer(token), params({}))).json();
-    expect(body.goals).toEqual([{ n: "Tuition", t: "Uni", p: 0, pct: 0, days: 70, ok: true }]);
+    expect(body.goals).toEqual([{ n: "Tuition", t: "Uni", p: 0, pct: 0, days: 70, ok: false }]);
     expect(JSON.stringify(body.goals)).not.toMatch(/cents|\$|13,?000/);
     expect(JSON.stringify(body).length).toBeLessThan(2000);
   });

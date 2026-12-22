@@ -253,6 +253,9 @@ export async function getToday(ctx: Ctx): Promise<LifeToday> {
         order by max(ended_at) desc
       `;
 
+  const [ended] = await q<{ at: Date | null }[]>`
+    select max(ended_at) as at from focus_sessions where player_id = ${ctx.playerId} and local_date = ${date} and status = 'completed'
+  `;
   const [last] = await q<{ at: Date | null }[]>`
     select max(completed_at) as at from daily_quests where player_id = ${ctx.playerId} and local_date = ${date} and status = 'done'
   `;
@@ -303,6 +306,11 @@ export async function getToday(ctx: Ctx): Promise<LifeToday> {
       vaults.map((v) => ({ key: v.key, name: v.name, targetCents: v.target_cents, savedCents: v.saved_cents, startDate: v.start_date, targetDate: v.target_date })),
       date,
     ),
+    work: {
+      goalMinutes: act.settings.workGoalMinutes,
+      sinceSessionMinutes: ended.at ? Math.max(0, Math.floor((ctx.now.getTime() - ended.at.getTime()) / 60_000)) : null,
+      weeklySavingCents: act.settings.weeklySavingCents,
+    },
     focusMinutes,
     focusSessions: sums.sessions,
     score,

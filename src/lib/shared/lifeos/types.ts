@@ -66,6 +66,8 @@ export interface LifeToday {
   ask?: AskView | null;
   /** Savings vaults that have a target date, nearest first: what to save each week to arrive on time. */
   deadlines?: Deadline[];
+  /** The daily work goal, how long ago your last focus session ended, and what you can save a week. */
+  work?: { goalMinutes: number; sinceSessionMinutes: number | null; weeklySavingCents: number };
   focusMinutes: number;
   focusSessions: number;
   score: Score;

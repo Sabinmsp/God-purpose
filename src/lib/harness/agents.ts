@@ -150,7 +150,7 @@ export async function physical(h: RunContext): Promise<RecDraft[]> {
     const minutes = shorter ? Math.max(10, Math.floor(room / 2)) : top.minutes;
     out.push({
       kind: "do_task",
-      action: shorter ? `A shorter version of "${top.title}" (${minutes} min)` : `Do "${top.title}"`,
+      action: shorter ? `A shorter version of "${top.title}" (${minutes} min)` : `Next: ${top.title}`,
       reason: shorter ? `The full session doesn't fit comfortably before bed. A smaller one still wins the pillar. ${path.summary}` : top.why,
       evidenceIds: [`task:${top.taskId}`, "time:now"],
       goal: "Win the Physical pillar today",

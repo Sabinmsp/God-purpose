@@ -42,6 +42,8 @@ export default function SettingsView() {
           quietStartMinute: s.quietStartMinute,
           quietEndMinute: s.quietEndMinute,
           scoreWeights: custom ? w : null,
+          workGoalMinutes: s.workGoalMinutes,
+          weeklySavingCents: s.weeklySavingCents,
         },
       });
       setS(r.settings);
@@ -63,6 +65,18 @@ export default function SettingsView() {
     <div className="os-wrap">
       <header className="os-head"><h1>Settings</h1></header>
       {error && <p className="os-alert" role="alert">{error}</p>}
+
+      <section className="os-card" style={{ marginBottom: 14 }}>
+        <h2>Daily goal and savings</h2>
+        <label className="os-item" style={{ display: "flex" }}>
+          <span className="grow">Focused work goal (hours a day)<br /><span className="os-note">Rafa on the board counts your timers against this. It does not change your score.</span></span>
+          <input type="number" min={0.5} max={16} step={0.5} value={s.workGoalMinutes / 60} onChange={(e) => { setSaved(false); setS({ ...s, workGoalMinutes: Math.round(Number(e.target.value) * 60) }); }} />
+        </label>
+        <label className="os-item" style={{ display: "flex" }}>
+          <span className="grow">What I can save each week (A$)<br /><span className="os-note">Shown on the Today page. The board never gets amounts.</span></span>
+          <input type="number" min={0} max={1000000} step={10} value={s.weeklySavingCents / 100} onChange={(e) => { setSaved(false); setS({ ...s, weeklySavingCents: Math.round(Number(e.target.value) * 100) }); }} />
+        </label>
+      </section>
 
       <section className="os-card" style={{ marginBottom: 14 }}>
         <h2>Distraction and nudges</h2>

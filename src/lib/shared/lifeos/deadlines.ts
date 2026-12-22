@@ -33,7 +33,7 @@ export interface Deadline {
   daysLeft: number;
   /** What to save each week from now on to arrive on time (all of what is left once the date has come). */
   weeklyNeededCents: number;
-  /** Saved at least the straight-line share of the target for the time that has passed. */
+  /** Saved something AND at least the straight-line share of the target for the time that has passed. Nothing saved is never on track. */
   onTrack: boolean;
   reached: boolean;
 }
@@ -78,7 +78,7 @@ export function deadlines(vaults: VaultIn[], today: string): Deadline[] {
         pct: Math.min(100, Math.floor((saved * 100) / v.targetCents)),
         daysLeft,
         weeklyNeededCents: reached ? 0 : daysLeft <= 0 ? left : Math.ceil((left * 7) / daysLeft),
-        onTrack: reached || saved >= expected,
+        onTrack: reached || (saved > 0 && saved >= expected),
         reached,
       };
     })
