@@ -31,7 +31,7 @@ describe("deadlines", () => {
     // A quarter of the time (7 of 28 days) has passed, so a quarter of the target is expected.
     expect(deadlines([vault({ savedCents: 70_000 })], "2027-01-08")[0].onTrack).toBe(true);
     expect(deadlines([vault({ savedCents: 69_999 })], "2027-01-08")[0].onTrack).toBe(false);
-    expect(deadlines([vault({})], "2027-01-01")[0].onTrack).toBe(true); // nothing is expected on the first day
+    expect(deadlines([vault({})], "2027-01-01")[0].onTrack).toBe(false); // nothing saved is never "on track", even on the first day
   });
 
   it("only says 100% when the target is really reached", () => {
@@ -63,6 +63,7 @@ describe("deadlines", () => {
   it("the board's version carries no amounts", () => {
     const out = forDevice(deadlines([vault({ savedCents: 12_345 })], "2027-01-08"));
     expect(out).toEqual([{ n: "MacBook", t: "Mac", p: FACTOR_IDS.indexOf("macbook"), pct: 4, days: 21, ok: false }]);
+    expect(forDevice(deadlines([vault({ savedCents: 140_000 })], "2027-01-08"))[0].ok).toBe(true); // half saved after a quarter of the time
     expect(JSON.stringify(out)).not.toMatch(/cents|\$|12345|123\.45/);
     expect(forDevice(deadlines(Array.from({ length: 5 }, (_, i) => vault({ key: `k${i}` })), "2027-01-01"))).toHaveLength(3);
   });

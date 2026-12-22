@@ -35,6 +35,9 @@ function penalty(slot: Slot, hour: number): number {
   return slot === "evening" ? 0 : 1;
 }
 
+/** Tasks that bring money in or move it toward a goal: first when a money goal is behind. */
+const INCOME = /\b(clients?|invoice|quote|freelance|gig|sell|sales?|outreach|job|income|earn|saving|savings|deposit|contribute)\b/i;
+
 const PILLAR_NAME = { mental: "Mental", physical: "Physical", spiritual: "Spiritual", financial: "Financial" } as const;
 
 function whyOf(t: LifeToday, task: LifeToday["tasks"][number]): string {
@@ -64,7 +67,8 @@ export function nextStep(t: LifeToday): NextStep | null {
     .map((s, order) => ({ task: byId.get(s.id), order }))
     .filter((c): c is { task: LifeToday["tasks"][number]; order: number } => Boolean(c.task) && !c.task!.done && !c.task!.skipped && !c.task!.autoOnly);
   if (!candidates.length) return null;
-  candidates.sort((a, b) => penalty(slotOf(a.task.title), t.time.hour) - penalty(slotOf(b.task.title), t.time.hour) || a.order - b.order);
+  const urgent = (title: string) => ((t.deadlines ?? []).some((d) => !d.reached && !d.onTrack) && INCOME.test(title) ? 0 : 1);
+  candidates.sort((a, b) => penalty(slotOf(a.task.title), t.time.hour) - penalty(slotOf(b.task.title), t.time.hour) || urgent(a.task.title) - urgent(b.task.title) || a.order - b.order);
   const task = candidates[0].task;
   return { id: task.id, title: cardTitle(task.title) || task.title.slice(0, 28), minutes: timerMinutes(task), why: whyOf(t, task) };
 }

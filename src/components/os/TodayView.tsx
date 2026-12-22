@@ -190,6 +190,16 @@ export default function TodayView() {
             </section>
           )}
 
+          {t.work && (
+            <section className="os-card" aria-label="Focused work">
+              <h2>Focused work</h2>
+              <p style={{ fontSize: 18, fontWeight: 800 }}>{Math.floor(t.focusMinutes / 60)}h {t.focusMinutes % 60}m <span className="os-note" style={{ fontWeight: 400 }}>of {t.work.goalMinutes / 60}h</span></p>
+              <div className="os-bar" style={{ margin: "6px 0" }} role="progressbar" aria-label="Focused work today" aria-valuenow={Math.min(100, Math.round((t.focusMinutes * 100) / t.work.goalMinutes))} aria-valuemin={0} aria-valuemax={100}>
+                <span style={{ width: `${Math.min(100, (t.focusMinutes * 100) / t.work.goalMinutes)}%` }} />
+              </div>
+            </section>
+          )}
+
           {t.deadlines && t.deadlines.length > 0 && (
             <section className="os-card" aria-label="Deadlines">
               <h2>Deadlines</h2>
@@ -210,6 +220,16 @@ export default function TodayView() {
                   </p>
                 </div>
               ))}
+              {t.work && (() => {
+                const need = t.deadlines.filter((d) => !d.reached).reduce((s, d) => s + d.weeklyNeededCents, 0);
+                const can = t.work.weeklySavingCents;
+                return (
+                  <p className="os-note" style={{ marginTop: 12 }}>
+                    Together these need {formatAud(need, { whole: true })} a week; you can save {formatAud(can, { whole: true })}.{" "}
+                    {need > can ? `The gap is ${formatAud(need - can, { whole: true })} a week: earn it. Tuition comes first.` : "That covers it."}
+                  </p>
+                );
+              })()}
             </section>
           )}
 

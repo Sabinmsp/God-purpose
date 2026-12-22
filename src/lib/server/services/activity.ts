@@ -28,7 +28,7 @@ const MINUTE = 60_000;
 export async function getSettings(q: Q, playerId: string): Promise<LifeSettings> {
   const [r] = await q`
     select tracking_enabled, distraction_budget_min, nudge_threshold_min, nudge_cooldown_min,
-           quiet_start_minute, quiet_end_minute, snooze_until, score_weights
+           quiet_start_minute, quiet_end_minute, snooze_until, score_weights, work_goal_minutes, weekly_saving_cents
     from lifeos_settings where player_id = ${playerId}
   `;
   if (!r) return DEFAULT_SETTINGS;
@@ -41,6 +41,8 @@ export async function getSettings(q: Q, playerId: string): Promise<LifeSettings>
     quietEndMinute: r.quiet_end_minute,
     snoozeUntil: r.snooze_until ? new Date(r.snooze_until).toISOString() : null,
     scoreWeights: r.score_weights ?? null,
+    workGoalMinutes: r.work_goal_minutes,
+    weeklySavingCents: r.weekly_saving_cents,
   };
 }
 
@@ -49,14 +51,15 @@ export async function updateSettings(ctx: Ctx, patch: SettingsPatch) {
   const n = { ...cur, ...patch };
   await ctx.sql`
     insert into lifeos_settings (player_id, tracking_enabled, distraction_budget_min, nudge_threshold_min, nudge_cooldown_min,
-                                 quiet_start_minute, quiet_end_minute, snooze_until, score_weights, updated_at)
+                                 quiet_start_minute, quiet_end_minute, snooze_until, score_weights, work_goal_minutes, weekly_saving_cents, updated_at)
     values (${ctx.playerId}, ${n.trackingEnabled}, ${n.distractionBudgetMinutes}, ${n.nudgeThresholdMinutes}, ${n.nudgeCooldownMinutes},
-            ${n.quietStartMinute}, ${n.quietEndMinute}, ${n.snoozeUntil}, ${n.scoreWeights ? ctx.sql.json(n.scoreWeights) : null}, ${ctx.now})
+            ${n.quietStartMinute}, ${n.quietEndMinute}, ${n.snoozeUntil}, ${n.scoreWeights ? ctx.sql.json(n.scoreWeights) : null}, ${n.workGoalMinutes}, ${n.weeklySavingCents}, ${ctx.now})
     on conflict (player_id) do update set
       tracking_enabled = excluded.tracking_enabled, distraction_budget_min = excluded.distraction_budget_min,
       nudge_threshold_min = excluded.nudge_threshold_min, nudge_cooldown_min = excluded.nudge_cooldown_min,
       quiet_start_minute = excluded.quiet_start_minute, quiet_end_minute = excluded.quiet_end_minute,
-      snooze_until = excluded.snooze_until, score_weights = excluded.score_weights, updated_at = excluded.updated_at
+      snooze_until = excluded.snooze_until, score_weights = excluded.score_weights, work_goal_minutes = excluded.work_goal_minutes,
+      weekly_saving_cents = excluded.weekly_saving_cents, updated_at = excluded.updated_at
   `;
 }
 

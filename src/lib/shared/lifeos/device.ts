@@ -1,4 +1,5 @@
 import { askTitle } from "./ask";
+import { coach } from "./coach";
 import { forDevice, type DeviceGoal } from "./deadlines";
 import { nextStep } from "./next-step";
 import { timerMinutes } from "./score";
@@ -38,6 +39,8 @@ export interface DeviceStateV1 {
   goals?: DeviceGoal[];
   /** Optional: the one task to start now and a short why (no amounts). Absent while a timer runs or a question waits. */
   next?: { id: string; title: string; min: number; why: string };
+  /** Optional: the daily focused-work goal, in minutes: done so far, the goal, and the coach's one short line. */
+  work?: { done: number; goal: number; behind: number; say: string };
   /** The one task to show. The id lets the device say which task a button press is about. */
   task: { id: string; title: string; pillar: string } | null;
   /** Today's list for the board to show and choose from: in the app's own order (a finished task stays where it was, so the board can cross it out), at most 8. */
@@ -111,6 +114,25 @@ function nextOf(t: LifeToday): { next?: NonNullable<DeviceStateV1["next"]> } {
   return n ? { next: { id: n.id, title: n.title, min: n.minutes, why: n.why } } : {};
 }
 
+function workOf(t: LifeToday, nextTitle: string | null): { work?: NonNullable<DeviceStateV1["work"]> } {
+  if (!t.work) return {};
+  const behindMoney = (t.deadlines ?? []).filter((x) => !x.reached && !x.onTrack);
+  const c = coach({
+    hour: t.time.hour,
+    minute: t.time.minute,
+    doneMinutes: t.focusMinutes,
+    goalMinutes: t.work.goalMinutes,
+    running: t.focus?.status === "running",
+    remainingSeconds: t.focus?.remainingSeconds ?? 0,
+    asking: Boolean(t.ask),
+    sinceSessionMinutes: t.work.sinceSessionMinutes,
+    nextTitle,
+    openTasks: t.tasks.filter((x) => !x.done && !x.skipped).length,
+    behindMoney: behindMoney.length ? (behindMoney.some((x) => x.key === "tuition") ? "tuition" : "other") : null,
+  });
+  return { work: { done: c.doneMinutes, goal: c.goalMinutes, behind: c.behindMinutes, say: c.say } };
+}
+
 const NO_FACTS: WorldFacts = { xpToday: 0, focusCompleted: 0, fourWinsDays: 0, mentalWinDays: 0, activeDaysLast7: 0, savedCents: 0, tuitionReached: false, tuitionPct: null, depositToday: false };
 
 export function deviceState(t: LifeToday, now: Date, voices: { pillar: string; say: string }[] = [], facts: WorldFacts = NO_FACTS, weather: WeatherV1 | null = null, brief: string[] = [], vision: VisionV1 | null = null): DeviceStateV1 {
@@ -140,6 +162,7 @@ export function deviceState(t: LifeToday, now: Date, voices: { pillar: string; s
     ...(t.ask ? { ask: { id: t.ask.taskId, title: askTitle(t.ask.title), min: t.ask.minutes } } : {}),
     ...(t.deadlines?.length ? { goals: forDevice(t.deadlines) } : {}),
     ...nextOf(t),
+    ...workOf(t, nextStep(t)?.title ?? null),
     ...(safeBrief(brief).length ? { brief: safeBrief(brief) } : {}),
     ...(safeVision(vision) ? { vision: safeVision(vision)! } : {}),
   };
