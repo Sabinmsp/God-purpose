@@ -73,6 +73,11 @@ test("one goal, one task: choose, start, finish honestly", async ({ page, baseUR
   await expect(page.getByRole("list", { name: "Your four pillars today" })).toContainText("Financial done");
   await shot(page, "done");
 
+  // A change made elsewhere shows up when the phone restores the page.
+  await sql`update goals set reason = 'Time with my family' where player_id = ${me} and is_primary`;
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+  await expect(goal).toContainText("Time with my family");
+
   // Everything else is behind the menu, and the record is there to correct.
   await page.getByText("Menu", { exact: true }).click();
   await shot(page, "menu");

@@ -45,12 +45,18 @@ export default function RafaHome() {
     // Show the task first; let the agents and the activity check catch up behind it.
     const catchUp = () => osRequest("/api/os/tick", { method: "POST", body: {} }).then(load, load);
     void load().then(catchUp);
-    const refresh = setInterval(() => document.visibilityState === "visible" && void catchUp(), 60_000);
+    const agents = setInterval(() => document.visibilityState === "visible" && void catchUp(), 60_000);
+    // Changes made on the desk board or another device show up by themselves, as on the full day page.
     const visible = () => document.visibilityState === "visible" && void load();
+    const refresh = setInterval(visible, 30_000);
+    const shown = (e: PageTransitionEvent) => e.persisted && void load();
     document.addEventListener("visibilitychange", visible);
+    window.addEventListener("pageshow", shown);
     return () => {
+      clearInterval(agents);
       clearInterval(refresh);
       document.removeEventListener("visibilitychange", visible);
+      window.removeEventListener("pageshow", shown);
     };
   }, [load]);
 
