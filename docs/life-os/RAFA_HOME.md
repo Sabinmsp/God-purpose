@@ -2,11 +2,11 @@
 
 > Help people turn meaningful goals into completed real-world actions, one decision at a time. The app should help you spend less time inside it.
 
-`/` opens `/os`: Rafa the dog, your main goal with your own reason and one date, **one** task, Start, "I'm stuck", "I finished", and four small pillar dots. Everything else is behind **Menu**.
+The app opens in the pixel village. This screen is at `/os`: Rafa the dog, your main goal with your own reason and one date, **one** task, Start, "I'm stuck", "I finished", and four small pillar dots. Everything else is behind **Menu**.
 
-## Going back
+## Which one opens first
 
-Set `FW_HOME=game` and `/` opens the game again. Nothing was removed: the old dashboard is at `/os/day`, the village at `/?game=1`. Migration `0017_rafa_home.sql` only adds columns and one table.
+The village, on phone and computer. Set `FW_HOME=rafa` and `/` opens this screen first instead. The old dashboard is at `/os/day`. Migration `0017_rafa_home.sql` only adds columns and one table.
 
 ## One rule picks the task
 

@@ -11,7 +11,7 @@ A second set of screens inside Four Wins, at `/os`. It answers: where am I today
     npm run dev -- -H 127.0.0.1 -p 3000     # then open http://localhost:3000/os
 
 Log in with your local Four Wins account. Forgot the password: `npm run setup`.
-`FW_HOME=dashboard` in `.env.local` makes `/` open the dashboard; the game stays at `/?game=1`.
+`FW_HOME=rafa` in `.env.local` makes `/` open Rafa's screen; the game stays at `/?game=1`.
 `.env.local` and `context/me.md` are ignored by Git.
 
 If `next dev` or `next build` stops and prints a "known security vulnerability" notice, run the same command again; it continues. The notice is real (Next.js 16.4.3, fixed in 16.5.1): see [Security](SECURITY.md).

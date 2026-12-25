@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useGame, useGameState } from "@/client/store";
 import { setView } from "@/client/view";
@@ -98,10 +97,7 @@ function Header() {
     <header>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-medium uppercase tracking-[0.18em] text-cream-faint">
-            <Link href="/os" className="mr-2 text-gold">← Rafa</Link>
-            {date}
-          </p>
+          <p className="text-xs font-medium uppercase tracking-[0.18em] text-cream-faint">{date}</p>
           <h1 className="mt-1 truncate text-2xl font-bold leading-tight">
             Good {part}, <span className="text-gold">{s.player.name}</span>
           </h1>
