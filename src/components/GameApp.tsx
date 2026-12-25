@@ -32,6 +32,7 @@ import { WellbeingCard } from "./panels/Wellbeing";
 import { Bar, Portrait } from "./ui";
 import { PillarIcon, PixelIcon } from "@/components/PixelIcon";
 import { BossCard } from "./Boss";
+import { PhoneDataPanel } from "./Forecast";
 import { RewardCard, RewardPanel } from "./Reward";
 
 export default function GameApp() {
@@ -243,6 +244,8 @@ function PanelHost() {
       return <WeeklyPanel onClose={close} />;
     case "reward":
       return <RewardPanel onClose={close} />;
+    case "phone":
+      return <PhoneDataPanel onClose={close} />;
     case "guide":
       return <GuidePanel onClose={close} />;
     case "focus":

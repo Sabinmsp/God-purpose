@@ -17,6 +17,7 @@ function roomLine(p: Pillar, days: number) {
 }
 import { WELLBEING_FIELDS, WELLBEING_META, formatWellbeing } from "@/lib/shared/wellbeing";
 import { bossLine } from "@/lib/shared/boss";
+import { forecastLines } from "@/lib/shared/forecast";
 import { rewardLine } from "@/lib/shared/rewards";
 
 /**
@@ -76,6 +77,7 @@ export function buildAiContext(
   );
   if (s.boss) lines.push(bossLine(s.boss));
   if (s.reward) lines.push(rewardLine(s.reward));
+  lines.push(...forecastLines(s.forecast));
 
   if (opts.study) {
     const st = opts.study;

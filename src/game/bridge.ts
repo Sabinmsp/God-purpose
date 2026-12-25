@@ -20,6 +20,7 @@ export type PanelId =
   | "journey"
   | "weekly"
   | "reward"
+  | "phone"
   | "study"
   | "focus"
   | "altar"

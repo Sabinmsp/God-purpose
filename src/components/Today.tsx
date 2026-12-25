@@ -11,6 +11,7 @@ import { PILLARS, PILLAR_META, type Pillar } from "@/lib/shared/pillars";
 import type { DailyQuest } from "@/lib/shared/types";
 import { AiPanel } from "./panels/Ai";
 import { BossCard } from "./Boss";
+import { ForecastCard } from "./Forecast";
 import { RewardCard } from "./Reward";
 import { WellbeingCard } from "./panels/Wellbeing";
 import { AUTO_HINT, QuestRow } from "./quests";
@@ -191,6 +192,7 @@ function TodayScreen() {
         </ul>
         <BoardFooter />
       </section>
+      <ForecastCard />
       <BossCard />
       <RewardCard />
       <ReminderCard />
