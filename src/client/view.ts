@@ -5,7 +5,8 @@ import { useSyncExternalStore } from "react";
 export type View = "today" | "progress" | "world";
 
 const listeners = new Set<() => void>();
-let current: View = "today";
+/** The app opens in the pixel world; the Today list is one tap away. */
+let current: View = "world";
 
 export function getView(): View {
   return current;

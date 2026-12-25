@@ -15,11 +15,8 @@ async function dismissOpeners(page: Page) {
   await expect(title).toBeHidden();
 }
 
-/** Every visit opens on the calm Today view; the world is one tap away. */
+/** Every visit opens in the pixel world; the Today list is one tap away. */
 async function enterWorld(page: Page) {
-  await expect(page.getByTestId("today-app")).toBeVisible({ timeout: 30_000 });
-  await dismissOpeners(page);
-  await page.getByRole("button", { name: "World", exact: true }).click();
   await worldReady(page);
   await dismissOpeners(page);
 }
@@ -30,9 +27,10 @@ async function login(page: Page, opens: "world" | "today" = "world") {
   await page.getByLabel("Password", { exact: true }).fill(E2E_PASSWORD);
   await page.getByRole("button", { name: /Enter the world/ }).click();
   await page.waitForURL("/");
-  if (opens === "world") return enterWorld(page);
-  await expect(page.getByTestId("today-app")).toBeVisible({ timeout: 30_000 });
-  await dismissOpeners(page);
+  await enterWorld(page);
+  if (opens === "world") return;
+  await page.getByRole("button", { name: "Today view" }).click();
+  await expect(page.getByTestId("today-app")).toBeVisible();
 }
 
 async function state(page: Page) {
@@ -186,8 +184,16 @@ test("first visit: welcome screen, real progress, and persistence", async ({ pag
 test("another device sees the same character, goals, balances and unlocks", async ({ browser }) => {
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const page = await phone.newPage();
-  await login(page, "today");
+  await login(page);
   const s = await state(page);
+  // A phone opens straight in the village, ready to walk.
+  await expect(page.getByTestId("switch-place")).toHaveText(/Rooms/);
+  await expect(page.getByTestId("joystick")).toBeVisible();
+  await expect(page.getByTestId("reminder-card")).toBeVisible();
+  const [card, bar] = [await page.getByTestId("reminder-card").boundingBox(), await page.getByTestId("phone-strip").boundingBox()];
+  expect(card!.y + card!.height, "the reminder card covers the next mission").toBeLessThanOrEqual(bar!.y);
+  await page.screenshot({ path: test.info().outputPath("village-phone.png") });
+  await page.getByRole("button", { name: "Today view" }).click();
 
   // Today view: the wins ring matches the server, one next step, no horizontal scroll.
   const wonPillars = new Set(s.today.quests.filter((q: { status: string }) => q.status === "done").map((q: { pillar: string }) => q.pillar));
@@ -214,6 +220,8 @@ test("another device sees the same character, goals, balances and unlocks", asyn
   expect(s.savings.goals.find((g: { key: string }) => g.key === "tuition").balanceCents).toBe(130001);
   expect(s.today.quests.find((q: { title: string }) => q.title === "Read for 20 minutes").status).toBe("done");
   expect(s.goals.find((g: { linkedSource: string }) => g.linkedSource === "savings:tuition").currentValue).toBeCloseTo(1300.01);
+
+  await page.getByTestId("switch-place").click();
 
   // Mobile layout: all the rooms side by side with today's next step on one screen; the joystick is for walking, so it waits in the village.
   await expect(page.getByTestId("phone-strip")).toBeVisible();
@@ -269,6 +277,15 @@ test("another device sees the same character, goals, balances and unlocks", asyn
   await page.waitForTimeout(5000);
   const moved = await state(page);
   expect(moved.player.position.x).toBeLessThan(startX - 20);
+
+  // Left inside a room: opening the app again still shows the village.
+  await page.request.post("/api/player/position", { headers: { origin: new URL(page.url()).origin }, data: { scene: "temple", x: 173, y: 178, facing: "up" } });
+  await page.goto("about:blank"); // so the old page cannot save its own position again
+  const again = await phone.newPage();
+  await again.goto("/");
+  await enterWorld(again);
+  await expect(again.getByTestId("zoom-controls")).toBeVisible();
+  await expect(again.getByTestId("room-switcher")).toHaveCount(0);
   await phone.close();
 });
 

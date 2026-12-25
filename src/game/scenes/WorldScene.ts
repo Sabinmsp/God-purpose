@@ -101,6 +101,9 @@ export abstract class WorldScene extends Phaser.Scene {
       }),
     );
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.teardown());
+    // Closing the whole game (going to the Today list) destroys a scene without shutting it down first; without this
+    // the old scene keeps listening and swallows the next "go".
+    this.events.once(Phaser.Scenes.Events.DESTROY, () => this.unsubscribers.forEach((u) => u()));
     if (bridge.state) this.applyState(bridge.state);
     bridge.emit("scene", this.sceneName);
     bridge.emit("ready");

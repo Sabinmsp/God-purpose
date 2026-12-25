@@ -10,13 +10,15 @@ describe("home page", () => {
     delete process.env.FW_HOME;
   });
 
-  it("goes back to the game with FW_HOME=game", () => {
-    process.env.FW_HOME = "game";
+  it.each([undefined, "game", "dashboard"])("opens the pixel village by default (FW_HOME=%s)", (home) => {
+    if (home) process.env.FW_HOME = home;
     expect(visit("/")).toBeNull();
+    expect(visit("/?view=today")).toBeNull(); // the installed app and the reminders
+    expect(visit("/os")).toBeNull(); // Rafa's screen is still there
   });
 
-  it.each([undefined, "dashboard"])("opens Rafa's screen by default (FW_HOME=%s), and still lets you reach the game", (home) => {
-    if (home) process.env.FW_HOME = home;
+  it("opens Rafa's screen first only with FW_HOME=rafa, and still lets you reach the game", () => {
+    process.env.FW_HOME = "rafa";
     expect(visit("/")).toBe("http://localhost:3000/os");
     expect(visit("/?view=today")).toBe("http://localhost:3000/os"); // the installed app and the reminders
     expect(visit("/?game=1")).toBeNull();

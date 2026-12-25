@@ -90,6 +90,8 @@ export class RoomsScene extends Phaser.Scene {
       bridge.on("go", (to) => this.leave(to)),
       bridge.on("rooms-goto", (floor) => this.ride(floor)),
     );
+    // As in WorldScene: a destroyed game never sends SHUTDOWN.
+    this.events.once(Phaser.Scenes.Events.DESTROY, () => this.unsubscribers.forEach((u) => u()));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scale.off("resize", this.fitView, this);
       this.unsubscribers.forEach((u) => u());
