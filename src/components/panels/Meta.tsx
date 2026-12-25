@@ -13,6 +13,7 @@ import { GoalCard, GoalEditor } from "./common";
 import { RemindersSection } from "../Reminders";
 import { TwoFactorSection } from "./TwoFactor";
 import { ConnectClaudeSection } from "./ConnectClaude";
+import { WellbeingCard } from "./Wellbeing";
 import { PillarIcon } from "@/components/PixelIcon";
 import { haptic, hapticsOn, HAPTICS, setHaptics } from "@/client/haptics";
 
@@ -50,9 +51,14 @@ export function ProfilePanel({ onClose }: { onClose: () => void }) {
               <span className="font-pixel text-sm">Lv {s.stats.pillars[p].level}</span>
             </div>
             <Bar value={s.stats.pillars[p].pct} color={PILLAR_META[p].color} className="mt-1" />
-            <div className="mt-0.5 text-[11px] text-cream-faint">{s.stats.pillars[p].xp.toLocaleString()} XP</div>
+            <div className="mt-0.5 text-[11px] text-cream-faint" data-testid={`profile-${p}`}>
+              {s.stats.missionsDone[p]} {s.stats.missionsDone[p] === 1 ? "mission" : "missions"} done · {s.stats.pillars[p].xp.toLocaleString()} XP
+            </div>
           </div>
         ))}
+      </div>
+      <div className="mb-5">
+        <WellbeingCard />
       </div>
       <Section title="Equipment">
         {s.player.settings.characterArt !== "classic" && (
@@ -263,7 +269,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
   const [pw, setPw] = useState({ current: "", next: "", confirm: "" });
   const [pin, setPin] = useState({ current: "", pin: "" });
 
-  const toggle = (key: "muted" | "music" | "reducedMotion" | "showSidePanel") =>
+  const toggle = (key: "muted" | "music" | "reducedMotion") =>
     run(async () => {
       if (key === "muted") setMuted(!st.muted);
       if (key === "music") {
@@ -300,7 +306,6 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
               ["muted", st.muted ? "🔇 Sound off" : "🔊 Sound on"],
               ["music", st.music ? "🎵 Music on" : "🎵 Music off"],
               ["reducedMotion", st.reducedMotion ? "Reduced motion: on" : "Reduced motion: off"],
-              ["showSidePanel", st.showSidePanel ? "Daily Four in journal: shown" : "Daily Four in journal: hidden"],
             ] as const
           ).map(([key, label]) => (
             <button key={key} className="px-btn secondary w-full !justify-start" aria-pressed={st[key]} onClick={() => toggle(key)} disabled={busy}>
@@ -328,7 +333,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
               onKeyUp={(e) => act("/api/player/settings", { textScale: Number((e.target as HTMLInputElement).value) }, "PATCH")}
             />
           </Field>
-          <p className="text-xs text-cream-faint">Controls: WASD / arrows to move · Shift to run · E or Space to interact · Q for quests · Esc to close.</p>
+          <p className="text-xs text-cream-faint">Keys: arrows or WASD to walk · Shift to run · E to use what is near · M for the map · Q for missions · Esc to close. Scroll or pinch to zoom.</p>
         </div>
       </Section>
       <Section title="Security">

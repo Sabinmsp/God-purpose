@@ -264,7 +264,6 @@ export interface PlayerSettings {
   /** Background music loop (also silent while all sound is muted). */
   music: boolean;
   reducedMotion: boolean;
-  showSidePanel: boolean;
   textScale: number;
   /** PixelLab sprites (when installed) or the classic look that shows outfits and physique. */
   characterArt: "pixellab" | "classic";
@@ -282,7 +281,6 @@ export const DEFAULT_SETTINGS: PlayerSettings = {
   muted: false,
   music: true,
   reducedMotion: false,
-  showSidePanel: true,
   textScale: 1,
   characterArt: "pixellab",
   aiMemory: true,

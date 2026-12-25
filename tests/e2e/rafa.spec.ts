@@ -16,9 +16,10 @@ test("one goal, one task: choose, start, finish honestly", async ({ page, baseUR
   const created = await page.request.post("/api/auth/signup", { headers: { origin: baseURL! }, data: { displayName: "Sam", username: "rafa_walker", password: E2E_PASSWORD } });
   expect(created.ok()).toBe(true);
   const [{ id: me }] = await sql`select player_id as id from auth_credentials where username = 'rafa_walker'`;
-  // Near bedtime Rafa says "rest" (a real rule), so put bedtime twelve hours from now.
+  // Near bedtime Rafa says "rest" (a real rule), so use the latest bedtime there is: 4:59 at night.
+  // A day runs from 5:00 to 4:59, so only its very last hour still reads as late.
   await sql`insert into day_plans (player_id, local_date, focus_target_minutes, bedtime_minute)
-    values (${me}, (now() at time zone 'Australia/Darwin')::date, 50, (extract(hour from now() at time zone 'Australia/Darwin')::int * 60 + 720) % 1440)`;
+    values (${me}, (now() at time zone 'Australia/Darwin')::date, 50, ${4 * 60 + 59})`;
   await page.goto("/os");
 
   // Choose the goal, say why and when. Amounts in its title stay covered here.

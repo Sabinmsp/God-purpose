@@ -4,14 +4,6 @@ import type { GameState } from "@/lib/shared/types";
 import { INTERIOR_SCENES, type InteriorScene } from "../bridge";
 import { PILLAR_BUILDING } from "./growth";
 
-export const TOWER_NAMES: Record<InteriorScene, string> = {
-  home: "Home",
-  temple: "Mind Temple",
-  arena: "Strength Arena",
-  sanctuary: "Spirit Sanctuary",
-  bank: "Wealth Bank",
-};
-
 /** Floors of the Four Wins Tower from the top down; the lobby at the bottom leads out to the village. */
 export const TOWER_FLOORS = [...INTERIOR_SCENES, "village"] as const;
 export type TowerFloor = (typeof TOWER_FLOORS)[number];

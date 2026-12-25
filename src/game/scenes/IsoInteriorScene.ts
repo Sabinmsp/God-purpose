@@ -9,7 +9,7 @@ import type { Facing } from "../objects/Actor";
 import { Npc } from "../objects/Npc";
 import { ROOMS, available, built, has, type Furniture, type RoomConfig } from "../world/interiors";
 import type { InteractAction } from "../world/village";
-import { COMPACT_WIDTH, WorldScene } from "./WorldScene";
+import { WorldScene } from "./WorldScene";
 
 const WALL_MARGIN = 0.45;
 const BODY = 0.3;
@@ -29,6 +29,10 @@ export abstract class IsoInteriorScene extends WorldScene {
   protected baseZoom(width: number, height: number, phone: boolean) {
     return phone ? 1.5 : super.baseZoom(width, height, phone);
   }
+
+  /** Only the village has a map; a room is small enough to see as it is. */
+  protected toggleMap() {}
+
   private items: Record<string, Phaser.GameObjects.Image> = {};
   private blocks: { u0: number; v0: number; u1: number; v1: number }[] = [];
   private from?: string;
@@ -82,7 +86,7 @@ export abstract class IsoInteriorScene extends WorldScene {
         y: spot.y,
         r: f.wall ? 30 : 24,
         label: f.label,
-        verb: f.activity ? "Use" : f.panel ? "Open" : "Look",
+        verb: f.activity ? "Use" : f.panel ? "Open" : "Look at",
         action: { type: "talk", speaker: f.label, lines: [] },
         arrow: 40,
       });
@@ -93,10 +97,9 @@ export abstract class IsoInteriorScene extends WorldScene {
       // The keeper in each room is that pillar's AI mentor: talking opens their dialog with "Ask … (AI)".
       this.interactables.push({ id: `npc-${n.id}`, x: p.x, y: p.y + 6, r: 26, label: n.name, verb: "Talk to", action: { type: "npc", npc: n.id }, arrow: 44 });
     }
+    // The way out always leads back to the village, in front of this building.
     const exit = at(cfg.door.at);
-    // On a phone the way out leads back to the all-rooms overview.
-    const phone = this.scale.width < COMPACT_WIDTH;
-    this.interactables.push({ id: "door", x: exit.x, y: exit.y, r: 22, label: phone ? "Rooms" : "Village", verb: "Exit to", action: { type: "scene", scene: phone ? "rooms" : "village" }, arrow: 40 });
+    this.interactables.push({ id: "door", x: exit.x, y: exit.y, r: 22, label: "the village", verb: "Go out to", action: { type: "scene", scene: "village" }, arrow: 40 });
     return { width: ROOM.width, height: ROOM.height };
   }
 

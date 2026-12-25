@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import type { Coordinates } from "@/lib/location/geolocation";
 
 // The last one-off location check lives only in memory for this tab; it is
-// never saved anywhere. Shared by the HUD card and the AI panel.
+// never saved anywhere. Used by the AI panel.
 let current: Coordinates | null = null;
 const listeners = new Set<() => void>();
 

@@ -16,7 +16,7 @@ function status(b: WeeklyBoss) {
 }
 
 /** This week's boss: its health is the wins still needed, and each day of the week is a pip. */
-export function BossCard({ className = "card", compact = false }: { className?: string; compact?: boolean }) {
+export function BossCard({ className = "card" }: { className?: string }) {
   const s = useGameState();
   const { openPanel } = useGame();
   const b = s.boss;
@@ -36,7 +36,7 @@ export function BossCard({ className = "card", compact = false }: { className?: 
           <p id="boss-title" className="font-semibold leading-tight" style={{ color: meta.color }}>
             {b.name}
           </p>
-          {!compact && <p className="text-xs text-cream-dim">{b.taunt}</p>}
+          <p className="text-xs text-cream-dim">{b.taunt}</p>
           <div className="mt-1.5 flex items-center gap-1" role="meter" aria-label="Boss health" aria-valuemin={0} aria-valuemax={b.needed} aria-valuenow={b.hp} data-testid="boss-hp">
             {Array.from({ length: b.needed }, (_, i) => (
               <span key={i} className="h-2.5 flex-1 rounded-sm" style={{ background: i < b.hp ? "#d24a4a" : "rgba(255,255,255,0.08)" }} />
@@ -59,13 +59,13 @@ export function BossCard({ className = "card", compact = false }: { className?: 
       <p className="mt-3 text-sm text-cream-dim" data-testid="boss-status">
         {status(b)}
       </p>
-      {!compact && <p className="mt-1 text-xs text-cream-faint">{b.reason}</p>}
+      <p className="mt-1 text-xs text-cream-faint">{b.reason}</p>
       {!b.beaten && b.canStillWin && (
         <button className="px-btn secondary small mt-3 w-full" onClick={() => (play("click"), openPanel(b.pillar))}>
           <PillarIcon p={b.pillar} size={14} /> Fight with a {meta.name} win
         </button>
       )}
-      {b.trophies.length > 0 && !compact && (
+      {b.trophies.length > 0 && (
         <p className="mt-3 flex items-center gap-1.5 text-xs text-cream-faint" data-testid="boss-trophies">
           <PixelIcon name="trophy" size={14} /> {b.trophies.length} boss{b.trophies.length === 1 ? "" : "es"} beaten so far · latest: {b.trophies[0].name}
         </p>

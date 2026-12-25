@@ -4,15 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "@/client/api";
 import { GameProvider, useGame, useGameState } from "@/client/store";
 import { wantMentor } from "@/client/mentor";
-import { useScene } from "@/client/scene";
 import { useView } from "@/client/view";
 import { play, startMusic } from "@/game/audio";
-import { bridge, touchInput, type Focus } from "@/game/bridge";
-import { ACHIEVEMENTS_BY_KEY } from "@/lib/shared/achievements";
-import { EVOLUTION, STAGE_NAMES } from "@/lib/shared/campaign";
-import { formatAud } from "@/lib/shared/money";
-import { PILLARS, PILLAR_META } from "@/lib/shared/pillars";
-import { UNLOCKS_BY_KEY } from "@/lib/shared/unlocks";
+import { bridge } from "@/game/bridge";
+import { PILLARS } from "@/lib/shared/pillars";
 import { AltarPanel, FocusPanel } from "./panels/Stations";
 import { AiPanel } from "./panels/Ai";
 import { JourneyPanel } from "./panels/Journey";
@@ -23,17 +18,14 @@ import { StrengthPanel } from "./panels/Strength";
 import { StudyPanel } from "./panels/Study";
 import { WealthPanel } from "./panels/Wealth";
 import { WeeklyPanel } from "./panels/Weekly";
-import { Hotbar, Hud } from "./Hud";
-import { ReminderCard } from "./Reminders";
-import { ComboBurst, FloatingXp, LevelUpMoment, TitleScreen, WorldMusic, markTitleSeen } from "./Juice";
+import { Hud } from "./Hud";
+import { ComboBurst, FloatingXp, LevelUpMoment, WorldMusic } from "./Juice";
+import { MenuPanel } from "./Menu";
 import { TodayApp } from "./Today";
-import { QuestRow } from "./quests";
-import { WellbeingCard } from "./panels/Wellbeing";
-import { Bar, Portrait } from "./ui";
-import { PillarIcon, PixelIcon } from "@/components/PixelIcon";
-import { BossCard } from "./Boss";
+import { Portrait } from "./ui";
+import { PillarIcon } from "@/components/PixelIcon";
 import { PhoneDataPanel } from "./Forecast";
-import { RewardCard, RewardPanel } from "./Reward";
+import { RewardPanel } from "./Reward";
 
 export default function GameApp() {
   return (
@@ -45,7 +37,6 @@ export default function GameApp() {
 
 function Shell() {
   const { state, loading, locked } = useGame();
-  const sidePanel = state?.player.settings.showSidePanel ?? true;
   useEffect(() => {
     if (!state) return;
     document.documentElement.style.setProperty("--text-scale", String(state.player.settings.textScale));
@@ -56,7 +47,6 @@ function Shell() {
   // The world (and its Phaser canvas) only mounts when it is on screen, so the
   // today view stays light on battery.
   const world = view === "world";
-  const overview = useScene() === "rooms";
 
   return (
     <main className="fixed inset-0 flex overflow-hidden bg-navy-950">
@@ -69,20 +59,15 @@ function Shell() {
           {state && world && (
             <>
               <Hud />
-              {!overview && <FocusPrompt />}
-              {!overview && <TouchControls />}
               <AiHost />
-              <ReminderCard floating />
             </>
           )}
           {(loading || !state || !view) && !locked && <Loading />}
         </div>
       )}
-      {state && world && sidePanel && <SidePanel />}
       {state && <PanelHost />}
       {state && <DialogBox />}
-      {state?.welcome && <WelcomeBack />}
-      {state && !locked && <TitleScreen />}
+      {state?.welcome && <Welcome />}
       <Celebration />
       <LevelUpMoment />
       <ComboBurst />
@@ -122,11 +107,13 @@ function GameCanvas() {
       const active = document.activeElement;
       if (!active || active === document.body) el.focus({ preventScroll: true });
     });
-    // Mirrors what has grown in the world (read by e2e tests; harmless otherwise).
+    // Mirrors where you are and what has grown in the world (read by e2e tests; harmless otherwise).
+    const offScene = bridge.on("scene", (scene) => el.setAttribute("data-scene", scene));
     const offWorld = bridge.on("world", (w) => {
       el.setAttribute("data-decorations", String(w.decorations));
       el.setAttribute("data-lanterns", String(w.lanterns));
       el.setAttribute("data-stages", JSON.stringify(w.stages));
+      el.setAttribute("data-marks", JSON.stringify(w.marks));
     });
     // The asset pack sheets are decoded before Phaser draws any texture.
     void Promise.all([import("@/game/createGame"), import("@/game/art/pack").then((m) => m.loadPack())]).then(([{ createGame }]) => {
@@ -137,8 +124,10 @@ function GameCanvas() {
     return () => {
       cancelled = true;
       offReady();
+      offScene();
       offWorld();
       game?.destroy(true);
+      bridge.scene = null;
       started.current = false;
     };
     // Start once the first state is in; later states flow through the bridge.
@@ -157,67 +146,12 @@ function GameCanvas() {
   );
 }
 
-function SidePanel() {
-  return (
-    <aside className="hidden w-[340px] shrink-0 flex-col gap-3 border-l-4 border-[#04061a] bg-navy-950 p-3 lg:flex" aria-label="Today">
-      <DailyFour />
-      <BossCard className="px-panel shrink-0 !p-3" compact />
-      <RewardCard className="px-panel shrink-0 !p-3" compact />
-      <WellbeingCard />
-      <Hotbar />
-    </aside>
-  );
-}
-
-function DailyFour() {
-  const s = useGameState();
-  const { openPanel } = useGame();
-  const done = s.today.quests.filter((q) => q.status === "done").length;
-  return (
-    <section className="px-panel scrollbar-thin flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3" aria-labelledby="daily-four-title">
-      <div className="flex items-center justify-between">
-        <h2 id="daily-four-title" className="font-pixel whitespace-nowrap text-lg text-gold">
-          The Daily Four
-        </h2>
-        <button className="px-ghost whitespace-nowrap text-xs" onClick={() => openPanel("quests")}>
-          Open board →
-        </button>
-      </div>
-      <div className="font-pixel -mt-1 text-xs text-cream-dim">
-        {done} won today · {PILLARS.reduce((a, p) => a + s.today.xpToday[p], 0)} XP · <PixelIcon name="streak" size={14} /> {s.stats.streak.current} · ★ {s.campaign.progress.fourWinsDays}
-      </div>
-      {PILLARS.map((p) => (
-        <section key={p}>
-          <h3 className="font-pixel mb-1 text-sm" style={{ color: PILLAR_META[p].color }}>
-            <PillarIcon p={p} /> {PILLAR_META[p].name.toUpperCase()}
-          </h3>
-          <ul className="space-y-1">
-            {s.today.quests
-              .filter((q) => q.pillar === p && q.status !== "skipped")
-              .map((q) => (
-                <QuestRow key={q.id} q={q} compact />
-              ))}
-          </ul>
-          {p === "financial" &&
-            s.savings.goals.map((g) => (
-              <button key={g.id} className="mt-1.5 block w-full px-1 text-left" onClick={() => openPanel("financial")} aria-label={`${g.name} ${Math.floor(g.progress * 100)}%`}>
-                <div className="flex justify-between text-xs text-cream-dim">
-                  <span>{g.name}</span>
-                  <span>{Math.floor(g.progress * 100)}%</span>
-                </div>
-                <Bar value={g.progress} color="#f2c14e" className="mt-0.5 !h-1.5 !border" />
-              </button>
-            ))}
-        </section>
-      ))}
-    </section>
-  );
-}
-
 function PanelHost() {
   const { panel, openPanel } = useGame();
   const close = () => openPanel(null);
   switch (panel) {
+    case "menu":
+      return <MenuPanel onClose={close} />;
     case "quests":
       return <QuestBoardPanel onClose={close} />;
     case "mental":
@@ -311,100 +245,11 @@ function DialogContent({ dialog }: { dialog: NonNullable<ReturnType<typeof useGa
   );
 }
 
-function FocusPrompt() {
-  const [focus, setFocus] = useState<Focus | null>(null);
-  const { panel, dialog } = useGame();
-  useEffect(() => bridge.on("focus", setFocus), []);
-  if (!focus || panel || dialog) return null;
-  return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-[19.5rem] z-20 flex justify-center sm:bottom-24 md:bottom-28">
-      <button
-        className="px-panel font-pixel pointer-events-auto flex items-center gap-2 !rounded-md px-3 py-2 anim-pop"
-        onClick={() => bridge.emit("interact")}
-        data-testid="focus-prompt"
-      >
-        <kbd className="hidden rounded border-2 border-[#04061a] bg-gold px-1.5 text-sm text-[#2a1a05] md:inline">E</kbd>
-        <span>
-          {focus.verb} <span className="text-gold">{focus.label}</span>
-        </span>
-      </button>
-    </div>
-  );
-}
-
-function TouchControls() {
-  // Only rendered client-side after state loads, so reading window here is safe.
-  const isTouch = () => window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 768;
-  const [touch, setTouch] = useState(isTouch);
-  const base = useRef<HTMLDivElement>(null);
-  const [knob, setKnob] = useState({ x: 0, y: 0 });
-  const { openPanel } = useGame();
-  useEffect(() => {
-    const mq = window.matchMedia("(pointer: coarse)");
-    const on = () => setTouch(isTouch());
-    mq.addEventListener("change", on);
-    window.addEventListener("resize", on);
-    return () => {
-      mq.removeEventListener("change", on);
-      window.removeEventListener("resize", on);
-    };
-  }, []);
-  if (!touch) return null;
-  const R = 44;
-  const move = (e: React.PointerEvent) => {
-    const r = base.current!.getBoundingClientRect();
-    let dx = e.clientX - (r.left + r.width / 2);
-    let dy = e.clientY - (r.top + r.height / 2);
-    const d = Math.hypot(dx, dy);
-    if (d > R) {
-      dx = (dx / d) * R;
-      dy = (dy / d) * R;
-    }
-    setKnob({ x: dx, y: dy });
-    touchInput.x = dx / R;
-    touchInput.y = dy / R;
-  };
-  const end = () => {
-    setKnob({ x: 0, y: 0 });
-    touchInput.x = 0;
-    touchInput.y = 0;
-  };
-  return (
-    <>
-      <div
-        ref={base}
-        className="absolute bottom-6 left-6 z-20 grid h-32 w-32 touch-none place-items-center rounded-full border-4 border-[#04061a] bg-navy-900/60 pb-[env(safe-area-inset-bottom)]"
-        onPointerDown={(e) => {
-          (e.target as HTMLElement).setPointerCapture(e.pointerId);
-          move(e);
-        }}
-        onPointerMove={(e) => e.buttons && move(e)}
-        onPointerUp={end}
-        onPointerCancel={end}
-        aria-label="Movement joystick"
-        role="slider"
-        aria-valuenow={0}
-        data-testid="joystick"
-      >
-        <div className="h-14 w-14 rounded-full border-4 border-[#04061a] bg-gold/90 shadow-[inset_-3px_-4px_0_var(--gold-dark)]" style={{ transform: `translate(${knob.x}px, ${knob.y}px)` }} />
-      </div>
-      <div className="absolute bottom-8 right-5 z-20 flex flex-col items-end gap-3">
-        <button className="px-btn secondary !h-12 !w-12 !rounded-full text-xl" onClick={() => openPanel("quests")} aria-label="Daily quests">
-          📜
-        </button>
-        <button className="px-btn !h-16 !w-16 !rounded-full text-lg" onClick={() => bridge.emit("interact")} aria-label="Interact" data-testid="action-button">
-          A
-        </button>
-      </div>
-    </>
-  );
-}
-
 function Toasts() {
   const { toasts, dismissToast } = useGame();
   const view = useView();
-  // On the Today view toasts sit above the tab bar, so they never cover the wins ring.
-  const place = view === "world" ? "top-24 flex-col" : "bottom-[calc(4.5rem+env(safe-area-inset-bottom))] flex-col-reverse";
+  // In the world they sit below the top bar and the way back to the village; on the Today view above the tab bar, so they never cover the wins ring.
+  const place = view === "world" ? "top-[calc(8.5rem+env(safe-area-inset-top))] flex-col" : "bottom-[calc(4.5rem+env(safe-area-inset-bottom))] flex-col-reverse";
   return (
     <div className={`pointer-events-none fixed inset-x-0 z-50 flex items-center gap-2 px-3 ${place}`} aria-live="polite">
       {(view === "world" ? toasts : toasts.slice(-3)).map((t) => (
@@ -425,68 +270,36 @@ function Toasts() {
   );
 }
 
-function WelcomeBack() {
+/** The very first visit only: how to walk, and where things are. After that the village opens straight away. */
+function Welcome() {
   const s = useGameState();
   const { dismissWelcome } = useGame();
-  const w = s.welcome!;
-  const gained = PILLARS.filter((p) => w.xpGained[p] > 0);
-  const lines: { text: string; color?: string }[] = [];
-  if (w.firstVisit) {
-    lines.push({ text: `Level ${s.stats.overall.level} ${s.player.characterClass}. Your world starts here.` });
-    lines.push({ text: "Nothing is earned just by logging in — every win comes from real life." });
-    lines.push({ text: "Visit the Quest Board in the plaza, or press Q." });
-  } else {
-    for (const lu of w.levelUps)
-      lines.push({
-        text: lu.pillar === "overall" ? `You reached level ${lu.to}!` : `${PILLAR_META[lu.pillar].name} grew to level ${lu.to}!`,
-        color: lu.pillar === "overall" ? "#f2c14e" : PILLAR_META[lu.pillar].color,
-      });
-    for (const p of gained) lines.push({ text: `+${w.xpGained[p]} ${PILLAR_META[p].name} XP`, color: PILLAR_META[p].color });
-    if (w.xpGained.physical > 0 && !w.levelUps.some((l) => l.pillar === "physical")) lines.unshift({ text: "Your strength has increased!", color: PILLAR_META.physical.color });
-    for (const u of w.newUnlocks) lines.push({ text: `Unlocked: ${UNLOCKS_BY_KEY[u]?.name ?? u}`, color: "#fff1b0" });
-    for (const a of w.newAchievements) lines.push({ text: `Trophy: ${ACHIEVEMENTS_BY_KEY[a]?.name ?? a}`, color: "#f2c14e" });
-    if (w.physiqueChanged) lines.push({ text: "Your measured progress changed your physique.", color: PILLAR_META.physical.color });
-    for (const v of w.vaults)
-      lines.push({
-        text: `${v.name}: ${Math.floor(v.progress * 100)}% complete${v.deltaCents ? ` (${v.deltaCents > 0 ? "+" : "−"}${formatAud(Math.abs(v.deltaCents), { whole: true })})` : ""}`,
-        color: "#f2c14e",
-      });
-    if (!gained.length && !w.levelUps.length) lines.unshift({ text: "No new wins logged since your last visit. Today is a fresh start." });
-    for (const u of w.stageUps ?? []) lines.push({ text: `${PILLAR_META[u.pillar].world} grew into the ${STAGE_NAMES[u.pillar][u.to]}`, color: PILLAR_META[u.pillar].color });
-    if (w.fourWinsGained > 0) lines.push({ text: `🏮 ${w.fourWinsGained} new victory lantern${w.fourWinsGained === 1 ? "" : "s"} in the plaza`, color: "#f2c14e" });
-    if (w.evolvedTo != null) lines.push({ text: `✨ You evolved into ${EVOLUTION[w.evolvedTo].title}`, color: "#fff1b0" });
-    if (w.streak > 0) lines.push({ text: `🔥 ${w.streak}-day streak` });
-    const c = s.campaign;
-    if (c.dayNumber >= 1 && c.dayNumber <= c.totalDays) lines.push({ text: `Day ${c.dayNumber} of ${c.totalDays} · ★ ${c.progress.fourWinsDays} Four Wins days` });
-  }
+  const touch = window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 768;
+  const lines = [
+    touch ? "Drag the circle to walk." : "Walk with the arrow keys.",
+    "Walk up to a building to go inside.",
+    "Your next mission is always at the top. Everything else is in the Menu.",
+  ];
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-navy-950/80 p-4 backdrop-blur-sm">
       <div className="px-panel w-full max-w-md p-6 text-center anim-pop" role="dialog" aria-modal="true" aria-labelledby="welcome-title" data-testid="welcome">
         <div className="mx-auto mb-3 w-fit rounded-lg bg-navy-950 p-2">
-          <Portrait equipped={s.player.equipped} tier={s.body.physiqueTier} size={96} art={s.player.settings.characterArt} anim={w.levelUps.length ? "celebrate-1" : "idle-down-0"} />
+          <Portrait equipped={s.player.equipped} tier={s.body.physiqueTier} size={96} art={s.player.settings.characterArt} anim="idle-down-0" />
         </div>
         <h2 id="welcome-title" className="font-pixel text-2xl text-gold">
-          {w.firstVisit ? `Welcome, ${s.player.name}!` : `Welcome back, ${s.player.name}!`}
+          Welcome, {s.player.name}!
         </h2>
-        {w.since && (
-          <p className="text-xs text-cream-faint">
-            Since {new Date(w.since).toLocaleString("en-AU", { timeZone: "Australia/Darwin", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
-          </p>
-        )}
-        <ul className="my-4 space-y-1.5">
-          {lines.map((l, i) => (
-            <li key={i} className="font-pixel anim-pop" style={{ color: l.color, animationDelay: `${150 + i * 140}ms` }}>
-              {l.text}
-            </li>
+        <ul className="my-4 space-y-2 text-lg leading-snug">
+          {lines.map((l) => (
+            <li key={l}>{l}</li>
           ))}
         </ul>
+        <p className="mb-4 text-sm text-cream-dim">Nothing is earned just by logging in. Every win comes from real life.</p>
         <button
           className="px-btn w-full text-lg"
           onClick={() => {
             play("start");
             startMusic();
-            // The welcome-back screen stands in for today's title screen.
-            markTitleSeen(s.now.date);
             dismissWelcome();
           }}
           autoFocus

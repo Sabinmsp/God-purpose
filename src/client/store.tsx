@@ -45,9 +45,6 @@ interface Store {
   combo: { count: number; key: number } | null;
   /** Set for a few seconds after an overall level-up (not shown during a Four Wins celebration). */
   levelUp: { level: number } | null;
-  /** The daily title screen covers the game, so movement pauses while it is open. */
-  titleOpen: boolean;
-  setTitleOpen: (open: boolean) => void;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -114,7 +111,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [celebration, setCelebration] = useState<{ day: number; total: number } | null>(null);
   const [levelUp, setLevelUp] = useState<{ level: number } | null>(null);
-  const [titleOpen, setTitleOpen] = useState(false);
   const [combo, setCombo] = useState<{ count: number; key: number } | null>(null);
   const comboRef = useRef<Combo | null>(null);
   const stateRef = useRef<GameState | null>(null);
@@ -154,7 +150,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async (quiet = false) => {
     try {
       const { state: s } = await api<{ state: GameState }>(`/api/state${stateRef.current ? "" : "?welcome=1"}`);
-      apply(s);
+      // Only the very first visit is greeted. After that the village opens straight away, and the server just notes the visit.
+      const returning = s.welcome && !s.welcome.firstVisit;
+      apply(returning ? { ...s, welcome: null } : s);
+      if (returning) void api("/api/welcome/ack", { body: {} }).catch(() => {});
       setLocked(false);
     } catch (err) {
       if (!quiet || (err instanceof ApiError && (err.status === 401 || err.status === 423))) handleError(err);
@@ -287,9 +286,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
   // What else is covering the game, so closing the welcome screen can unpause it at once.
   const otherCovers = useRef(false);
   useEffect(() => {
-    otherCovers.current = Boolean(panel || dialog || locked || titleOpen);
+    otherCovers.current = Boolean(panel || dialog || locked);
     bridge.emit("ui-blocking", Boolean(otherCovers.current || state?.welcome));
-  }, [panel, dialog, locked, state?.welcome, titleOpen]);
+  }, [panel, dialog, locked, state?.welcome]);
 
   const value = useMemo<Store>(
     () => ({
@@ -309,8 +308,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
       celebration,
       combo,
       levelUp,
-      titleOpen,
-      setTitleOpen,
       applyResult,
       dismissWelcome: () => {
         if (stateRef.current) apply({ ...stateRef.current, welcome: null });
@@ -319,7 +316,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         void api("/api/welcome/ack", { body: {} }).catch(() => {});
       },
     }),
-    [state, loading, locked, panel, dialog, toasts, celebration, combo, levelUp, titleOpen, openPanel, act, refresh, toast, dismissToast, apply, applyResult],
+    [state, loading, locked, panel, dialog, toasts, celebration, combo, levelUp, openPanel, act, refresh, toast, dismissToast, apply, applyResult],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

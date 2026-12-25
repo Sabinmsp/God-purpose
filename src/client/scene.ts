@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { bridge, type SceneName } from "@/game/bridge";
 
-/** Which scene the game is showing right now ("rooms" is the phone's all-rooms overview). */
+const subscribe = (changed: () => void) => bridge.on("scene", changed);
+
+/** Which place the game is showing right now ("rooms" is the overview of all rooms); null until the game is up. */
 export function useScene(): SceneName | "rooms" | null {
-  const [scene, setScene] = useState<SceneName | "rooms" | null>(null);
-  useEffect(() => bridge.on("scene", setScene), []);
-  return scene;
+  return useSyncExternalStore(subscribe, () => bridge.scene, () => null);
 }

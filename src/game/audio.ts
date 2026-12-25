@@ -189,7 +189,7 @@ export function play(sfx: Sfx) {
       sparkle(1.5, 5);
       break;
     case "start":
-      // Title screen "Continue": a warm opening chord.
+      // Stepping into the world, or starting a session: a warm opening chord.
       noise(0, 0.35, 0.035, 300, 2000);
       [262, 330, 392, 523].forEach((f, i) => note(f, 0.05 + i * 0.07, 0.6, "triangle", 0.04));
       note(784, 0.35, 0.5, "sine", 0.04);

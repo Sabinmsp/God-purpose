@@ -4,21 +4,30 @@ import { E2E_PASSWORD } from "../../playwright.config";
 
 const worldReady = (page: Page) => expect(page.locator(`[data-testid="game-canvas"][data-ready="true"] canvas`)).toBeVisible({ timeout: 30_000 });
 
-/** The game opens on either the welcome-back screen or the daily title screen (never both). */
-async function dismissOpeners(page: Page) {
+/** Only the very first visit is greeted. The greeting arrives together with the bar at the top, so there is nothing to wait for after that. */
+async function dismissWelcome(page: Page) {
+  await expect(page.getByTestId("next-mission")).toBeVisible();
   const welcome = page.getByTestId("welcome");
-  const title = page.getByTestId("title-screen");
-  await welcome.or(title).first().waitFor({ timeout: 2_000 }).catch(() => {});
-  if (await welcome.isVisible().catch(() => false)) await welcome.getByRole("button").click();
-  if (await title.isVisible().catch(() => false)) await title.getByRole("button", { name: /Continue/ }).click();
+  if (await welcome.isVisible()) await welcome.getByRole("button").click();
   await expect(welcome).toBeHidden();
-  await expect(title).toBeHidden();
 }
 
-/** Every visit opens in the pixel world; the Today list is one tap away. */
+/** Everything that isn't on the village screen itself opens from the Menu; the quieter half waits under "More". */
+async function menu(page: Page, item: string, { more = false } = {}) {
+  await page.getByTestId("open-menu").click();
+  const sheet = page.getByRole("dialog", { name: "Menu" });
+  if (more) await sheet.getByText("More", { exact: true }).click();
+  await sheet.getByRole("button", { name: item, exact: true }).click();
+  await expect(sheet).toBeHidden();
+}
+
+/** Which place the game is showing. */
+const inScene = (page: Page, scene: string) => expect(page.getByTestId("game-canvas")).toHaveAttribute("data-scene", scene);
+
+/** Every visit opens in the pixel world; the Today list is in the Menu. */
 async function enterWorld(page: Page) {
   await worldReady(page);
-  await dismissOpeners(page);
+  await dismissWelcome(page);
 }
 
 async function login(page: Page, opens: "world" | "today" = "world") {
@@ -29,7 +38,7 @@ async function login(page: Page, opens: "world" | "today" = "world") {
   await page.waitForURL("/");
   await enterWorld(page);
   if (opens === "world") return;
-  await page.getByRole("button", { name: "Today view" }).click();
+  await menu(page, "List view", { more: true });
   await expect(page.getByTestId("today-app")).toBeVisible();
 }
 
@@ -114,8 +123,9 @@ test("first visit: welcome screen, real progress, and persistence", async ({ pag
   await welcome.getByRole("button").click();
 
   await enterWorld(page);
-  await expect(page.getByTestId("hud-name")).toHaveText("Sabin");
-  await expect(page.getByTestId("hud-level")).toContainText("LV 1");
+  await menu(page, "My character", { more: true });
+  await expect(page.getByRole("dialog", { name: "Sabin" }).getByText("Level 1", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
   const before = await state(page);
   expect(before.stats.overall.totalXp).toBe(0);
   expect(before.savings.totalBalanceCents).toBe(0);
@@ -136,7 +146,7 @@ test("first visit: welcome screen, real progress, and persistence", async ({ pag
   await page.keyboard.press("Escape");
 
   // Save toward tuition in the Wealth Kingdom.
-  await page.getByRole("button", { name: /Financial level/ }).click();
+  await menu(page, "Financial");
   const wealth = page.getByRole("dialog", { name: "Wealth Kingdom" });
   const tuition = wealth.getByTestId("vault-tuition");
   await tuition.getByRole("button", { name: "+ Deposit" }).click();
@@ -157,11 +167,11 @@ test("first visit: welcome screen, real progress, and persistence", async ({ pag
   expect(after.stats.pillars.financial.xp).toBeGreaterThanOrEqual(30); // savings quest + 10% milestone
   expect(after.achievements.map((a: { key: string }) => a.key)).toEqual(expect.arrayContaining(["first_quest", "first_deposit", "tuition_10"]));
 
-  // Refresh: everything is still there.
+  // Refresh: everything is still there, and a returning visit opens straight in the village with nothing to close first.
   await page.reload();
-  await enterWorld(page);
-  await expect(page.locator(`[data-testid="game-canvas"][data-ready="true"] canvas`)).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByTestId("welcome")).toBeHidden();
+  await worldReady(page);
+  await expect(page.getByTestId("next-mission")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   const reloaded = await state(page);
   expect(reloaded.stats.pillars.mental.xp).toBe(20);
   expect(reloaded.savings.goals.find((g: { key: string }) => g.key === "tuition").balanceCents).toBe(130000);
@@ -186,14 +196,13 @@ test("another device sees the same character, goals, balances and unlocks", asyn
   const page = await phone.newPage();
   await login(page);
   const s = await state(page);
-  // A phone opens straight in the village, ready to walk.
-  await expect(page.getByTestId("switch-place")).toHaveText(/Rooms/);
+  // A phone opens straight in the village, ready to walk, with nothing else laid over it.
+  await inScene(page, "village");
   await expect(page.getByTestId("joystick")).toBeVisible();
-  await expect(page.getByTestId("reminder-card")).toBeVisible();
-  const [card, bar] = [await page.getByTestId("reminder-card").boundingBox(), await page.getByTestId("phone-strip").boundingBox()];
-  expect(card!.y + card!.height, "the reminder card covers the next mission").toBeLessThanOrEqual(bar!.y);
+  await expect(page.getByTestId("to-village")).toHaveCount(0);
+  await expect(page.getByTestId("reminder-card")).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath("village-phone.png") });
-  await page.getByRole("button", { name: "Today view" }).click();
+  await menu(page, "List view", { more: true });
 
   // Today view: the wins ring matches the server, one next step, no horizontal scroll.
   const wonPillars = new Set(s.today.quests.filter((q: { status: string }) => q.status === "done").map((q: { pillar: string }) => q.pillar));
@@ -221,42 +230,46 @@ test("another device sees the same character, goals, balances and unlocks", asyn
   expect(s.today.quests.find((q: { title: string }) => q.title === "Read for 20 minutes").status).toBe("done");
   expect(s.goals.find((g: { linkedSource: string }) => g.linkedSource === "savings:tuition").currentValue).toBeCloseTo(1300.01);
 
-  await page.getByTestId("switch-place").click();
-
-  // Mobile layout: all the rooms side by side with today's next step on one screen; the joystick is for walking, so it waits in the village.
-  await expect(page.getByTestId("phone-strip")).toBeVisible();
+  // The rooms, one button each: one tap walks in, and "← Village" always leads back out.
+  // The joystick is for walking, so it waits until you are inside a place.
+  await menu(page, "Go to a room");
+  await inScene(page, "rooms");
+  await expect(page.getByTestId("next-mission")).toBeVisible();
   await expect(page.getByTestId("joystick")).toHaveCount(0);
-  await expect(page.getByTestId("switch-place")).toHaveText(/Village/);
-  // The rooms are floors of one tower: the floor buttons ride the lift, a second tap walks in,
-  // and inside a room the switcher hops to the next room or back up to the tower.
-  await expect(page.getByTestId("tower-nav")).toBeVisible();
-  await expect(page.getByTestId("floor-home")).toHaveAttribute("aria-current", "location");
-  await page.getByTestId("floor-bank").click();
-  await expect(page.getByTestId("floor-bank")).toHaveAttribute("aria-current", "location");
-  await page.getByTestId("floor-bank").click();
-  await expect(page.getByTestId("room-switcher")).toContainText("Wealth Bank");
-  await page.getByTestId("room-next").click();
-  await expect(page.getByTestId("room-switcher")).toContainText("Home");
-  await page.getByTestId("room-tower").click();
-  await expect(page.getByTestId("tower-nav")).toBeVisible();
-  await page.getByTestId("switch-place").click();
+  await expect(page.getByTestId("tower-nav").getByRole("button")).toHaveText(["Home", "Mental", "Physical", "Spiritual", "Financial"]);
+  await page.getByTestId("room-bank").click();
+  await inScene(page, "bank");
+  await expect(page.getByTestId("tower-nav")).toHaveCount(0);
   await expect(page.getByTestId("joystick")).toBeVisible();
-  await expect(page.getByTestId("switch-place")).toHaveText(/Rooms/);
-  // The village is shown close up; the map button shows all of it and back.
-  await expect(page.getByTestId("zoom-controls")).toBeVisible();
-  await page.getByTestId("zoom-map").click();
-  await expect(page.getByTestId("zoom-map")).toHaveAttribute("aria-pressed", "true");
-  await page.getByTestId("zoom-in").click();
-  await expect(page.getByTestId("zoom-map")).toHaveAttribute("aria-pressed", "false");
-  const strip = await page.getByTestId("phone-strip").boundingBox();
-  const stick = await page.getByTestId("joystick").boundingBox();
-  expect(strip!.y + strip!.height).toBeLessThanOrEqual(stick!.y + 1);
-  // Touch joystick + action button, no horizontal scroll.
+  await page.getByTestId("to-village").click();
+  await inScene(page, "village");
+  await expect(page.getByTestId("to-village")).toHaveCount(0);
+  // The village is shown close up; the map shows all of it and closes again.
+  await menu(page, "Village map");
+  await expect(page.getByTestId("close-map")).toBeVisible();
+  await expect(page.getByTestId("joystick")).toHaveCount(0);
+  await page.getByTestId("close-map").click();
+  await expect(page.getByTestId("close-map")).toHaveCount(0);
   await expect(page.getByTestId("joystick")).toBeVisible();
-  await expect(page.getByTestId("action-button")).toBeVisible();
+
+  // At the front door: the joystick under one thumb, the one action button under the other, the next mission clear above.
+  const origin = new URL(page.url()).origin;
+  const startX = 512;
+  await page.request.post("/api/player/position", { headers: { origin }, data: { scene: "village", x: startX, y: 246, facing: "up" } });
+  await page.reload();
+  await enterWorld(page);
+  await expect(page.getByTestId("focus-prompt")).toHaveText("Enter Your Home");
+  const [top, stick, action] = [
+    (await page.getByTestId("next-mission").boundingBox())!,
+    (await page.getByTestId("joystick").boundingBox())!,
+    (await page.getByTestId("focus-prompt").boundingBox())!,
+  ];
+  expect(top.y + top.height).toBeLessThanOrEqual(stick.y);
+  expect(stick.x + stick.width, "the action button overlaps the joystick").toBeLessThanOrEqual(action.x);
+  expect(action.x + action.width).toBeLessThanOrEqual(390);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  // Nothing floats over the controls (e.g. the reminder prompt): a covered joystick can't be touched.
-  for (const id of ["joystick", "action-button"]) {
+  // Nothing floats over the controls: a covered joystick can't be touched.
+  for (const id of ["joystick", "focus-prompt", "open-menu"]) {
     const onTop = await page.getByTestId(id).evaluate((el) => {
       const r = el.getBoundingClientRect();
       return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
@@ -265,7 +278,6 @@ test("another device sees the same character, goals, balances and unlocks", asyn
   }
 
   // Drag the joystick left: the character walks and the new position is saved.
-  const startX = s.player.position.x ?? 512;
   const box = (await page.getByTestId("joystick").boundingBox())!;
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
@@ -279,13 +291,13 @@ test("another device sees the same character, goals, balances and unlocks", asyn
   expect(moved.player.position.x).toBeLessThan(startX - 20);
 
   // Left inside a room: opening the app again still shows the village.
-  await page.request.post("/api/player/position", { headers: { origin: new URL(page.url()).origin }, data: { scene: "temple", x: 173, y: 178, facing: "up" } });
+  await page.request.post("/api/player/position", { headers: { origin }, data: { scene: "temple", x: 173, y: 178, facing: "up" } });
   await page.goto("about:blank"); // so the old page cannot save its own position again
   const again = await phone.newPage();
   await again.goto("/");
   await enterWorld(again);
-  await expect(again.getByTestId("zoom-controls")).toBeVisible();
-  await expect(again.getByTestId("room-switcher")).toHaveCount(0);
+  await inScene(again, "village");
+  await expect(again.getByTestId("to-village")).toHaveCount(0);
   await phone.close();
 });
 
@@ -352,11 +364,10 @@ test("winning all four pillars grows the village, celebrates, and is recorded in
   await page.keyboard.press("Escape");
   await expect(chest).toBeHidden();
 
-  // The minimap shows you and a quest marker over each building with missions left today.
-  await expect(page.getByTestId("minimap")).toBeVisible();
-  await expect(page.getByTestId("minimap-you")).toBeVisible();
+  // A marker stands over each building with missions left today.
+  const marks = async () => JSON.parse((await canvas.getAttribute("data-marks")) ?? "{}");
   for (const pillar of ["mental", "physical", "spiritual", "financial"]) {
-    if (!wonToday.has(pillar)) await expect(page.getByTestId(`minimap-${pillar}`)).toHaveAttribute("data-marker", /^quest(-boss)?$/);
+    if (!wonToday.has(pillar)) expect((await marks())[pillar], pillar).toMatch(/^quest(-boss)?$/);
   }
 
   await page.keyboard.press("q");
@@ -377,7 +388,9 @@ test("winning all four pillars grows the village, celebrates, and is recorded in
   await page.keyboard.press("Escape");
   await expect(canvas).toHaveAttribute("data-decorations", "4");
   await expect(canvas).toHaveAttribute("data-lanterns", "1");
-  for (const pillar of ["mental", "physical", "spiritual", "financial"]) await expect(page.getByTestId(`minimap-${pillar}`)).toHaveAttribute("data-marker", "quest-done");
+  await expect.poll(marks).toEqual({ mental: "quest-done", physical: "quest-done", spiritual: "quest-done", financial: "quest-done" });
+  // With the day won there is nothing left to press at the top either.
+  await expect(page.getByTestId("next-mission")).toContainText("All four wins done");
 
   // Growth is stored, not cosmetic: it survives a reload.
   await page.reload();
@@ -399,7 +412,7 @@ test("winning all four pillars grows the village, celebrates, and is recorded in
   expect((await state(page)).stats.overall.totalXp).toBe(s1.stats.overall.totalXp);
 
   // The journey timeline records the day and its visual upgrades.
-  await page.getByTestId("hud-campaign").click();
+  await menu(page, "75-day journey", { more: true });
   const journey = page.getByRole("dialog", { name: "75-Day Journey" });
   await expect(journey.getByTestId("journey-day-number")).toHaveText("Day 1 of 75");
   await expect(journey.getByTestId("journey-fourwins")).toContainText("1 Four Wins day");
@@ -413,8 +426,8 @@ test("winning all four pillars grows the village, celebrates, and is recorded in
   await expect(journey.getByTestId("before-after")).toBeVisible();
 });
 
-test("Four Wins AI: talk to the NPC, chat, approve a mission, manage memory, check location", async ({ page, context }) => {
-  await context.grantPermissions(["geolocation"], { origin: "http://localhost:3100" });
+test("Four Wins AI: talk to the NPC, chat, approve a mission, manage memory, check location", async ({ page, context, baseURL }) => {
+  await context.grantPermissions(["geolocation"], { origin: baseURL! });
   await context.setGeolocation({ latitude: -12.463441, longitude: 130.845642, accuracy: 25 });
   await login(page);
 
@@ -486,7 +499,7 @@ test("Four Wins AI: talk to the NPC, chat, approve a mission, manage memory, che
   await page.reload();
   await enterWorld(page);
   await expect(page.locator(`[data-testid="game-canvas"][data-ready="true"] canvas`)).toBeVisible({ timeout: 30_000 });
-  await page.getByRole("button", { name: "Four Wins AI", exact: true }).click();
+  await menu(page, "Four Wins AI");
   await panel.getByRole("tab", { name: /Memory/ }).click();
   await expect(panel.getByTestId("ai-memory-list")).toContainText("I prefer workouts before 8am");
   await expect(panel.getByTestId("ai-memory-list").getByText("approved from chat")).toHaveCount(0);
@@ -504,21 +517,50 @@ test("Four Wins AI: talk to the NPC, chat, approve a mission, manage memory, che
   await expect(panel.getByTestId("location-check")).toHaveCount(0);
 });
 
-test("one-page HUD: attributes, hotbar and a wellbeing check-in that persists", async ({ page }) => {
+test("a simple village: only the next mission and the Menu lie over it, and the Menu opens everything else", async ({ page }) => {
   await login(page);
   const s = await state(page);
-  const bar = page.getByTestId("character-bar");
-  await expect(bar).toBeVisible();
-  await expect(bar.getByRole("button", { name: `Intelligence ${s.stats.missionsDone.mental}`, exact: true })).toBeVisible();
-  await expect(bar.getByRole("button", { name: `Strength ${s.stats.missionsDone.physical}`, exact: true })).toBeVisible();
-  await expect(page.getByTestId("hotbar").getByRole("button", { name: /Backpack/ })).toBeVisible();
+  // The village screen stays this short. Something new belongs in the Menu, not here.
+  await expect(page.getByTestId("next-mission")).toBeVisible();
+  await expect(page.getByTestId("open-menu")).toBeVisible();
+  const allowed = '[data-testid="next-mission"] button, [data-testid="open-menu"], [data-testid="focus-prompt"], [data-testid^="toast-"]';
+  const extra = await page.locator("button:visible").evaluateAll((all, ok) => all.filter((b) => !b.matches(ok)).map((b) => b.textContent), allowed);
+  expect(extra, "extra buttons over the village").toEqual([]);
+
+  // The short list first; the quieter half only after "More".
+  await page.getByTestId("open-menu").click();
+  const sheet = page.getByRole("dialog", { name: "Menu" });
+  await expect(sheet.getByRole("button", { name: "Goals", exact: true })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Weekly review", exact: true })).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  for (const [item, title, more] of [
+    ["Today's missions", "The Daily Four Wins", false],
+    ["Mental", "Mind Temple", false],
+    ["Physical", "Strength Arena", false],
+    ["Spiritual", "Spirit Sanctuary", false],
+    ["Financial", "Wealth Kingdom", false],
+    ["Goals", "Goals & Calendar", false],
+    ["Settings", "Settings", false],
+    ["My reward", "Real reward", true],
+    ["Trophies", "Trophy Room", true],
+  ] as const) {
+    await menu(page, item, { more });
+    const opened = page.getByRole("dialog", { name: title, exact: true });
+    await expect(opened, item).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(opened).toBeHidden();
+  }
 
   // The AI chat opens as a window beside the player and starts with today's brief.
-  await page.getByRole("button", { name: "Four Wins AI", exact: true }).click();
+  await menu(page, "Four Wins AI");
   const chat = page.getByRole("dialog", { name: "Four Wins AI" });
   await expect(chat.getByTestId("ai-brief")).toContainText(`Day ${s.campaign.dayNumber} of your 75-day journey`);
   await chat.getByRole("button", { name: "Close", exact: true }).click();
 
+  // My character: what each pillar has recorded, and today's wellbeing check-in.
+  await menu(page, "My character", { more: true });
+  for (const p of ["mental", "physical"]) await expect(page.getByTestId(`profile-${p}`)).toContainText(new RegExp(`^${s.stats.missionsDone[p]} missions? done`));
   const card = page.getByTestId("wellbeing");
   await expect(card.getByTestId("wellbeing-sleepMinutes")).toHaveText("—");
   await card.getByRole("button", { name: /Check in/ }).click();
@@ -533,6 +575,7 @@ test("one-page HUD: attributes, hotbar and a wellbeing check-in that persists", 
   await page.reload();
   await enterWorld(page);
   await expect(page.locator(`[data-testid="game-canvas"][data-ready="true"] canvas`)).toBeVisible({ timeout: 30_000 });
+  await menu(page, "My character", { more: true });
   await expect(page.getByTestId("wellbeing").getByTestId("wellbeing-sleepMinutes")).toHaveText("7.5h");
   const after = await state(page);
   expect(after.stats.overall.totalXp).toBe(s.stats.overall.totalXp);
@@ -556,7 +599,7 @@ test("pillar mentors: pick Coach Rafa, see his intro, and the message goes to hi
       },
     });
   });
-  await page.getByRole("button", { name: "Four Wins AI", exact: true }).click();
+  await menu(page, "Four Wins AI");
   const chat = page.getByRole("dialog", { name: "Four Wins AI" });
   await chat.getByTestId("mentor-picker").getByRole("button", { name: /Rafa/ }).click();
   const rafa = page.getByRole("dialog", { name: "Coach Rafa" });
@@ -568,7 +611,7 @@ test("pillar mentors: pick Coach Rafa, see his intro, and the message goes to hi
 
 test("weekly review: counts the week from recorded progress and points at the next step", async ({ page }) => {
   await login(page);
-  await page.getByRole("button", { name: "Weekly review" }).click();
+  await menu(page, "Weekly review", { more: true });
   await expect(page.getByTestId("weekly-headline")).toBeVisible();
   await expect(page.getByRole("list", { name: "Days this week" }).getByRole("listitem")).toHaveCount(7);
   await expect(page.getByTestId("weekly-notes")).not.toBeEmpty();
@@ -580,7 +623,7 @@ test("weekly review: counts the week from recorded progress and points at the ne
 
 test("study: write a linked note, turn it into flashcards, take the quiz and log it", async ({ page }) => {
   await login(page);
-  await page.getByRole("button", { name: "Notes & quiz" }).click();
+  await menu(page, "Notes & quiz", { more: true });
   await page.getByRole("button", { name: "+ New note" }).click();
   await page.getByLabel("Title", { exact: true }).fill("Money basics");
   await page.getByRole("textbox", { name: /^Note Link notes/ }).fill("APR :: Annual percentage rate\nSee [[Habits]] too");
@@ -608,7 +651,7 @@ test("study: write a linked note, turn it into flashcards, take the quiz and log
   await expect(page.getByTestId("quiz-done")).toContainText("1/1 correct");
   await page.getByRole("button", { name: "Log this as learning" }).click();
   await expect(page.getByRole("button", { name: /Logged as learning/ })).toBeVisible();
-  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
   await expect(page.getByTestId("quiz-due-today")).toHaveText("0");
   await expect(page.getByTestId("quiz-start")).toBeDisabled();
 
@@ -623,10 +666,11 @@ test("the four pillar buildings open as interiors you can walk around in", async
   await login(page);
   const origin = new URL(page.url()).origin;
   const buildings = [
-    { name: "Mind Temple", scene: "temple", x: 208, y: 234 },
-    { name: "Strength Arena", scene: "arena", x: 816, y: 234 },
-    { name: "Spirit Sanctuary", scene: "sanctuary", x: 208, y: 554 },
-    { name: "Wealth Kingdom Bank", scene: "bank", x: 800, y: 554 },
+    // The button at the door says what the sign on the building says.
+    { name: "Village Library", scene: "temple", x: 208, y: 234 },
+    { name: "Village Gym", scene: "arena", x: 816, y: 234 },
+    { name: "Quiet Temple", scene: "sanctuary", x: 208, y: 554 },
+    { name: "Village Bank", scene: "bank", x: 800, y: 554 },
   ];
   for (const b of buildings) {
     // Stand just below the door, in the village.
@@ -635,6 +679,7 @@ test("the four pillar buildings open as interiors you can walk around in", async
     await enterWorld(page);
     await expect(page.getByTestId("focus-prompt")).toContainText(b.name, { timeout: 10_000 });
     await page.keyboard.press("e");
+    await inScene(page, b.scene);
     await expect(page.getByTestId("focus-prompt").filter({ hasText: b.name })).toHaveCount(0, { timeout: 5000 });
     // Walking inside saves the position in the new scene.
     await page.keyboard.down("ArrowUp");
@@ -775,7 +820,7 @@ test("prediction: fill in and import phone data, and the card follows the record
 
 test("logout ends the session on the server", async ({ page }) => {
   await login(page);
-  await page.getByRole("button", { name: "Settings" }).click();
+  await menu(page, "Settings");
   await page.getByRole("button", { name: "Log out" }).click();
   await page.waitForURL(/\/login$/);
   expect((await page.request.get("/api/state")).status()).toBe(401);
