@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { PILLARS } from "../pillars";
+import { REASONS, STAGES } from "./follow";
 
 export const CONTEXT_KINDS = [
   "identity",
@@ -50,6 +51,28 @@ export const focusStartSchema = z.object({
 });
 
 export const notYetSchema = z.object({ dailyQuestId: z.uuid() });
+
+// ── Follow-through: the income action, promises, "I'm stuck" ─────────────────
+export const opportunityCreateSchema = z.object({ title: z.string().trim().min(1).max(80), stage: z.enum(STAGES).default("identified") });
+export const opportunityPatchSchema = z
+  .object({ title: z.string().trim().min(1).max(80).optional(), stage: z.enum(STAGES).optional() })
+  .refine((v) => v.title !== undefined || v.stage !== undefined, "Nothing to change");
+
+export const promiseCreateSchema = z.object({
+  title: z.string().trim().min(2).max(80),
+  why: z.string().trim().max(200).default(""),
+  doneWhen: z.string().trim().max(200).default(""),
+  when: z.enum(["today", "tomorrow"]).default("today"),
+  atMinute: z.number().int().min(0).max(1439).nullable().optional(),
+  minutes: z.number().int().min(5).max(180),
+  pillar: z.enum(PILLARS).default("financial"),
+  opportunityId: z.uuid().nullable().optional(),
+});
+export type PromiseInput = z.infer<typeof promiseCreateSchema>;
+/** Let it go, or say what is in the way. */
+export const promisePatchSchema = z.union([z.object({ action: z.literal("drop") }), z.object({ reason: z.enum(REASONS) })]);
+
+export const stuckSchema = z.object({ taskId: z.uuid().nullable().optional() });
 
 export type PlanInput = z.infer<typeof planSchema>;
 

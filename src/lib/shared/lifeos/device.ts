@@ -43,7 +43,7 @@ export interface DeviceStateV1 {
   work?: { done: number; goal: number; behind: number; say: string; plan?: string };
   /** The one task to show. The id lets the device say which task a button press is about. */
   task: { id: string; title: string; pillar: string } | null;
-  /** Today's list for the board to show and choose from: in the app's own order (a finished task stays where it was, so the board can cross it out), at most 8. */
+  /** Today's list for the board to show and choose from: in the app's own order (a finished task stays where it was, so the board can cross it out), at most 8. The one being timed, the next step and the "Done?" task are always among them. */
   /** `min` is how long the right button would time it; 0 = no timer, just mark it done. */
   tasks: { id: string; title: string; done: boolean; min: number }[];
   /**
@@ -133,7 +133,29 @@ function workOf(t: LifeToday, nextTitle: string | null): { work?: NonNullable<De
   return { work: { done: c.doneMinutes, goal: c.goalMinutes, behind: c.behindMinutes, say: c.say, ...(c.plan ? { plan: c.plan } : {}) } };
 }
 
-const NO_FACTS: WorldFacts = { xpToday: 0, focusCompleted: 0, fourWinsDays: 0, mentalWinDays: 0, activeDaysLast7: 0, savedCents: 0, tuitionReached: false, tuitionPct: null, depositToday: false, macbookReached: false, carReached: false };
+/**
+ * The board holds 8 tasks. When today has more, the ones a button press must reach (the one being timed, the next step,
+ * the "Done?" question) always get a place; the others follow in the app's own order.
+ */
+function boardTasks(t: LifeToday, keep: (string | null | undefined)[]) {
+  const all = t.tasks.filter((x) => !x.skipped);
+  if (all.length <= 8) return all;
+  const chosen = new Set(keep.filter((id): id is string => Boolean(id) && all.some((x) => x.id === id)));
+  for (const x of all) {
+    if (chosen.size >= 8) break;
+    chosen.add(x.id);
+  }
+  return all.filter((x) => chosen.has(x.id));
+}
+
+/** At most 24 characters, cut at a word: "Build one working feature" is "Build one working". */
+function listTitle(title: string) {
+  if (title.length <= 24) return title;
+  const at = title.slice(0, 25).lastIndexOf(" ");
+  return (at > 12 ? title.slice(0, at) : title.slice(0, 24)).trim();
+}
+
+const NO_FACTS: WorldFacts ={ xpToday: 0, focusCompleted: 0, fourWinsDays: 0, mentalWinDays: 0, activeDaysLast7: 0, savedCents: 0, tuitionReached: false, tuitionPct: null, depositToday: false, macbookReached: false, carReached: false };
 
 export function deviceState(t: LifeToday, now: Date, voices: { pillar: string; say: string }[] = [], facts: WorldFacts = NO_FACTS, weather: WeatherV1 | null = null, brief: string[] = [], vision: VisionV1 | null = null): DeviceStateV1 {
   const task =
@@ -151,10 +173,7 @@ export function deviceState(t: LifeToday, now: Date, voices: { pillar: string; s
     focusSessions: t.focusSessions,
     focusMinutes: t.focusMinutes,
     task: task ? { id: task.id, title: task.title.slice(0, 40), pillar: task.pillar } : null,
-    tasks: t.tasks
-      .filter((x) => !x.skipped)
-      .slice(0, 8)
-      .map((x) => ({ id: x.id, title: x.title.slice(0, 24), done: x.done, min: timerMinutes(x) })),
+    tasks: boardTasks(t, [t.focus?.dailyQuestId, nextStep(t)?.id, t.ask?.taskId]).map((x) => ({ id: x.id, title: listTitle(x.title), done: x.done, min: timerMinutes(x) })),
     agents: PILLARS.map((p) => ({ pillar: p, name: MENTOR_NAMES[p], say: p === "mental" && companionLine(t) ? companionLine(t)! : fit(voices.find((v) => v.pillar === p)?.say ?? plainLine(t, p)) })),
     world: worldOf(t, facts, task ? { title: task.title, pillar: task.pillar } : null),
     weather,

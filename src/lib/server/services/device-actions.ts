@@ -2,13 +2,13 @@ import "server-only";
 import { z } from "zod";
 import { timerMinutes } from "@/lib/shared/lifeos/score";
 import { AppError } from "../errors";
-import { answerNotYet, getToday, pauseFocus, resumeFocus, startFocus, stopFocus } from "./lifeos";
+import { answerNotYet, getToday, imStuck, pauseFocus, resumeFocus, startFocus, stopFocus } from "./lifeos";
 import type { Ctx } from "./progress";
 import { completeQuest } from "./quests";
 
 /** What the two physical buttons can do, and nothing else. A device cannot do anything not listed here. */
 export const deviceActionSchema = z.object({
-  action: z.enum(["toggle", "stop", "complete", "not_yet"]),
+  action: z.enum(["toggle", "stop", "complete", "not_yet", "stuck"]),
   taskId: z.uuid().optional(),
 });
 export type DeviceAction = z.infer<typeof deviceActionSchema>;
@@ -20,6 +20,8 @@ const FOCUS_MINUTES = 25;
  * stop     = left hold:  end the session, keeping the minutes
  * complete = right hold: mark the shown task done (same rules as the app: auto-verified tasks refuse)
  * While the board shows "Done?" its buttons mean complete (right, yes) and not_yet (left): keep the task open.
+ * stuck    = menu (both buttons held), "I'm stuck": a smaller step of the task as its own task, and a 5 minute timer.
+ *            The bigger task stays open; finishing the step never finishes it.
  * Returns a short plain result for the screen. Harmless refusals are reported, not thrown.
  */
 export async function runDeviceAction(ctx: Ctx, input: DeviceAction): Promise<string> {
@@ -52,6 +54,8 @@ export async function runDeviceAction(ctx: Ctx, input: DeviceAction): Promise<st
         if (!input.taskId) throw new AppError(400, "taskId is required", "VALIDATION");
         await answerNotYet(ctx, input.taskId);
         return "kept open";
+      case "stuck":
+        return (await imStuck(ctx, input.taskId ?? null)) ? "smaller step: 5 min" : "pick an open task";
     }
   } catch (err) {
     if (err instanceof AppError && ["ALREADY_DONE", "AUTO_ONLY", "FOCUS_ACTIVE"].includes(err.code ?? "")) {

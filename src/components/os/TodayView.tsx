@@ -11,6 +11,7 @@ import Suggestions from "./Suggestions";
 import { message, osRequest } from "./request";
 import VirtualDevice from "./VirtualDevice";
 import YesterdayCard from "./YesterdayCard";
+import FollowCard from "./FollowCard";
 import type { YesterdayOut } from "@/lib/shared/lifeos/yesterday";
 
 type Reply = { today: LifeToday; suggestions?: SuggestionView[]; briefings?: SuggestionView[] };
@@ -194,6 +195,8 @@ export default function TodayView() {
               </div>
             </section>
           )}
+
+          <FollowCard t={t} busy={busy} run={run} receive={receive} start={(id) => void start(id)} />
 
           {t.work && (
             <section className="os-card" aria-label="Focused work">

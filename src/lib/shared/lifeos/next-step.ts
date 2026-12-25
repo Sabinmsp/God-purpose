@@ -59,8 +59,32 @@ export function cardTitle(title: string): string {
   return (at > 8 ? cut.slice(0, at) : t.slice(0, 28)).trim();
 }
 
+const cut34 = (s: string) => (s.length <= 34 ? s : `${s.slice(0, 32).trimEnd()}..`);
+
+/**
+ * What you promised comes first and is never outranked by points: an open smaller step (from "I'm stuck"), then the
+ * promise itself, with its next unfinished step as the why. The step names come from the promise's own plan.
+ */
+function followNext(t: LifeToday): NextStep | null {
+  const f = t.follow;
+  if (!f) return null;
+  const byId = new Map(t.tasks.map((x) => [x.id, x]));
+  const open = (id: string | null | undefined) => {
+    const x = id ? byId.get(id) : undefined;
+    return x && !x.done && !x.skipped ? x : undefined;
+  };
+  const step = open(f.openStep?.taskId);
+  if (step) return { id: step.id, title: cardTitle(step.title) || step.title.slice(0, 28), minutes: timerMinutes(step), why: "A smaller step. Just start." };
+  const p = open(f.promise?.taskId);
+  if (!p) return null;
+  const why = f.next ? `${f.done.length ? "Next" : "Start"}: ${f.next}` : "Steps done: finish it";
+  return { id: p.id, title: cardTitle(p.title) || p.title.slice(0, 28), minutes: timerMinutes(p), why: cut34(why) };
+}
+
 export function nextStep(t: LifeToday): NextStep | null {
   if (t.focus || t.ask) return null; // a timer is going, or a question is waiting: nothing to add
+  const promised = followNext(t);
+  if (promised) return promised;
   const byId = new Map(t.tasks.map((x) => [x.id, x]));
   const candidates = t.path.steps
     .filter((s) => s.kind === "task")

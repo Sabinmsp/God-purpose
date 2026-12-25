@@ -1,6 +1,7 @@
 import "server-only";
 import { after } from "next/server";
 import { deviceState, safeBrief } from "@/lib/shared/lifeos/device";
+import { promiseMorning } from "@/lib/shared/lifeos/follow";
 import { localClock } from "@/lib/shared/time";
 import { briefingsToday, mentorVoices, wakeAgents } from "./harness";
 import { worldFacts } from "./world";
@@ -14,14 +15,18 @@ import type { LifeToday } from "@/lib/shared/lifeos/types";
 import type { Ctx } from "./progress";
 
 /**
- * The morning look back at yesterday, as short lines for the board. Only between 06:00 and 12:00, only while today's
- * briefing exists and you have not dismissed it, and only the pre-shortened lines (never the full text).
+ * The morning lines for the board, only between 06:00 and 12:00. First the promise you made on an earlier day (what you
+ * promised, the last step you finished, the next one: Rafa remembers where you stopped), then the look back at
+ * yesterday while today's briefing exists and you have not dismissed it. Short lines only, never the full text.
  */
-async function morningBrief(ctx: Ctx): Promise<string[]> {
+async function morningBrief(ctx: Ctx, t: LifeToday): Promise<string[]> {
   const hour = localClock(ctx.now).hour;
   if (hour < 6 || hour >= 12) return [];
+  const f = t.follow;
+  const promised = promiseMorning(f?.promise ?? null, f?.done ?? [], f?.next ?? null);
   const b = (await briefingsToday(ctx.sql, ctx.playerId, ctx.now)).find((x) => x.action === "Morning briefing");
-  return safeBrief((b?.payload as { yesterday?: { brief?: unknown } } | null)?.yesterday?.brief);
+  const yesterday = (b?.payload as { yesterday?: { brief?: unknown } } | null)?.yesterday?.brief;
+  return safeBrief([...promised, ...(Array.isArray(yesterday) ? yesterday : [])]);
 }
 
 /**
@@ -45,7 +50,7 @@ export async function stateFor(ctx: Ctx) {
     await mentorVoices(ctx.sql, ctx.playerId, ctx.now),
     await worldFacts(ctx.sql, ctx.playerId, ctx.now),
     await currentWeather(ctx.now.getTime()),
-    await morningBrief(ctx),
+    await morningBrief(ctx, today),
     await visionOf(ctx, today),
   );
 }
