@@ -98,7 +98,8 @@ describe("device tokens (contract only, no hardware)", () => {
 describe("database safety", () => {
   it("every Life OS table has row-level security and no public grants", async () => {
     const tables = ["context_items", "day_plans", "day_plan_items", "plan_revisions", "focus_sessions", "lifeos_settings", "activity_minutes", "activity_state", "activity_rules",
-      "action_log", "planned_breaks", "intervention_events", "harness_events", "agent_runs", "agent_recommendations", "skill_executions", "tool_calls", "memories", "daily_reviews", "user_feedback", "device_tokens"];
+      "action_log", "planned_breaks", "intervention_events", "harness_events", "agent_runs", "agent_recommendations", "skill_executions", "tool_calls", "memories", "daily_reviews", "user_feedback", "device_tokens",
+      "opportunities", "promises", "follow_tasks"];
     const rows = await base.sql<{ relname: string; relrowsecurity: boolean }[]>`select relname, relrowsecurity from pg_class where relname = any(${tables}) and relkind = 'r'`;
     expect(rows.map((r) => r.relname).sort()).toEqual([...tables].sort());
     expect(rows.filter((r) => !r.relrowsecurity)).toEqual([]);
@@ -106,8 +107,8 @@ describe("database safety", () => {
   it("every Life OS table belongs to a player and is deleted with them", async () => {
     const rows = await base.sql<{ table_name: string }[]>`
       select c.table_name from information_schema.columns c
-      where c.table_schema = 'public' and c.table_name in ('memories', 'daily_reviews', 'user_feedback', 'device_tokens', 'agent_runs', 'agent_recommendations', 'harness_events') and c.column_name = 'player_id'`;
-    expect(rows).toHaveLength(7);
+      where c.table_schema = 'public' and c.table_name in ('memories', 'daily_reviews', 'user_feedback', 'device_tokens', 'agent_runs', 'agent_recommendations', 'harness_events', 'opportunities', 'promises', 'follow_tasks') and c.column_name = 'player_id'`;
+    expect(rows).toHaveLength(10);
   });
 });
 

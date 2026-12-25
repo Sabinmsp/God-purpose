@@ -16,6 +16,7 @@ import { localClock } from "@/lib/shared/time";
 import type { Q, Tx } from "../db";
 import { badRequest, conflict, notFound } from "../errors";
 import { activityFacts } from "./activity";
+import { addStep as addSmallStep, followToday, STEP_MINUTES, syncFollow } from "./follow";
 import { purposeToday } from "./purpose";
 import { today, type Ctx } from "./progress";
 import { ensureBoard, insertQuestDef, listDaily } from "./quests";
@@ -119,6 +120,31 @@ export function stopFocus(ctx: Ctx) {
   });
 }
 
+/**
+ * "I'm stuck": a smaller version of the task you are on, as a task of its own, with a five-minute timer.
+ * Which task: the one being timed, else the one you named (the board's chosen task), else an open smaller step, else
+ * your promise. A running timer is stopped first: its minutes still count. The bigger task stays open.
+ * Returns the step, or null when there is no open task to make smaller.
+ */
+export async function imStuck(ctx: Ctx, taskId: string | null): Promise<{ id: string; title: string } | null> {
+  const t = await getToday(ctx);
+  const id = t.focus?.dailyQuestId ?? taskId ?? t.follow?.openStep?.taskId ?? t.follow?.promise?.taskId ?? null;
+  const parent = id ? t.tasks.find((x) => x.id === id && !x.done && !x.skipped) : undefined;
+  if (!parent) return null;
+  const step = await addSmallStep(ctx, parent);
+  // Rafa's stuck log keeps one record of every "I'm stuck", from the board or the website. The board does not say
+  // why, so this one is kept as "too big": the answer it gets is a smaller step.
+  await ctx.sql`
+    insert into action_log (player_id, local_date, kind, obstacle, task_title, daily_quest_id, quest_def_id, goal_id, note, created_at)
+    select ${ctx.playerId}, ${t.date}, 'stuck', 'too_big', left(d.title, 200), d.id, d.quest_def_id, q.goal_id, '', ${ctx.now}
+    from daily_quests d join quest_definitions q on q.id = d.quest_def_id
+    where d.id = ${parent.id} and d.player_id = ${ctx.playerId}
+  `;
+  if (t.focus) await stopFocus(ctx);
+  await startFocus(ctx, step.id, STEP_MINUTES);
+  return step;
+}
+
 /** "Not yet": the task stays open, and you are not asked about it again until you give it more time. */
 export async function answerNotYet(ctx: Ctx, dailyQuestId: string) {
   await ctx.sql`
@@ -214,7 +240,10 @@ async function insertTask(tx: Tx, ctx: Ctx, input: TaskInput, goalId: string | n
 export async function getToday(ctx: Ctx): Promise<LifeToday> {
   const date = today(ctx);
   await ensureBoard(ctx.sql, ctx.playerId, date);
-  await locked(ctx, (tx) => finishIfDone(tx, ctx));
+  await locked(ctx, async (tx) => {
+    await finishIfDone(tx, ctx);
+    await syncFollow(tx, ctx); // an open promise is on today's board, a finished one is closed
+  });
   const q = ctx.sql;
 
   const quests = await listDaily(q, ctx.playerId, date);
@@ -291,6 +320,7 @@ export async function getToday(ctx: Ctx): Promise<LifeToday> {
   `;
 
   const act = await activityFacts(ctx);
+  const { follow, earn } = await followToday(q, ctx);
   const clock = localClock(ctx.now);
   const bedtime = plan?.bedtime_minute ?? DEFAULT_BEDTIME;
   const input: ScoreInput = {
@@ -353,6 +383,8 @@ export async function getToday(ctx: Ctx): Promise<LifeToday> {
     intervention: purposeDay.intervention,
     encouragement: purposeDay.encouragement,
     companion,
+    follow,
+    earn,
   };
 }
 

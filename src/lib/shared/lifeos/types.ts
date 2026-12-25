@@ -50,6 +50,47 @@ export interface InterventionView {
   reminder?: ReminderView;
 }
 
+/**
+ * Follow-through: your one open promise, the small steps you finished for it, and the next one.
+ * Built from your records only. It never holds a client's name or an amount of money.
+ */
+export interface FollowView {
+  promise: {
+    id: string;
+    title: string;
+    why: string;
+    doneWhen: string;
+    /** The day you promised it for. */
+    forDate: string;
+    atMinute: number | null;
+    minutes: number;
+    /** Its task on today's board; null before its day comes. */
+    taskId: string | null;
+    /** Calendar days since the day it was promised for, still open (carried over). */
+    carried: number;
+    /** What you said is in the way, once asked. */
+    reason: string | null;
+    /** Made on an earlier day than today: the morning memory is about it. */
+    madeBefore: boolean;
+    opportunityId: string | null;
+  } | null;
+  /** Small steps you finished for the promise, oldest first. */
+  done: string[];
+  /** The next unfinished step: a suggestion, not a task until you ask for it ("I'm stuck"). */
+  next: string | null;
+  /** A smaller step on today's board you have not finished yet. */
+  openStep: { taskId: string; title: string; parentTaskId: string | null } | null;
+}
+
+/** Today's one income action. The opportunity's name is not here: the Earn card fetches it from its own endpoint. */
+export interface EarnView {
+  action: string;
+  minutes: number;
+  steps: string[];
+  stage: string | null;
+  opportunityId: string | null;
+}
+
 /** A warm word: on track, welcome back, or mission complete. */
 export interface EncouragementView {
   kind: "on_track" | "returned" | "mission_complete";
@@ -125,4 +166,6 @@ export interface LifeToday {
   encouragement?: EncouragementView | null;
   /** Rafa's facts: the main goal and what the records say about each open task. */
   companion?: CompanionFacts;
+  follow?: FollowView;
+  earn?: EarnView;
 }

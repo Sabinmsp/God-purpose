@@ -31,7 +31,13 @@ export function nextAsk(tasks: (ScoreTask & { skipped: boolean })[], times: Task
   return null;
 }
 
-/** "Code for 60 minutes" is just "Code" on the board, which shows the real minutes beside it. */
+/**
+ * "Code for 60 minutes" is just "Code" on the board, which shows the real minutes beside it.
+ * The board keeps 25 characters; a longer name is cut at a word, never in the middle of one.
+ */
 export function askTitle(title: string): string {
-  return title.replace(/\s+for\s+\d{1,3}\s*-?\s*min(ute)?s?\b.*$/i, "").slice(0, 24).trim();
+  const t = title.replace(/\s+for\s+\d{1,3}\s*-?\s*min(ute)?s?\b.*$/i, "").trim();
+  if (t.length <= 25) return t;
+  const at = t.slice(0, 26).lastIndexOf(" ");
+  return (at > 12 ? t.slice(0, at) : t.slice(0, 25)).trim();
 }
