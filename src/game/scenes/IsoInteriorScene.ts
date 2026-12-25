@@ -7,12 +7,10 @@ import { ROOM, isoOrigin, project, unproject } from "../art/iso";
 import { bridge, type InteriorScene } from "../bridge";
 import type { Facing } from "../objects/Actor";
 import { Npc } from "../objects/Npc";
-import { ROOMS, available, built, has, type Furniture, type RoomConfig } from "../world/interiors";
+import { BODY, ROOMS, WALL_MARGIN, available, built, has, roomFree, type Furniture, type RoomConfig } from "../world/interiors";
 import type { InteractAction } from "../world/village";
-import { WorldScene } from "./WorldScene";
+import { WorldScene, type TapArea } from "./WorldScene";
 
-const WALL_MARGIN = 0.45;
-const BODY = 0.3;
 
 const at = (p: { u: number; v: number }, z = 0) => project(p.u, p.v, z);
 const baseKey = (f: Furniture) => (typeof f.tex === "string" ? f.tex : "iso-desk-basic");
@@ -61,6 +59,7 @@ export abstract class IsoInteriorScene extends WorldScene {
     this.add.image(0, 0, cfg.room).setOrigin(0, 0).setDepth(-10);
 
     const door = this.add.image(0, 0, "iso-door");
+    this.door = door;
     const doorOrigin = isoOrigin.get("iso-door");
     const dp = project(cfg.door.u, 0, 0);
     door.setOrigin(doorOrigin?.x ?? 0, doorOrigin?.y ?? 1).setPosition(dp.x, dp.y).setDepth(-9);
@@ -110,6 +109,30 @@ export abstract class IsoInteriorScene extends WorldScene {
       this.dayNight.addLight(p.x, p.y, l.size, l.tex);
     }
     this.cameras.main.fadeIn(250, 11, 16, 48);
+  }
+
+  /** Rooms have narrow gaps between the furniture. */
+  protected walkCell = 4;
+
+  private door?: Phaser.GameObjects.Image;
+
+  protected tapAreas(): TapArea[] {
+    const areas: TapArea[] = this.door ? [{ id: "door", img: this.door, depth: this.door.depth }] : [];
+    for (const f of this.cfg.furniture) {
+      // A plain rug is floor to walk on, not a thing to use.
+      if (f.decor || (f.flat && !f.panel && !f.activity)) continue;
+      // The faint outline of something still to come doesn't catch taps meant for the floor.
+      if (!bridge.state || !available(bridge.state, f)) continue;
+      const img = this.items[f.id];
+      areas.push({ id: f.id, img, depth: img.depth });
+    }
+    return areas;
+  }
+
+  /** The same floor and furniture limits as `constrain`, with a little room to spare. */
+  protected canStand(x: number, y: number) {
+    const { u, v } = unproject(x, y);
+    return roomFree(this.blocks, u, v) && super.canStand(x, y);
   }
 
   /** Keeps the player on the floor and out of the furniture (the room is collided in floor space). */

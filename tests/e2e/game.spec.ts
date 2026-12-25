@@ -825,3 +825,57 @@ test("logout ends the session on the server", async ({ page }) => {
   await page.waitForURL(/\/login$/);
   expect((await page.request.get("/api/state")).status()).toBe(401);
 });
+
+test("on a phone: tap to walk, Back closes things one at a time, and a wrong Done can be undone", async ({ browser }) => {
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await phone.newPage();
+  // Its own player, so nothing here depends on what the other tests have won.
+  const origin = test.info().project.use.baseURL!;
+  const signup = await page.request.post("/api/auth/signup", { headers: { origin }, data: { displayName: "Tapper", username: "tapper", password: E2E_PASSWORD } });
+  expect(signup.status()).toBe(201);
+  await page.goto("/");
+  await enterWorld(page);
+  await page.request.post("/api/player/position", { headers: { origin }, data: { scene: "village", x: 512, y: 300, facing: "up" } });
+  await page.reload();
+  await enterWorld(page);
+  await inScene(page, "village");
+  await expect(page.getByTestId("focus-prompt")).toHaveCount(0);
+
+  // Back closes the menu and stays in the app.
+  await page.getByTestId("open-menu").tap();
+  await expect(page.getByRole("dialog", { name: "Menu" })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await inScene(page, "village");
+
+  // Tap the home, a little up the road: the character walks to the door and goes in by itself.
+  // The character stands in the middle of the free space between the top bar and the controls, at twice the size.
+  await page.waitForTimeout(1200);
+  await page.touchscreen.tap(195, 382 - 2 * 110);
+  await expect(page.getByTestId("game-canvas")).toHaveAttribute("data-scene", "home", { timeout: 30_000 });
+
+  // In a room, Back closes the list first and then leads out to the village.
+  await page.getByTestId("next-mission").getByRole("button").first().tap();
+  await expect(page.getByRole("dialog", { name: "The Daily Four Wins" })).toBeVisible();
+  // The missions come first: the first one is in the upper part of the screen.
+  expect((await page.getByTestId("quest-row").first().boundingBox())!.y).toBeLessThan(260);
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await inScene(page, "home");
+  await page.goBack();
+  await inScene(page, "village");
+
+  // A mission ticked by mistake: one tap takes it back, and the XP with it.
+  await page.getByTestId("next-mission").getByRole("button", { name: /^Mark .* done$/ }).tap();
+  await expect(page.getByTestId("toast-undo")).toBeVisible();
+  expect((await state(page)).stats.overall.totalXp).toBeGreaterThan(0);
+  await page.getByTestId("toast-undo").tap();
+  await expect.poll(async () => (await state(page)).today.quests.filter((q: { status: string }) => q.status === "done").length).toBe(0);
+  // The news about it goes too: nothing on screen claims a win that was taken back.
+  await expect(page.locator('[data-testid^="toast-"]')).toHaveCount(0);
+
+  // With nothing open, Back leaves the app as it does everywhere else.
+  await page.goBack();
+  await expect(page).not.toHaveURL(`${origin}/`);
+  await phone.close();
+});

@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/client/api";
-import { GameProvider, useGame, useGameState } from "@/client/store";
+import { GameProvider, useGame, useGameState, type Toast } from "@/client/store";
 import { wantMentor } from "@/client/mentor";
-import { useView } from "@/client/view";
+import { useBackCloses } from "@/client/back";
+import { useScene } from "@/client/scene";
+import { setView, useView } from "@/client/view";
 import { play, startMusic } from "@/game/audio";
 import { bridge } from "@/game/bridge";
 import { PILLARS } from "@/lib/shared/pillars";
@@ -47,6 +49,7 @@ function Shell() {
   // The world (and its Phaser canvas) only mounts when it is on screen, so the
   // today view stays light on battery.
   const world = view === "world";
+  usePhoneBack(world);
 
   return (
     <main className="fixed inset-0 flex overflow-hidden bg-navy-950">
@@ -77,6 +80,20 @@ function Shell() {
       {locked && <PinLock />}
     </main>
   );
+}
+
+/** Back closes a panel or a conversation first, then the map, then leaves the room or the list for the village. */
+function usePhoneBack(world: boolean) {
+  const { state, panel, dialog, openPanel, setDialog } = useGame();
+  const scene = useScene();
+  const [map, setMap] = useState(false);
+  useEffect(() => bridge.on("map-view", setMap), []);
+  const layers: (() => void)[] = [];
+  if (state && !world) layers.push(() => setView("world"));
+  if (world && scene && scene !== "village") layers.push(() => bridge.emit("go", "village"));
+  if (world && map) layers.push(() => bridge.emit("toggle-map"));
+  if (panel || dialog) layers.push(() => (panel ? openPanel(null) : setDialog(null)));
+  useBackCloses(layers);
 }
 
 function Loading() {
@@ -245,14 +262,42 @@ function DialogContent({ dialog }: { dialog: NonNullable<ReturnType<typeof useGa
   );
 }
 
+/** Which news matters most when only a little can be shown. */
+const NEWS: Toast["kind"][] = ["error", "level", "unlock", "pr", "achievement", "world", "xp", "info"];
+
+/** Over the open world: what can be undone, and the biggest piece of news. The rest is in the Menu. */
+function overWorld(toasts: Toast[]) {
+  const withButton = toasts.filter((t) => t.action).slice(-1);
+  // The world itself shows XP rising from the character, so that number needs no sign while there is something else to say.
+  const rest = toasts.filter((t) => !t.action && !(withButton.length && t.kind === "xp")).sort((a, b) => NEWS.indexOf(a.kind) - NEWS.indexOf(b.kind));
+  return [...withButton, ...rest.slice(0, 1)];
+}
+
 function Toasts() {
-  const { toasts, dismissToast } = useGame();
+  const { toasts, dismissToast, panel } = useGame();
   const view = useView();
-  // In the world they sit below the top bar and the way back to the village; on the Today view above the tab bar, so they never cover the wins ring.
-  const place = view === "world" ? "top-[calc(8.5rem+env(safe-area-inset-top))] flex-col" : "bottom-[calc(4.5rem+env(safe-area-inset-bottom))] flex-col-reverse";
+  // Taking something back also takes back the news about it ("your garden grew").
+  const pressed = (run: () => void) => {
+    play("click");
+    toasts.forEach((t) => dismissToast(t.id));
+    run();
+  };
+  // In the world they sit below the top bar and the way back to the village; over a panel or the Today view at the bottom, clear of what you are reading.
+  const place = view === "world" && !panel ? "top-[calc(8.5rem+env(safe-area-inset-top))] flex-col" : "bottom-[calc(4.5rem+env(safe-area-inset-bottom))] flex-col-reverse";
   return (
     <div className={`pointer-events-none fixed inset-x-0 z-50 flex items-center gap-2 px-3 ${place}`} aria-live="polite">
-      {(view === "world" ? toasts : toasts.slice(-3)).map((t) => (
+      {(view !== "world" ? toasts.slice(-3) : panel ? toasts : overWorld(toasts)).map((t) => t.action ? (
+        <div
+          key={t.id}
+          className="px-panel pointer-events-auto flex max-w-sm items-center gap-3 py-2 pl-4 pr-2.5 anim-pop"
+          style={{ boxShadow: t.color ? `inset 0 -3px 0 ${t.color}, 0 6px 0 #04061a` : undefined }}
+        >
+          <span className="line-clamp-2 min-w-0 leading-tight">{t.title}</span>
+          <button className="px-btn secondary shrink-0" onClick={() => pressed(t.action!.run)} data-testid="toast-undo">
+            {t.action.label}
+          </button>
+        </div>
+      ) : (
         <button
           key={t.id}
           onClick={() => dismissToast(t.id)}
@@ -276,8 +321,8 @@ function Welcome() {
   const { dismissWelcome } = useGame();
   const touch = window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 768;
   const lines = [
-    touch ? "Drag the circle to walk." : "Walk with the arrow keys.",
-    "Walk up to a building to go inside.",
+    touch ? "Tap where you want to go. Or drag the circle to walk." : "Click where you want to go. Or walk with the arrow keys.",
+    `${touch ? "Tap" : "Click"} a building to go inside.`,
     "Your next mission is always at the top. Everything else is in the Menu.",
   ];
   return (

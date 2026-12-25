@@ -19,7 +19,7 @@ import { burst, coinShower, floatText, pillarColor } from "../systems/effects";
 import { CHEST_SPOT, chestLines, chestOpened, chestStatus, markChestOpened } from "../world/chest";
 import { PILLAR_BUILDING, worldStages } from "../world/growth";
 import { BOSS_OFFSET, SPOTS, buildVillage, type InteractAction, type Interactable } from "../world/village";
-import { WorldScene } from "./WorldScene";
+import { WorldScene, type TapArea } from "./WorldScene";
 
 /** Village animals (sprites from the asset pack). They live on open grass, away from doors. */
 const CRITTERS: CritterSpec[] = [
@@ -30,6 +30,9 @@ const CRITTERS: CritterSpec[] = [
   { id: "hen-c", tex: "na-chicken-black", name: "Hen", x: 620, y: 652, roam: 30, speed: 16, skittish: true },
   { id: "frog", tex: "na-frog", name: "Frog", x: 152, y: 664, roam: 9, speed: 34, skittish: true, hops: true },
 ];
+
+/** Things on the plaza that can be tapped, by sprite. */
+const TAP_PROPS: Record<string, string> = { fountain: "fountain", "quest-board": "board", signpost: "signpost" };
 
 /** Open water of the pond, in world pixels (clear of the shore and the waterfall). */
 const POND = { x0: 62, x1: 136, y0: 630, y1: 682 };
@@ -88,10 +91,13 @@ export class VillageScene extends WorldScene {
       },
     });
 
+    this.tapProps = [];
     for (const p of v.props) {
       const obj = p.anim ? this.add.sprite(p.x, p.y, p.anim).play(p.anim) : this.add.image(p.x, p.y, p.key);
       obj.setOrigin(0.5, 1).setDepth(p.flat ? -5 : p.y);
       if (p.key === "ai-bot") this.setupAiCompanion(obj);
+      const id = TAP_PROPS[p.key];
+      if (id) this.tapProps.push({ id, img: obj, depth: p.y });
     }
     for (const c of v.colliders) this.addSolid(c.x, c.y, c.w, c.h);
 
@@ -228,12 +234,34 @@ export class VillageScene extends WorldScene {
     bridge.emit("dialog", { speaker: "Daily Chest", lines: chestLines(c, opened) });
   }
 
+  private petFocus = (c: Critter): Interactable => ({ id: `pet:${c.spec.id}`, x: c.x, y: c.y, r: 24, label: c.spec.name, verb: "Pet", action: { type: "pet", id: c.spec.id }, arrow: 26 });
+
   protected dynamicFocus(): Interactable | null {
-    for (const c of this.critters) {
-      if (!c.spec.pet || Phaser.Math.Distance.Between(this.player.x, this.player.y, c.x, c.y) > 24) continue;
-      return { id: `pet:${c.spec.id}`, x: c.x, y: c.y, r: 24, label: c.spec.name, verb: "Pet", action: { type: "pet", id: c.spec.id }, arrow: 26 };
-    }
-    return null;
+    const c = this.critters.find((x) => x.spec.pet && Phaser.Math.Distance.Between(this.player.x, this.player.y, x.x, x.y) <= 24);
+    return c ? this.petFocus(c) : null;
+  }
+
+  protected findInteractable(id: string) {
+    const pet = this.critters.find((c) => `pet:${c.spec.id}` === id);
+    return pet ? this.petFocus(pet) : super.findInteractable(id);
+  }
+
+  private tapProps: TapArea[] = [];
+
+  protected tapAreas(): TapArea[] {
+    const areas: TapArea[] = [...this.tapProps];
+    const doorOf = (key: string) => PILLAR_BUILDING[key as Pillar] ?? key;
+    for (const [key, img] of Object.entries(this.buildings)) areas.push({ id: doorOf(key), img, depth: img.depth });
+    // The name signs lead to the same doors (on the map they are the easiest thing to hit).
+    ["home", ...PILLARS, "ai"].forEach((key, i) => {
+      const sign = this.signs[i];
+      if (sign?.visible) areas.push({ id: doorOf(key), box: () => sign.getBounds(), depth: sign.depth });
+    });
+    for (const c of this.critters) if (c.spec.pet) areas.push({ id: `pet:${c.spec.id}`, img: c.sprite, depth: c.y });
+    if (this.chest) areas.push({ id: "chest", img: this.chest, depth: CHEST_SPOT.y });
+    const boss = this.boss;
+    if (boss) areas.push({ id: "boss", box: () => new Phaser.Geom.Rectangle(boss.x - 14, boss.y - 36, 28, 38), depth: boss.y });
+    return areas;
   }
 
   protected runAction(action: InteractAction) {

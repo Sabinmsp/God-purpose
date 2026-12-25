@@ -57,6 +57,51 @@ export function QuestBoardPanel({ onClose }: { onClose: () => void }) {
 
       {tab === "today" && (
         <>
+          {PILLARS.map((p) => (
+            <Section
+              key={p}
+              title={<><PillarIcon p={p} /> {PILLAR_META[p].name.toUpperCase()}</>}
+              right={
+                <span className="font-pixel text-xs" style={{ color: PILLAR_META[p].color }}>
+                  {s.today.xpToday[p]} XP
+                </span>
+              }
+            >
+              <QuestList pillar={p} />
+              <AddFromLibrary pillar={p} />
+            </Section>
+          ))}
+
+          <Section title="Rest & recovery">
+            <p className="mb-2 text-sm text-cream-dim">Rest days never break your streak. Recovery is part of the plan.</p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                className={`px-btn small ${s.today.rest.physical ? "" : "secondary"}`}
+                disabled={busy}
+                aria-pressed={s.today.rest.physical}
+                onClick={() => run(() => act("/api/rest", { scope: "physical", on: !s.today.rest.physical }))}
+              >
+                💤 {s.today.rest.physical ? "Training rest day ✓" : "Training rest day"}
+              </button>
+              <button
+                className={`px-btn small ${s.today.rest.all ? "" : "secondary"}`}
+                disabled={busy}
+                aria-pressed={s.today.rest.all}
+                onClick={() => run(() => act("/api/rest", { scope: "all", on: !s.today.rest.all }))}
+              >
+                🌙 {s.today.rest.all ? "Full rest day ✓" : "Full rest day"}
+              </button>
+            </div>
+          </Section>
+
+          <Section title="Create a quest">
+            {creating ? <QuestEditor onDone={() => setCreating(false)} /> : (
+              <button className="px-btn secondary small" onClick={() => setCreating(true)}>
+                + New custom quest
+              </button>
+            )}
+          </Section>
+
           <div className="mb-4 grid grid-cols-3 gap-2 text-center">
             <div className="px-card p-2">
               <div className="font-pixel text-xl text-gold"><PixelIcon name="streak" size={20} /> {s.stats.streak.current}</div>
@@ -105,51 +150,6 @@ export function QuestBoardPanel({ onClose }: { onClose: () => void }) {
             </div>
             {s.today.fourWins && <p className="font-pixel mt-2 text-sm text-gold anim-shimmer">All four pillars won today! 🏆</p>}
           </div>
-
-          {PILLARS.map((p) => (
-            <Section
-              key={p}
-              title={<><PillarIcon p={p} /> {PILLAR_META[p].name.toUpperCase()}</>}
-              right={
-                <span className="font-pixel text-xs" style={{ color: PILLAR_META[p].color }}>
-                  {s.today.xpToday[p]} XP
-                </span>
-              }
-            >
-              <QuestList pillar={p} />
-              <AddFromLibrary pillar={p} />
-            </Section>
-          ))}
-
-          <Section title="Rest & recovery">
-            <p className="mb-2 text-sm text-cream-dim">Rest days never break your streak. Recovery is part of the plan.</p>
-            <div className="flex flex-wrap gap-2">
-              <button
-                className={`px-btn small ${s.today.rest.physical ? "" : "secondary"}`}
-                disabled={busy}
-                aria-pressed={s.today.rest.physical}
-                onClick={() => run(() => act("/api/rest", { scope: "physical", on: !s.today.rest.physical }))}
-              >
-                💤 {s.today.rest.physical ? "Training rest day ✓" : "Training rest day"}
-              </button>
-              <button
-                className={`px-btn small ${s.today.rest.all ? "" : "secondary"}`}
-                disabled={busy}
-                aria-pressed={s.today.rest.all}
-                onClick={() => run(() => act("/api/rest", { scope: "all", on: !s.today.rest.all }))}
-              >
-                🌙 {s.today.rest.all ? "Full rest day ✓" : "Full rest day"}
-              </button>
-            </div>
-          </Section>
-
-          <Section title="Create a quest">
-            {creating ? <QuestEditor onDone={() => setCreating(false)} /> : (
-              <button className="px-btn secondary small" onClick={() => setCreating(true)}>
-                + New custom quest
-              </button>
-            )}
-          </Section>
         </>
       )}
 

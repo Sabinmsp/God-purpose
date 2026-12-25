@@ -13,6 +13,7 @@ import { Player } from "../objects/Player";
 import { DayNight } from "../systems/DayNight";
 import { burst, coinShower, fireworks, floatText, levelUpFx, pillarColor } from "../systems/effects";
 import type { InteractAction, Interactable } from "../world/village";
+import { NEAR_ENOUGH, clearOf, findPath, type Point } from "../world/walk";
 
 /** Below this canvas width the world is laid out for a phone: the world fills the screen, HUD above, thumbs below. */
 export const COMPACT_WIDTH = 600;
@@ -26,6 +27,26 @@ const ACTIVITY_FOR: Record<Pillar, Activity> = {
   spiritual: "meditate",
   financial: "celebrate",
 };
+
+/** A finger that travels further (screen pixels) or rests longer (ms) than this is not a tap. */
+const TAP_SLOP = 14;
+const TAP_MS = 700;
+/** Small things are easier to hit than they look, by this many world pixels. */
+const TAP_PAD = 6;
+/** A walk longer than this (world pixels) is run. */
+const RUN_FROM = 70;
+
+type Pixels = Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
+
+/** Something you can tap to walk up to and use; `id` is its interactable's. */
+export interface TapArea {
+  id: string;
+  /** Hit on its visible pixels. */
+  img?: Pixels;
+  /** Hit anywhere in a box (signs, people). */
+  box?: () => Phaser.Geom.Rectangle;
+  depth: number;
+}
 
 /** Shared behaviour for every explorable scene (village, home). */
 export abstract class WorldScene extends Phaser.Scene {
@@ -77,6 +98,7 @@ export abstract class WorldScene extends Phaser.Scene {
     this.fitZoom();
     this.scale.on("resize", this.fitZoom, this);
     this.setupZoomInput();
+    this.setupTapToWalk();
 
     this.dayNight = new DayNight(this);
     this.dayNight.onChange = (n) => this.player?.setNight(n);
@@ -219,7 +241,132 @@ export abstract class WorldScene extends Phaser.Scene {
     this.onState(state);
   }
 
+  // ── Tap to walk ───────────────────────────────────────────────────────
+  private walk: { path: Point[]; to: Point; targetId?: string; tries: number; still: number; last: Point } | null = null;
+  /** Size of a step when looking for a way, in world pixels. */
+  protected walkCell = 8;
+  private walkMark?: Phaser.GameObjects.Ellipse;
+
+  /** Things in this scene that can be tapped, besides its people. */
+  protected tapAreas(): TapArea[] {
+    return [];
+  }
+
+  /** The thing with this id, where it is right now. */
+  protected findInteractable(id: string): Interactable | null {
+    const npc = this.npcs.find((n) => `npc:${n.spawn.id}` === id);
+    if (npc) return { id, x: npc.x, y: npc.y, r: 26, label: npc.spawn.name, verb: "Talk to", action: { type: "npc", npc: npc.spawn.id } };
+    return this.interactables.find((i) => i.id === id) ?? null;
+  }
+
+  /** Whether the character's feet fit here. */
+  protected canStand(x: number, y: number): boolean {
+    if (x < 8 || y < 8 || x > this.worldSize.w - 8 || y > this.worldSize.h - 2) return false;
+    for (const s of this.solids.getChildren()) if (!clearOf(x, y, s.body as Phaser.Physics.Arcade.StaticBody)) return false;
+    for (const n of this.npcs) if (!clearOf(x, y, n.sprite.body as Phaser.Physics.Arcade.Body)) return false;
+    return true;
+  }
+
+  /** Tap the ground to walk there; tap a building, a person or a thing to walk up to it and use it. */
+  private setupTapToWalk() {
+    this.walk = null;
+    this.walkMark = this.add.ellipse(0, 0, 18, 10).setStrokeStyle(2, 0xfff1b0, 0.95).setDepth(-4).setVisible(false);
+    let down: { x: number; y: number; id: number; at: number } | null = null;
+    this.input.on("pointerdown", (p: Phaser.Input.Pointer, over: unknown[]) => {
+      // A second finger means a pinch, and what is tapped by itself (the robot) already answers.
+      const fingers = [this.input.pointer1, this.input.pointer2].filter((f) => f?.isDown && f.downElement === this.game.canvas).length;
+      down = fingers > 1 || over.length || bridge.blocked || p.downElement !== this.game.canvas || (p.button ?? 0) > 0 ? null : { x: p.x, y: p.y, id: p.id, at: p.downTime };
+    });
+    this.input.on("pointerup", (p: Phaser.Input.Pointer) => {
+      const d = down;
+      if (!d || d.id !== p.id) return;
+      down = null;
+      if (bridge.blocked || p.upTime - d.at > TAP_MS || Phaser.Math.Distance.Between(p.x, p.y, d.x, d.y) > TAP_SLOP) return;
+      const at = this.cameras.main.getWorldPoint(p.x, p.y);
+      const id = this.tapped(at.x, at.y);
+      // On the map, a tap says where to go: back to the normal view, already on the way.
+      if (this.mapView) this.toggleMap();
+      this.walkTo(at, id);
+    });
+  }
+
+  /** The front-most thing under the finger. */
+  private tapped(x: number, y: number): string | undefined {
+    const people = this.npcs.map((n): TapArea => ({ id: `npc:${n.spawn.id}`, box: () => new Phaser.Geom.Rectangle(n.x - 9, n.y - 32, 18, 34), depth: n.y }));
+    const areas = [...this.tapAreas(), ...people].sort((a, b) => b.depth - a.depth);
+    const exact = areas.find((a) => (a.box ? a.box().contains(x, y) : a.img!.visible && this.onPixel(a.img!, x, y)));
+    if (exact) return exact.id;
+    return areas.find((a) => {
+      const b = a.box ? a.box() : a.img!.getBounds();
+      return Math.min(b.width, b.height) <= 40 && Phaser.Geom.Rectangle.Inflate(Phaser.Geom.Rectangle.Clone(b), TAP_PAD, TAP_PAD).contains(x, y);
+    })?.id;
+  }
+
+  private onPixel(img: Pixels, x: number, y: number) {
+    const b = img.getBounds();
+    if (!b.contains(x, y)) return false;
+    const px = Math.floor((x - b.x) / img.scaleX);
+    return (this.textures.getPixelAlpha(img.flipX ? img.width - 1 - px : px, Math.floor((y - b.y) / img.scaleY), img.texture.key, img.frame.name) ?? 255) > 20;
+  }
+
+  private walkTo(at: Point, targetId?: string, tries = 0) {
+    const target = targetId ? this.findInteractable(targetId) : null;
+    const to = target ? { x: target.x, y: target.y } : { x: at.x, y: at.y };
+    const from = { x: this.player.x, y: this.player.y };
+    const path = findPath({ width: this.worldSize.w, height: this.worldSize.h, cell: this.walkCell, free: (x, y) => this.canStand(x, y) }, from, to);
+    this.walk = { path, to, targetId: target ? targetId : undefined, tries, still: 0, last: from };
+    const end = target ? to : path.at(-1);
+    if (tries || !end) return;
+    this.walkMark?.setPosition(end.x, end.y).setVisible(true).setScale(1);
+    if (this.walkMark && !this.player.reducedMotion) {
+      this.tweens.killTweensOf(this.walkMark);
+      this.walkMark.setScale(1.8);
+      this.tweens.add({ targets: this.walkMark, scale: 1, duration: 260, ease: "Quad.easeOut" });
+    }
+  }
+
+  private stopWalk() {
+    this.walk = null;
+    this.player.guide = null;
+    this.walkMark?.setVisible(false);
+  }
+
+  /** Follows the path a tap made, and uses the tapped thing on arrival. */
+  private stepWalk(dt: number) {
+    const w = this.walk;
+    if (!w) return;
+    if (this.player.steering || bridge.blocked) return this.stopWalk();
+    const here = { x: this.player.x, y: this.player.y };
+    const gap = (p: Point) => Phaser.Math.Distance.Between(here.x, here.y, p.x, p.y);
+    const target = w.targetId ? this.findInteractable(w.targetId) : null;
+    if (target && gap(target) < target.r * 0.85) {
+      this.stopWalk();
+      this.runAction(target.action);
+      return;
+    }
+    while (w.path.length && gap(w.path[0]) < 2.5) w.path.shift();
+    if (gap(w.last) > 3) {
+      w.last = here;
+      w.still = 0;
+    } else w.still += dt;
+    const stuck = w.still > 600;
+    if (!w.path.length || stuck) {
+      // As near as anyone can get (a plant behind the sofa) is near enough.
+      if (target && gap(target) < target.r * NEAR_ENOUGH && Phaser.Math.Distance.BetweenPoints(w.to, target) < 4 && !stuck) {
+        this.stopWalk();
+        return this.runAction(target.action);
+      }
+      // Someone stood in the way, or who you were walking to has moved on: look again, a few times at most.
+      if ((stuck || target) && w.tries < 4) return this.walkTo(w.to, w.targetId, w.tries + 1);
+      return this.stopWalk();
+    }
+    let left = gap(w.path[0]);
+    for (let i = 1; i < w.path.length; i++) left += Phaser.Math.Distance.BetweenPoints(w.path[i - 1], w.path[i]);
+    this.player.guide = { ...w.path[0], run: left > RUN_FROM || (this.player.guide?.run ?? false) };
+  }
+
   update(time: number, dt: number) {
+    this.stepWalk(dt);
     this.player.update(dt);
     let nearest: Interactable | null = null;
     let best = Infinity;
