@@ -2,10 +2,9 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { buildCharacter, playerLook } from "@/game/art/character";
-import { PILLAR_META, type Pillar } from "@/lib/shared/pillars";
 import { parseAudToCents } from "@/lib/shared/money";
 import type { Equipped } from "@/lib/shared/unlocks";
-import { EMOJI_ICONS, PillarIcon, PixelIcon } from "@/components/PixelIcon";
+import { EMOJI_ICONS, PixelIcon } from "@/components/PixelIcon";
 
 export function Bar({ value, color, className = "", label }: { value: number; color?: string; className?: string; label?: string }) {
   const pct = Math.round(Math.max(0, Math.min(1, value)) * 100);
@@ -148,29 +147,6 @@ export function MoneyInput({ value, onChange, placeholder = "0.00", id }: { valu
         style={invalid ? { borderColor: "var(--danger)" } : undefined}
       />
     </div>
-  );
-}
-
-export function PillarChip({ pillar, level, pct, onClick }: { pillar: Pillar; level: number; pct: number; onClick?: () => void }) {
-  const m = PILLAR_META[pillar];
-  return (
-    <button
-      onClick={onClick}
-      className="group flex min-w-0 items-center gap-1.5 rounded border-2 border-[#04061a] bg-navy-900/90 px-1.5 py-1 text-left shadow-[inset_0_0_0_1px_var(--navy-700),0_3px_0_#04061a] backdrop-blur hover:bg-navy-800 lg:gap-2 lg:px-2 lg:py-1.5"
-      aria-label={`${m.name} level ${level}`}
-      title={`${m.name} — ${m.world}`}
-    >
-      <span className="text-base leading-none lg:text-xl" aria-hidden>
-        <PillarIcon p={pillar} className="h-4 w-4 lg:h-5 lg:w-5" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="hidden whitespace-nowrap text-xs font-bold leading-none text-cream lg:block">{m.name}</span>
-        <span className="font-pixel block whitespace-nowrap text-[11px] leading-none lg:mt-0.5 lg:text-xs" style={{ color: m.color }}>
-          LV {level}
-        </span>
-        <Bar value={pct} color={m.color} className="mt-1 !h-[7px] w-9 !border sm:w-12 lg:w-14" />
-      </span>
-    </button>
   );
 }
 

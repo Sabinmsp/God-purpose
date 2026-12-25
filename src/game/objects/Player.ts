@@ -53,8 +53,6 @@ export class Player extends Actor {
   private lastSaved = { x: 0, y: 0, facing: "down" };
   private saveTimer = 0;
   private dustTimer = 0;
-  private whereTimer = 0;
-  private lastWhere = { x: NaN, y: NaN };
   reducedMotion = false;
   // Character evolution layers (driven by complete Four Wins days).
   private tier = -1;
@@ -224,14 +222,6 @@ export class Player extends Actor {
       this.companion.y += (ty - this.companion.y) * Math.min(1, dt * 0.004);
       this.companion.setDepth(this.y + 1);
       this.companion.setFlipX(this.companion.x > this.x);
-    }
-
-    // Tell the minimap where we are, a few times a second while moving.
-    this.whereTimer -= dt;
-    if (this.whereTimer <= 0 && (Math.abs(this.x - this.lastWhere.x) >= 1 || Math.abs(this.y - this.lastWhere.y) >= 1)) {
-      this.whereTimer = 120;
-      this.lastWhere = { x: this.x, y: this.y };
-      bridge.emit("where", { scene: this.sceneName, x: Math.round(this.x), y: Math.round(this.y) });
     }
 
     // Persist where the character stands (never affects progress).

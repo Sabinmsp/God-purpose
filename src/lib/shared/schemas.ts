@@ -183,7 +183,6 @@ export const settingsSchema = z.object({
   muted: z.boolean().optional(),
   music: z.boolean().optional(),
   reducedMotion: z.boolean().optional(),
-  showSidePanel: z.boolean().optional(),
   textScale: z.number().min(0.85).max(1.4).optional(),
   characterArt: z.enum(["pixellab", "classic"]).optional(),
   aiMemory: z.boolean().optional(),

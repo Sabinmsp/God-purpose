@@ -34,6 +34,9 @@ const CRITTERS: CritterSpec[] = [
 /** Open water of the pond, in world pixels (clear of the shore and the waterfall). */
 const POND = { x0: 62, x1: 136, y0: 630, y1: 682 };
 
+/** How large (in screen pixels per sign pixel) the name signs are on the map. */
+const SIGN_ON_MAP = 1.25;
+
 const LIGHT_TEX = { warm: "glow-warm", cool: "glow-cool", purple: "glow-purple", pink: "glow-pink" } as const;
 
 export class VillageScene extends WorldScene {
@@ -108,6 +111,7 @@ export class VillageScene extends WorldScene {
     this.shownBoss = null;
     this.live = false;
     this.plates = {};
+    this.signs = [];
     const roof = (img: Phaser.GameObjects.Image, headroom: number) => img.y - (img.height - headroom) * 0.66;
     this.makePlate(SPOTS.home.x, roof(this.buildings.home, 0), "Home", null, 0xf2c14e);
     for (const p of PILLARS) {
@@ -116,7 +120,9 @@ export class VillageScene extends WorldScene {
       this.markers[p] = this.add.image(Math.round(b.x), Math.round(roof(b, STAGE_TOP)) - 3, "mark-quest").setOrigin(0.5, 1).setDepth(200011).setVisible(false);
     }
     this.shownMarks = {};
-    this.makePlate(SPOTS.ai.x - 14, SPOTS.ai.y - 66, "Four Wins AI", "Your guide", 0x5ff0e0);
+    // Short, so all of it fits beside the home on a phone.
+    this.makePlate(SPOTS.ai.x, SPOTS.ai.y - 57, "AI", null, 0x5ff0e0);
+    this.aiSign = this.signs.at(-1);
     this.buildings.vault = this.add.image(SPOTS.vault.x, SPOTS.vault.y, "vault-0").setOrigin(0.5, 1).setDepth(SPOTS.vault.y);
     this.buildings.garage = this.add.image(SPOTS.garage.x, SPOTS.garage.y, "garage-0").setOrigin(0.5, 1).setDepth(SPOTS.garage.y);
 
@@ -256,6 +262,18 @@ export class VillageScene extends WorldScene {
   }
 
   private plates: Partial<Record<Pillar, (title: string) => void>> = {};
+  private signs: Phaser.GameObjects.Container[] = [];
+  private aiSign?: Phaser.GameObjects.Container;
+  private signScale = 1;
+
+  /** On the map the village is small, so its name signs and marks are drawn bigger to stay readable. */
+  protected fitZoom() {
+    super.fitZoom();
+    this.signScale = this.mapView ? Math.max(1, SIGN_ON_MAP / this.cameras.main.zoom) : 1;
+    for (const sign of [...this.signs, ...Object.values(this.markers)]) sign.setScale(this.signScale);
+    // The robot stands right beside the home; when the signs are enlarged, only one of the two fits.
+    this.aiSign?.setVisible(this.signScale === 1);
+  }
 
   /**
    * Name sign floating over a place. It sits above the night overlay so it
@@ -278,9 +296,7 @@ export class VillageScene extends WorldScene {
         .strokeRoundedRect(-w / 2 + 1.5, 1.5, w - 3, h - 3, 2);
     };
     set(title);
-    this.add
-      .container(Math.round(x), Math.round(top), tail ? [bg, head, tail] : [bg, head])
-      .setDepth(200010);
+    this.signs.push(this.add.container(Math.round(x), Math.round(top), tail ? [bg, head, tail] : [bg, head]).setDepth(200010));
     return set;
   }
 
@@ -362,6 +378,9 @@ export class VillageScene extends WorldScene {
         building.setTexture(buildingKey(p, stage));
         this.shownStages[p] = stage;
         this.plates[p]?.(STAGE_NAMES[p][stage]);
+        // The button at the door uses the name on the sign, so you can tell it is the same place.
+        const door = this.interactables.find((i) => i.id === PILLAR_BUILDING[p]);
+        if (door) door.label = STAGE_NAMES[p][stage];
         if (upgraded) this.celebrateBuilding(p, building);
         this.stageAuras[p]?.destroy();
         delete this.stageAuras[p];
@@ -414,6 +433,7 @@ export class VillageScene extends WorldScene {
       decorations: PILLARS.reduce((n, p) => n + this.decorations[p].length, 0),
       lanterns: this.lanterns.length,
       stages,
+      marks: Object.fromEntries(PILLARS.map((p) => [p, questMarker(state, p)])),
     });
     // Upgrades earned while away from the village (say, ticking missions on the Today screen) play when you come back.
     if (!this.live) {
@@ -563,7 +583,7 @@ export class VillageScene extends WorldScene {
       }
       if (live && was !== undefined && kind === "quest-done" && !reduced) {
         m.setScale(0);
-        this.tweens.add({ targets: m, scale: 1, duration: 480, ease: "Back.easeOut" });
+        this.tweens.add({ targets: m, scale: this.signScale, duration: 480, ease: "Back.easeOut" });
         burst(this, m.x, m.y - 12, "fx-spark", [0x5fd068, 0xffffff], 12);
       }
     }

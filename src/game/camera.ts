@@ -1,13 +1,13 @@
 /**
  * Camera maths for the explorable scenes, kept free of Phaser so it can be
- * unit tested. The canvas always fills the screen; on a phone the HUD covers
+ * unit tested. The canvas always fills the screen; on a phone the bar covers
  * the top and the thumb controls the bottom, so the "safe" band between them
  * is where the player is kept and where a small world is centred.
  */
 
 export const ZOOM_KEY = "fw-zoom";
 /** The player's own zoom, multiplied onto each scene's comfortable default. */
-export const USER_ZOOM = { min: 0.5, max: 3, step: 1.25 } as const;
+export const USER_ZOOM = { min: 0.5, max: 3 } as const;
 export const MAX_ZOOM = 7;
 
 export const clampUserZoom = (z: number) => (Number.isFinite(z) ? Math.min(USER_ZOOM.max, Math.max(USER_ZOOM.min, Math.round(z * 100) / 100)) : 1);
@@ -33,7 +33,7 @@ export interface View {
   /** Canvas size in CSS pixels. */
   width: number;
   height: number;
-  /** Pixels covered by the HUD (top) and the controls (bottom). */
+  /** Pixels covered by the bar (top) and the controls (bottom). */
   top: number;
   bottom: number;
 }

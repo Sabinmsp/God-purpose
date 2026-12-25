@@ -6,16 +6,16 @@ Nothing is earned by opening the game. XP, levels, unlocks and vault balances co
 
 ## What's in the game
 
-- **Pixel village** (Phaser 3) with four districts — Mind Temple, Strength Arena, Spirit Sanctuary, Wealth Kingdom — plus your home. Walk with WASD/arrows (Shift runs) or the touch joystick; press **E**/Space or tap **A** to interact; **Q** opens quests.
+- **Pixel village** (Phaser 3) with four districts — Mind Temple, Strength Arena, Spirit Sanctuary, Wealth Kingdom — plus your home. Walk with WASD/arrows (Shift runs) or the touch joystick. Stand near a door, person or object and one button appears: tap it or press **E**. Pinch or scroll to zoom, **M** for the map, **Q** for today's missions.
 - **Your character, Sabin** — a layered procedural sprite with idle, walk, run, exercise, read, meditate, work, sleep, celebrate and level-up animations. Outfits, headwear, auras and companions unlock by pillar level; body build changes **only** from recorded measurements.
 - **Daily Four Wins board** — generated each Darwin morning; complete, undo, skip (no penalty), move to tomorrow, add from your library, create custom quests, rest days that never break streaks.
 - **Real records → automatic quest wins** — logging a workout, a personal record, a measurement, an expense, a vault deposit, gratitude notes, a reflection or a learning note completes the matching quest once per day.
 - **Wealth Kingdom** — Tuition Vault (A$13,000, coin pile fills) and Car Vault (A$10,000, car builds at 10/25/50/75/100%), deposits, withdrawals, reconcile-to-bank-balance, income/expense/transfer tracking.
 - **Strength Arena** — workout journal with sets, PR detection, weigh-ins, weight trend, physique tier.
-- **Village HUD** — your portrait and one tracked quest sit over the map. Open **Log a win** for the daily board or **Journal** for pillar stats, wellbeing, inventory, reminders and the Today view.
+- **A simple village screen** — only your next mission, one **Menu** button and the walking controls sit over the world. The Menu opens everything else: today's missions, the four pillars, goals, Four Wins AI, the map, the rooms and settings, with your character (and wellbeing check-in), journey, weekly review, reward, notes, trophies and the list view under **More**.
 - **The east road** starts outside your home. Follow the red banners across the brook to Coach Rafa and log a real workout to raise the arena pennant for the Darwin day. Learning notes fill the Mind Temple bookshelf, a daily reflection lights a sanctuary lantern, and savings milestones build the car in the garage.
 - **Reminders that come to you** — phone notifications at about 7:30am, 12:30pm and 7:30pm (Darwin), each naming one small step with a **Done** button, so a win takes one tap from the lock screen and the game never has to be opened. See [Reminders](#reminders).
-- **Goals & calendar**, **trophy room**, **home that upgrades** with furniture as you level, **day/night on Australia/Darwin time**, **welcome-back screen** showing what changed since your last visit, and **The Guide**, which answers five questions using only your stored records (no AI subscription needed).
+- **Goals & calendar**, **trophy room**, **home that upgrades** with furniture as you level, **day/night on Australia/Darwin time**, and **The Guide**, which answers five questions using only your stored records (no AI subscription needed).
 
 ## Run it locally
 
@@ -59,7 +59,7 @@ src/
     push/              Web Push: VAPID keys derived from AUTH_SECRET, sender, signed action tokens
     assets/pixellab.ts Asset-generation adapter (PixelLab integration point)
   game/                Phaser: procedural pixel art, scenes (village, home), player/NPCs, effects, day/night
-  components/          React HUD, panels, touch controls, welcome-back, PIN lock
+  components/          React: village screen (next mission, Menu, touch controls), panels, first-visit welcome, PIN lock
 public/sw.js           Service worker: shows reminders and runs their Done / Another / Undo buttons
 vercel.json            Cron schedule for the three daily reminder slots
 db/migrations/         SQL schema (Postgres / Supabase)

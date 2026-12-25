@@ -85,7 +85,7 @@ const INSTALL_HELP = "On iPhone and iPad, reminders work once the game is on you
  * on, because a game you have to remember to open cannot help on the days
  * you forget it exists.
  */
-export function ReminderCard({ floating = false }: { floating?: boolean }) {
+export function ReminderCard() {
   const { status, busy, turnOn } = useReminders();
   const [hidden, setHidden] = useState(true);
   useEffect(() => {
@@ -93,8 +93,6 @@ export function ReminderCard({ floating = false }: { floating?: boolean }) {
     return () => clearTimeout(t);
   }, []);
   if (!status || status === "on" || status === "unsupported" || hidden) return null;
-  // Over the world it is an interruption, so it only appears when one tap can act on it.
-  if (floating && status !== "ready") return null;
   const later = (
     <button
       className={status === "ready" ? "px-btn secondary" : "shrink-0 rounded-full px-2.5 py-1 text-xs text-cream-faint transition-colors hover:bg-white/5 hover:text-cream"}
@@ -112,12 +110,7 @@ export function ReminderCard({ floating = false }: { floating?: boolean }) {
   );
   return (
     <section
-      // Floating over the world on a phone, it sits above the touch joystick and
-      // action buttons (which reach ~9.75rem up from the bottom), never on them:
-      // covering them would leave the character unable to move until dismissed. The next mission and "Rooms" stay free too.
-      className={`${status === "ready" ? "border-gold/40 p-5" : "px-4 py-3"} card ${
-        floating ? "fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+14rem)] z-30 mx-auto max-w-md shadow-2xl md:bottom-auto md:top-28" : ""
-      }`}
+      className={`${status === "ready" ? "border-gold/40 p-5" : "px-4 py-3"} card`}
       data-testid="reminder-card"
       aria-labelledby="reminder-card-title"
     >
@@ -144,6 +137,18 @@ export function ReminderCard({ floating = false }: { floating?: boolean }) {
         </div>
       )}
     </section>
+  );
+}
+
+/** One quiet line in the village's menu, only while a single tap can turn reminders on. */
+export function ReminderRow() {
+  const { status, busy, turnOn } = useReminders();
+  if (status !== "ready") return null;
+  return (
+    <button className="px-btn secondary w-full !justify-start !gap-3 !px-4 !py-3 text-lg" disabled={busy} onClick={turnOn} data-testid="menu-reminders">
+      <span aria-hidden>🔔</span>
+      Turn on reminders
+    </button>
   );
 }
 

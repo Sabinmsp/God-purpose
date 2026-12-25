@@ -19,7 +19,7 @@ export interface Prop {
 
 export type InteractAction =
   | { type: "panel"; panel: PanelId }
-  | { type: "scene"; scene: SceneName | "rooms" }
+  | { type: "scene"; scene: SceneName }
   | { type: "npc"; npc: string }
   | { type: "talk"; speaker: string; lines: string[] }
   | { type: "chest" }
@@ -246,7 +246,7 @@ export function buildVillage() {
       y: SPOTS.fountain.y + 8,
       r: 30,
       label: "Fountain",
-      verb: "Look",
+      verb: "Look at",
       action: { type: "talk", speaker: "Fountain", lines: ["The water ripples with your reflection.", "No wish needed here — every real win you log changes this world."] },
     },
     {

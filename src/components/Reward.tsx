@@ -22,13 +22,13 @@ function runLine(r: RewardView) {
  * earned by keeping a run of active days going. Nothing here awards XP: the run
  * is counted from recorded missions and rest days, and taking a treat is on trust.
  */
-export function RewardCard({ className = "card", compact = false }: { className?: string; compact?: boolean }) {
+export function RewardCard({ className = "card" }: { className?: string }) {
   const r = useGameState().reward;
-  const { act, openPanel, toast } = useGame();
+  const { act, toast } = useGame();
   const { busy, run } = useBusy();
   const [editing, setEditing] = useState(false);
 
-  if (editing && !compact) return <RewardEditor reward={r ?? undefined} onDone={() => setEditing(false)} className={className} />;
+  if (editing) return <RewardEditor reward={r ?? undefined} onDone={() => setEditing(false)} className={className} />;
 
   if (!r) {
     return (
@@ -36,8 +36,8 @@ export function RewardCard({ className = "card", compact = false }: { className?
         <h2 id="reward-title" className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-cream-faint">
           <PixelIcon name="trophy" size={14} /> Real reward
         </h2>
-        {!compact && <p className="mt-2 text-sm text-cream-dim">Pick something real to work toward, like your laptop. Keep a run of active days going and you earn smaller treats along the way.</p>}
-        <button className="px-btn secondary small mt-3 w-full" onClick={() => (play("click"), compact ? openPanel("reward") : setEditing(true))} data-testid="reward-set">
+        <p className="mt-2 text-sm text-cream-dim">Pick something real to work toward, like your laptop. Keep a run of active days going and you earn smaller treats along the way.</p>
+        <button className="px-btn secondary small mt-3 w-full" onClick={() => (play("click"), setEditing(true))} data-testid="reward-set">
           Set a reward
         </button>
       </section>
@@ -52,7 +52,6 @@ export function RewardCard({ className = "card", compact = false }: { className?
         toast({ kind: "unlock", title: `Enjoy: ${s.label}`, detail: "You earned it with real days.", color: "#f2c14e" });
       }
     });
-  const earned = r.steps.filter((s) => s.status === "earned");
   const progress = r.next ? r.streak.current / r.next.days : 1;
 
   return (
@@ -61,15 +60,9 @@ export function RewardCard({ className = "card", compact = false }: { className?
         <h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-cream-faint">
           <PixelIcon name="trophy" size={14} /> Real reward
         </h2>
-        {compact ? (
-          <button className="px-ghost text-xs" onClick={() => (play("click"), openPanel("reward"))}>
-            Open
-          </button>
-        ) : (
-          <button className="px-ghost text-xs" onClick={() => (play("click"), setEditing(true))} data-testid="reward-edit">
-            Edit
-          </button>
-        )}
+        <button className="px-ghost text-xs" onClick={() => (play("click"), setEditing(true))} data-testid="reward-edit">
+          Edit
+        </button>
       </div>
       <p id="reward-title" className="font-pixel mt-1 text-xl leading-tight text-gold" data-testid="reward-title">
         {r.title}
@@ -87,7 +80,7 @@ export function RewardCard({ className = "card", compact = false }: { className?
       )}
 
       <ol className="mt-3 space-y-1.5" aria-label="Reward ladder">
-        {(compact ? earned : r.steps).map((s) => (
+        {r.steps.map((s) => (
           <li
             key={s.id}
             className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-sm ${s.status === "earned" ? "bg-gold/15 ring-1 ring-gold/60" : "bg-white/5"} ${s.status === "claimed" ? "opacity-55" : ""}`}
@@ -107,12 +100,10 @@ export function RewardCard({ className = "card", compact = false }: { className?
         ))}
       </ol>
 
-      {!compact && (
-        <p className="mt-3 text-xs text-cream-faint">
-          Any win or declared rest day keeps the run going. One quiet day is forgiven; two in a row start a new run, and treats you have already earned stay yours.
-          {r.steps.every((s) => s.status === "claimed") && " You have taken every treat on this ladder."}
-        </p>
-      )}
+      <p className="mt-3 text-xs text-cream-faint">
+        Any win or declared rest day keeps the run going. One quiet day is forgiven; two in a row start a new run, and treats you have already earned stay yours.
+        {r.steps.every((s) => s.status === "claimed") && " You have taken every treat on this ladder."}
+      </p>
     </section>
   );
 }

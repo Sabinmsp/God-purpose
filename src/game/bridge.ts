@@ -3,6 +3,7 @@ import type { GameEvent, GameState } from "@/lib/shared/types";
 export type HabitLogKey = "workout" | "pr" | "measurement" | "expense_log" | "savings_deposit" | "gratitude3" | "journal" | "reflection" | "learning";
 
 export type PanelId =
+  | "menu"
   | `log:${HabitLogKey}`
   | "manage-habits"
   | "journal"
@@ -52,27 +53,21 @@ type Events = {
   events: [GameEvent[]];
   "ui-blocking": [boolean];
   interact: [];
-  /** Zoom the world: buttons in the HUD. */
-  zoom: ["in" | "out" | "map"];
-  /** The world's zoom changed (for the zoom buttons). */
-  zoomed: [{ map: boolean; canZoomIn: boolean; canZoomOut: boolean }];
+  /** Show the whole village at once, or go back to the character. */
+  "toggle-map": [];
   /** Go straight to a place: the tower (rooms overview), the village or one of the rooms. */
   go: [SceneName | "rooms"];
-  /** Tower floor buttons: ride the lift to a floor. */
-  "rooms-goto": [InteriorScene | "village"];
   // Phaser → React
   "open-panel": [PanelId];
   focus: [Focus | null];
   dialog: [Dialog];
   position: [{ scene: SceneName; x: number; y: number; facing: "up" | "down" | "left" | "right" }];
   scene: [SceneName | "rooms"];
-  /** The tower floor now in the middle of the view (for the floor buttons). */
-  "rooms-focus": [InteriorScene | "village"];
-  /** Where the character is right now, a few times a second while moving (for the minimap). */
-  where: [{ scene: SceneName; x: number; y: number }];
+  /** True while the whole place is on screen (the map), false in the normal close-up view. */
+  "map-view": [boolean];
   ready: [];
-  /** Visible growth currently in the world (decorations, lanterns, building stages). */
-  world: [{ decorations: number; lanterns: number; stages: Record<string, number> }];
+  /** What the village shows right now: decorations, lanterns, building stages and the mark over each building. */
+  world: [{ decorations: number; lanterns: number; stages: Record<string, number>; marks: Record<string, string | null> }];
 };
 
 type Handler<K extends keyof Events> = (...args: Events[K]) => void;
@@ -84,6 +79,8 @@ class Bridge {
   state: GameState | null = null;
   /** True while a panel or dialog covers the game: movement is paused. */
   blocked = false;
+  /** The place on screen, so parts of the page that open later (the menu) know where you are. */
+  scene: SceneName | "rooms" | null = null;
 
   on<K extends keyof Events>(event: K, fn: Handler<K>) {
     if (!this.handlers.has(event)) this.handlers.set(event, new Set());
@@ -98,6 +95,7 @@ class Bridge {
   emit<K extends keyof Events>(event: K, ...args: Events[K]) {
     if (event === "state") this.state = args[0] as GameState;
     if (event === "ui-blocking") this.blocked = args[0] as boolean;
+    if (event === "scene") this.scene = args[0] as SceneName | "rooms";
     this.handlers.get(event)?.forEach((fn) => (fn as (...a: Events[K]) => void)(...args));
   }
 }

@@ -1,13 +1,14 @@
 import * as Phaser from "phaser";
+import { STAGE_NAMES } from "@/lib/shared/campaign";
 import type { GameState } from "@/lib/shared/types";
 import { ROOM, THEMES, isoOrigin, project } from "../art/iso";
 import { play } from "../audio";
 import { bridge, type InteriorScene } from "../bridge";
 import { Npc } from "../objects/Npc";
 import { ROOMS, available, type Furniture } from "../world/interiors";
-import { TOWER_FLOORS, TOWER_NAMES, floorStatus, type TowerFloor } from "../world/tower";
-import { COMPACT_TOP, COMPACT_WIDTH } from "./WorldScene";
-
+import { worldStages } from "../world/growth";
+import { ROOM_PILLAR, TOWER_FLOORS, floorStatus, type TowerFloor } from "../world/tower";
+import { COMPACT_WIDTH } from "./WorldScene";
 
 /** Each floor sits right on the one below, so the rooms read as one building. */
 const STEP = 204;
@@ -19,8 +20,11 @@ const SHAFT = { x: ROOM.ox + ROOM.U * 16 + 3, w: 11 };
 /** Where a floor's lift door is: level with the room's right-hand floor corner. */
 const STOP_Y = ROOM.oy + ROOM.U * 8;
 const LOBBY_NEON = 0xf2c14e;
-/** On a phone the floor buttons and status strip sit under the rooms. */
-const BOTTOM = 128;
+/** Pixels covered above the tower (the top bar and the way back to the village) and below it (the room buttons), by layout. */
+const INSETS = {
+  phone: { top: 120, bottom: 96 },
+  wide: { top: 88, bottom: 104 },
+};
 /** A finger that moves further than this is scrolling, not tapping a room. */
 const DRAG = 8;
 
@@ -30,13 +34,13 @@ const neonOf = (floor: TowerFloor) => (floor === "village" ? LOBBY_NEON : hex(TH
 
 /**
  * The Four Wins Tower: every isometric room stacked into one lit-up building,
- * floors joined by a glass elevator. Swipe to look around, use the floor
- * buttons to ride the lift, and tap a room (or its button again) to walk in.
- * The lobby at the bottom leads out to the village.
+ * floors joined by a glass elevator. Tap a room (or its button) to walk in;
+ * on a phone you can also swipe up and down to look around. The lobby at the
+ * bottom leads out to the village.
  */
 export class RoomsScene extends Phaser.Scene {
   private items: { room: InteriorScene; f: Furniture; img: Phaser.GameObjects.Image }[] = [];
-  private signs: Partial<Record<TowerFloor, { status: Phaser.GameObjects.BitmapText; mark: Phaser.GameObjects.Image; frame: Phaser.GameObjects.Graphics; draw: (on?: boolean) => void }>> = {};
+  private signs: Partial<Record<TowerFloor, { title: Phaser.GameObjects.BitmapText; status: Phaser.GameObjects.BitmapText; mark: Phaser.GameObjects.Image; frame: Phaser.GameObjects.Graphics; draw: (on?: boolean) => void }>> = {};
   private origins = {} as Record<TowerFloor, { x: number; y: number }>;
   private cars: Phaser.GameObjects.Container[] = [];
   private unsubscribers: (() => void)[] = [];
@@ -47,7 +51,6 @@ export class RoomsScene extends Phaser.Scene {
   private pressed: string | null = null;
   private leaving = false;
   private focused: TowerFloor | null = null;
-  private riding = false;
 
   constructor() {
     super("rooms");
@@ -60,7 +63,6 @@ export class RoomsScene extends Phaser.Scene {
     this.leaving = false;
     this.pressed = null;
     this.focused = null;
-    this.riding = false;
     this.cols = this.scale.width < COMPACT_WIDTH ? 1 : 3;
     const rowsPerCol = Math.ceil(TOWER_FLOORS.length / this.cols);
     this.cameras.main.setBackgroundColor("#070a1f");
@@ -79,7 +81,7 @@ export class RoomsScene extends Phaser.Scene {
     const cam = this.cameras.main;
     cam.setRoundPixels(true);
     this.fitView();
-    // Start at the top floor, just under the HUD.
+    // Start at the top floor, just under the bar.
     cam.setScroll(0, -1e6);
     this.setupDragScroll();
     this.scale.on("resize", this.fitView, this);
@@ -88,7 +90,6 @@ export class RoomsScene extends Phaser.Scene {
     this.unsubscribers.push(
       bridge.on("state", (s) => this.applyState(s)),
       bridge.on("go", (to) => this.leave(to)),
-      bridge.on("rooms-goto", (floor) => this.ride(floor)),
     );
     // As in WorldScene: a destroyed game never sends SHUTDOWN.
     this.events.once(Phaser.Scenes.Events.DESTROY, () => this.unsubscribers.forEach((u) => u()));
@@ -104,7 +105,8 @@ export class RoomsScene extends Phaser.Scene {
   }
 
   update() {
-    if (!this.riding) this.setFocus(this.floorInView());
+    // The floor you have scrolled to lights up; where everything fits on screen, the one under the mouse does.
+    if (this.cols === 1) this.setFocus(this.floorInView());
   }
 
   // ── Building ───────────────────────────────────────────────
@@ -195,10 +197,10 @@ export class RoomsScene extends Phaser.Scene {
     this.tapZone("village", ox, oy);
   }
 
-  /** A holographic sign over each floor: number, name and how today is going there. */
+  /** A holographic sign over each floor: number, name (the same as on the building outside) and how today is going there. */
   private sign(floor: TowerFloor, ox: number, oy: number, level: string) {
     const neon = neonOf(floor);
-    const name = floor === "village" ? "LOBBY" : TOWER_NAMES[floor].toUpperCase();
+    const name = floor === "village" ? "LOBBY" : "HOME";
     const x = ox + 8;
     const y = oy + 4;
     const H = 40;
@@ -217,7 +219,7 @@ export class RoomsScene extends Phaser.Scene {
       frame.fillStyle(neon, 1).fillRoundedRect(x + 3, y + 3, 18, H - 6, 3);
     };
     draw(false);
-    this.signs[floor] = { status, mark, frame, draw };
+    this.signs[floor] = { title, status, mark, frame, draw };
   }
 
   /** The glass lift up the side of a tower, with a door light on every floor. */
@@ -247,29 +249,20 @@ export class RoomsScene extends Phaser.Scene {
       .zone(ox, oy, ROOM.width, STEP)
       .setOrigin(0, 0)
       .setInteractive({ useHandCursor: true })
+      .on("pointerover", () => this.cols > 1 && this.setFocus(floor))
       .on("pointerdown", (p: Phaser.Input.Pointer) => (this.pressed = this.onCanvas(p) ? floor : null))
       .on("pointerup", () => this.pressed === floor && !this.dragged && this.leave(floor));
   }
 
-  // ── Riding the lift ────────────────────────────────────────
+  // ── The lift ───────────────────────────────────────────────
 
-  /** The floor nearest the middle of the visible band. */
+  /** The floor you have scrolled to: the top one at the very top, the lobby at the very bottom. */
   private floorInView(): TowerFloor {
     const cam = this.cameras.main;
-    const { top, bottom } = this.insets();
-    const cy = cam.midPoint.y + (top - bottom) / 2 / cam.zoom;
-    const cx = cam.midPoint.x;
-    let best: TowerFloor = TOWER_FLOORS[0];
-    let dist = Infinity;
-    for (const f of TOWER_FLOORS) {
-      const o = this.origins[f];
-      const d = Math.abs(o.y + STEP / 2 + 20 - cy) + (this.cols > 1 ? Math.abs(o.x + ROOM.width / 2 - cx) : 0);
-      if (d < dist) {
-        dist = d;
-        best = f;
-      }
-    }
-    return best;
+    const bounds = cam.getBounds();
+    const travel = bounds.height - cam.displayHeight;
+    const t = travel > 0 ? Phaser.Math.Clamp((cam.worldView.y - bounds.y) / travel, 0, 1) : 0;
+    return TOWER_FLOORS[Math.round(t * (TOWER_FLOORS.length - 1))];
   }
 
   private setFocus(floor: TowerFloor) {
@@ -285,23 +278,6 @@ export class RoomsScene extends Phaser.Scene {
       if (this.reduced()) car.y = y;
       else this.tweens.add({ targets: car, y, duration: 380, ease: "Sine.easeInOut" });
     }
-    bridge.emit("rooms-focus", floor);
-  }
-
-  /** Glide the view to a floor (the floor buttons). */
-  private ride(floor: TowerFloor) {
-    const o = this.origins[floor];
-    if (!o) return;
-    const cam = this.cameras.main;
-    const { top, bottom } = this.insets();
-    const y = o.y + STEP / 2 + 20 - (top - bottom) / 2 / cam.zoom;
-    const x = this.cols > 1 ? o.x + ROOM.width / 2 : cam.midPoint.x;
-    play("whoosh");
-    this.riding = true;
-    this.setFocus(floor);
-    cam.pan(x, y, this.reduced() ? 0 : 520, "Sine.easeInOut", true, (_c: unknown, progress: number) => {
-      if (progress >= 1) this.riding = false;
-    });
   }
 
   private leave(to: InteriorScene | "village" | "rooms") {
@@ -317,6 +293,7 @@ export class RoomsScene extends Phaser.Scene {
   /** Furniture follows what the player has unlocked, and each sign shows today's record for its floor. */
   private applyState(state: GameState) {
     const night = state.now.hour < 6 || state.now.hour >= 18;
+    const stages = worldStages(state);
     for (const { f, img } of this.items) {
       const tex = typeof f.tex === "string" ? f.tex : f.tex(state, night);
       img.setTexture(available(state, f) || f.wall || f.decor ? tex : `${tex}-ghost`);
@@ -325,6 +302,8 @@ export class RoomsScene extends Phaser.Scene {
       const sign = this.signs[floor];
       if (!sign) continue;
       const { text, mark } = floorStatus(state, floor);
+      const pillar = floor === "village" ? undefined : ROOM_PILLAR[floor];
+      if (pillar) sign.title.setText(STAGE_NAMES[pillar][stages[pillar]].toUpperCase());
       sign.status.setText(text);
       sign.mark.setVisible(Boolean(mark));
       if (mark) {
@@ -344,8 +323,7 @@ export class RoomsScene extends Phaser.Scene {
 
   private insets() {
     const phone = this.scale.width < COMPACT_WIDTH;
-    // A wide screen keeps its status cards and the floor buttons above the towers.
-    return { phone, top: phone ? COMPACT_TOP : 196, bottom: phone ? BOTTOM : 100 };
+    return { phone, ...(phone ? INSETS.phone : INSETS.wide) };
   }
 
   private worldSize() {
@@ -387,14 +365,10 @@ export class RoomsScene extends Phaser.Scene {
       if (!start || !p.isDown) return;
       const dy = p.y - start.y;
       if (Math.abs(dy) > DRAG) this.dragged = true;
-      if (this.dragged) {
-        this.riding = false;
-        this.cameras.main.setScroll(this.cameras.main.scrollX, start.scroll - dy / this.cameras.main.zoom);
-      }
+      if (this.dragged) this.cameras.main.setScroll(this.cameras.main.scrollX, start.scroll - dy / this.cameras.main.zoom);
     });
     this.input.on("wheel", (_p: unknown, _o: unknown, _dx: number, dy: number) => {
       const cam = this.cameras.main;
-      this.riding = false;
       cam.setScroll(cam.scrollX, cam.scrollY + dy / cam.zoom);
     });
     // Let the room's own pointerup see whether this was a drag first.
