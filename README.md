@@ -12,11 +12,8 @@ Nothing is earned by opening the game. XP, levels, unlocks and vault balances co
 - **Real records → automatic quest wins** — logging a workout, a personal record, a measurement, an expense, a vault deposit, gratitude notes, a reflection or a learning note completes the matching quest once per day.
 - **Wealth Kingdom** — Tuition Vault (A$13,000, coin pile fills) and Car Vault (A$10,000, car builds at 10/25/50/75/100%), deposits, withdrawals, reconcile-to-bank-balance, income/expense/transfer tracking.
 - **Strength Arena** — workout journal with sets, PR detection, weigh-ins, weight trend, physique tier.
-- **One-page HUD** — on a laptop or desktop everything sits around the world at once:
-  - **Top:** player and pillar cards (top-left); date, campaign day and streak (top-right).
-  - **Right column:** the Daily Four, **Brain & Wellbeing**, and an item hotbar of what you've unlocked.
-  - **Bottom:** a character bar with INT/STR/WIS/WEA (all-time missions completed per pillar), and an optional location card.
-  - **Brain & Wellbeing** is a private daily check-in (sleep, energy, mood, focus, distraction minutes). It never awards XP. The AI companion sees it as self-reported data.
+- **Village HUD** — your portrait and one tracked quest sit over the map. Open **Log a win** for the daily board or **Journal** for pillar stats, wellbeing, inventory, reminders and the Today view.
+- **The east road** starts outside your home. Follow the red banners across the brook to Coach Rafa and log a real workout to raise the arena pennant for the Darwin day. Learning notes fill the Mind Temple bookshelf, a daily reflection lights a sanctuary lantern, and savings milestones build the car in the garage.
 - **Reminders that come to you** — phone notifications at about 7:30am, 12:30pm and 7:30pm (Darwin), each naming one small step with a **Done** button, so a win takes one tap from the lock screen and the game never has to be opened. See [Reminders](#reminders).
 - **Goals & calendar**, **trophy room**, **home that upgrades** with furniture as you level, **day/night on Australia/Darwin time**, **welcome-back screen** showing what changed since your last visit, and **The Guide**, which answers five questions using only your stored records (no AI subscription needed).
 
@@ -46,6 +43,7 @@ npm run dev                       # http://localhost:3000
 | `npm test` | Unit + integration tests (Vitest, real Postgres `fourwins_test`) |
 | `npm run test:e2e` | Playwright end-to-end tests against a production build (`fourwins_e2e`) |
 | `npm run typecheck` / `lint` | TypeScript and ESLint |
+| `npm run evals` | Life OS agent evaluation scenarios (no model needed) |
 
 Tests create and reset their own databases: `createdb fourwins_test` once; the e2e run creates `fourwins_e2e` itself.
 
@@ -151,6 +149,15 @@ A game you have to remember to open cannot help on the days you forget it exists
 - `public/sw.js` shows the notification and runs its buttons. It caches nothing.
 
 **Optional hardening:** set `CRON_SECRET` in Vercel (any long random string). Vercel then sends it with every cron call and the route refuses everything else. Without it the route still works; because it takes no input and sends at most one nudge per slot, the most a stranger can do by calling it is make that slot's nudge arrive at the start of its window.
+
+## Life OS (personal operating system)
+
+Behind the game sits a small agent system: five agents (mental, physical, spiritual, financial, life manager) that read your own records through read-only tools and answer with short, supportive suggestions. Pages under `/os`: Today (score, **Remember your why**, **morning briefing with yesterday's lessons**), Goals, Daily review, Agents, Activity, Memory, Purpose, Claude Mission Control and Device Studio.
+
+- Works without any AI key: the agents are deterministic rules; a model only rewords text when you configure one. `npm run evals` runs 14 scenarios (205 checks) with no model.
+- **Little Darwin** (ESP32 board, separate repo `esp32-pet`) reads `GET /api/os/device-state` with a device token and shows a poodle, the four agent lines, real weather and, in the morning, three lines about yesterday. The payload never contains amounts of money.
+- Privacy: your data stays on your machine; tracking can be paused; every route needs a login or a device token; imported text is treated as data, never as instructions; no money amounts leave the app.
+- Docs: [`docs/life-os/`](docs/life-os/README.md) (architecture, [device contract](docs/life-os/DEVICE_CONTRACT.md), [purpose companion](docs/life-os/PURPOSE_COMPANION.md), [morning briefing](docs/life-os/MORNING_BRIEFING.md), [security](docs/life-os/SECURITY.md), [development log](docs/life-os/DEVELOPMENT_LOG.md)).
 
 ## Four Wins AI companion
 

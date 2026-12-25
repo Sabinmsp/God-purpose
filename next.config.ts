@@ -21,6 +21,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  // The agents and skills are read from Markdown at run time, so deployed functions must include them.
+  outputFileTracingIncludes: { "/api/os/**/*": ["./lifeos/**/*"] },
   turbopack: {
     rules: {
       "*.css": {

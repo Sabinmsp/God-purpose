@@ -1,0 +1,8 @@
+.env*
+!.env.example
+/node_modules
+.vercel
+/.next
+/context
+test-results
+playwright-report
