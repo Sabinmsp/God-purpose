@@ -11,6 +11,16 @@ import { autoComplete } from "./quests";
 // Balances are always recomputed from the ledger on the server. The client
 // only ever sends a single movement (with an idempotency key), never totals.
 
+/** Net amount put into each vault since a date. Corrections to a balance are not saving, so they don't count. */
+export async function savedSince(q: Q, playerId: string, from: string): Promise<Map<string, number>> {
+  const rows = await q<{ goal_id: string; cents: number }[]>`
+    select goal_id, sum(amount_cents)::float8 as cents from savings_ledger
+    where player_id = ${playerId} and occurred_on >= ${from} and kind <> 'adjustment'
+    group by goal_id
+  `;
+  return new Map(rows.map((r) => [r.goal_id, r.cents]));
+}
+
 export async function listSavings(q: Q, playerId: string, date: string) {
   const balances = await savingsBalances(q, playerId);
   const meta = await q<{ id: string; start_date: string; target_date: string | null }[]>`

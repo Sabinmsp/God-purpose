@@ -268,6 +268,10 @@ export interface Reminder {
 const MONEY = /[$£€]|\b(aud|usd)\b|\d\s?(k|K)\b|\bdollars?\b/i;
 export const hasMoney = (s: string) => MONEY.test(s);
 
+const AMOUNT = /(?:\b(?:A|AU|US|NZ)|\b(?:aud|usd)\s?)?[$£€]\s?\d(?:[\d,.]*\d)?(?:\s?k\b)?|\b\d(?:[\d,.]*\d)?(?:\s?k)?\s?(?:aud|usd|dollars?)\b|\b(?:aud|usd)\s?\d(?:[\d,.]*\d)?(?:k\b)?/gi;
+/** The same words with every amount covered: "Save ••• for a car". For screens other people may see. */
+export const hideAmounts = (s: string) => s.replace(AMOUNT, "•••");
+
 /** One line, no control characters, at most `max`, cut at a word. */
 export function fitSay(text: string, max = SAY_MAX): string {
   const t = text.replace(/[\u0000-\u001f"]+/g, " ").replace(/\s+/g, " ").trim();

@@ -44,6 +44,7 @@ triggers:
 - Run the four specialists and collect their typed recommendations.
 - Drop anything without valid evidence, and anything you already dismissed, with a recorded reason.
 - Resolve conflicts: rest before work; one next best action; nothing that does not fit before bedtime.
+- Put the next step of your main goal first, using the same rule as the home screen and the board, so Rafa, the web and the board always name one task.
 - Publish the only consolidated plan proposal. It becomes your plan only when you approve it.
 - Write the morning briefing and the evening review from facts.
 

@@ -19,6 +19,8 @@ export type PanelId =
   | "guide"
   | "journey"
   | "weekly"
+  | "reward"
+  | "phone"
   | "study"
   | "focus"
   | "altar"

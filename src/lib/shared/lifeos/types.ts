@@ -1,3 +1,4 @@
+import type { Pillar } from "../pillars";
 import type { AskView } from "./ask";
 import type { Deadline } from "./deadlines";
 import type { Path, PetState, Score, ScoreTask } from "./score";
@@ -56,6 +57,52 @@ export interface EncouragementView {
   say: string;
 }
 
+/** The one goal you chose to put first. Everything here is what you typed or what your records show; empty means not said. */
+export interface MainGoal {
+  id: string;
+  title: string;
+  pillar: Pillar;
+  reason: string;
+  doneWhen: string;
+  targetDate: string | null;
+  reviewDate: string | null;
+  /** Whole percent from real records (vault balance, logged values), or null when there is nothing to measure. */
+  progressPct: number | null;
+}
+
+/** What the records say about one open task. */
+export interface TaskNote {
+  /** It belongs to your main goal. */
+  goal: boolean;
+  /** You wrote this step yourself: when you did, in milliseconds (newest is offered first). 0 for a repeating mission. */
+  own: number;
+  firstStep: string;
+  /** Finishing it asks for a few words: it is a step for some goal, or one you wrote. A daily habit is one tap. */
+  words: boolean;
+  /** Days in the last 30 it was on your list and not finished, since you last finished it. Rest days never count. */
+  misses: number;
+}
+
+/** What Rafa knows today. Built from records only; it holds no money amounts. */
+export interface CompanionFacts {
+  name: string | null;
+  goal: MainGoal | null;
+  tasks: Record<string, TaskNote>;
+  /** The time you said you have, only on the day you said it. */
+  time: { total: number; left: number } | null;
+  /** What you said last time, to offer again. */
+  usualMinutes: number | null;
+  restDay: boolean;
+  /** Minutes left of a break you chose to take. */
+  breakLeft: number;
+  /** From today's check-in, or null when you did not log it. */
+  sleepMinutes: number | null;
+  /** Minutes since you last said "I'm stuck" today, or null. */
+  stuckAgo: number | null;
+  /** The last thing you recorded as finished today. */
+  finished: { title: string; goal: boolean; ago: number } | null;
+}
+
 export interface LifeToday {
   date: string;
   time: { hour: number; minute: number };
@@ -76,4 +123,6 @@ export interface LifeToday {
   activity: ActivityView;
   intervention: InterventionView | null;
   encouragement?: EncouragementView | null;
+  /** Rafa's facts: the main goal and what the records say about each open task. */
+  companion?: CompanionFacts;
 }

@@ -11,13 +11,15 @@ import { vapidKeys } from "../push/vapid";
 import { bodySummary } from "./body";
 import { listGoals } from "./goals";
 import { journalForDay } from "./journal";
-import { financeSummary, listSavings } from "./money";
+import { financeSummary, listSavings, savedSince } from "./money";
 import { getPlayer, settingsOf } from "./player";
 import { campaignDays, getCampaign } from "./campaign";
+import { rewardFrom, rewardRow } from "./rewards";
 import { activeDays, levelsOf, pillarXp, streaksFrom, type Ctx } from "./progress";
 import { ensureBoard, listDaily, listDefinitions } from "./quests";
-import { wellbeingSummary } from "./wellbeing";
+import { checkinsBetween, wellbeingSummary } from "./wellbeing";
 import { weeklyBoss } from "@/lib/shared/boss";
+import { FORECAST_WINDOW, forecast } from "@/lib/shared/forecast";
 
 /** A new "visit" starts when the game is opened after this long away. */
 const VISIT_GAP_MS = 30 * 60 * 1000;
@@ -57,7 +59,7 @@ export async function buildState(ctx: Ctx, opts: { welcome?: boolean } = {}): Pr
   await ensureBoard(q, ctx.playerId, date);
   const campaign = await getCampaign(q, ctx.playerId);
 
-  const [player, xp, quests, library, savings, finance, body, goals, journal, week, days, unlockRows, achievementRows, xpTodayRows, creds, cDays, doneRows, wellbeing, devices, learningEntries] =
+  const [player, xp, quests, library, savings, finance, body, goals, journal, week, days, unlockRows, achievementRows, xpTodayRows, creds, cDays, doneRows, checkins, rewardStored, devices, learningEntries, saved] =
     await Promise.all([
       getPlayer(q, ctx.playerId),
       pillarXp(q, ctx.playerId),
@@ -85,9 +87,11 @@ export async function buildState(ctx: Ctx, opts: { welcome?: boolean } = {}): Pr
       q<{ pillar: Pillar; n: number }[]>`
         select pillar, count(*)::int as n from daily_quests where player_id = ${ctx.playerId} and status = 'done' group by pillar
       `,
-      wellbeingSummary(q, ctx.playerId, date),
+      checkinsBetween(q, ctx.playerId, addDays(date, -FORECAST_WINDOW - 1), date),
+      rewardRow(q, ctx.playerId),
       q<{ n: number }[]>`select count(*)::int as n from push_subscriptions where player_id = ${ctx.playerId}`.then((r) => r[0].n),
       q<{ n: number }[]>`select count(*)::int as n from journal_entries where player_id = ${ctx.playerId} and kind = 'learning'`.then((r) => r[0].n),
+      savedSince(q, ctx.playerId, addDays(date, -29)),
     ]);
 
   const levels = levelsOf(xp);
@@ -114,7 +118,7 @@ export async function buildState(ctx: Ctx, opts: { welcome?: boolean } = {}): Pr
       pillarStreaks: streaks.perPillar,
       missionsDone: Object.fromEntries(PILLARS.map((p) => [p, doneRows.find((r) => r.pillar === p)?.n ?? 0])) as Record<Pillar, number>,
     },
-    wellbeing,
+    wellbeing: wellbeingSummary(checkins, date),
     learningEntries,
     today: {
       quests,
@@ -139,6 +143,14 @@ export async function buildState(ctx: Ctx, opts: { welcome?: boolean } = {}): Pr
     finance,
     body,
     goals,
+    reward: rewardFrom(rewardStored, days, date),
+    forecast: forecast({
+      today: date,
+      active: days.rows.map((d) => d.local_date),
+      rest: days.rest.filter((d) => d.scope === "all").map((d) => d.local_date),
+      checkins,
+      vaults: savings.goals.map((g) => ({ name: g.name, targetCents: g.targetCents, balanceCents: g.balanceCents, targetDate: g.targetDate, savedCents: saved.get(g.id) ?? 0 })),
+    }),
     unlocks: unlockRows.map((r) => ({ key: r.key, unlockedAt: r.unlocked_at.toISOString() })),
     achievements: achievementRows.map((r) => ({ key: r.key, earnedAt: r.earned_at.toISOString() })),
     welcome: null,

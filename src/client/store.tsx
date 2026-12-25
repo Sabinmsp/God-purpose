@@ -167,7 +167,21 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const applyResult = useCallback(
     (res: Pick<MutationResult, "state" | "events">) => {
       const before = stateRef.current?.boss;
+      const rewardBefore = stateRef.current?.reward;
       apply(res.state);
+      // A run that reaches a step on the reward ladder unlocks that treat (counted from recorded days, never granted).
+      const reward = res.state.reward;
+      if (rewardBefore && reward && rewardBefore.id === reward.id) {
+        const fresh = reward.steps.filter((s) => s.status === "earned" && rewardBefore.steps.find((b) => b.days === s.days)?.status === "locked");
+        if (fresh.length) {
+          const s = fresh[fresh.length - 1];
+          setTimeout(() => {
+            toast({ kind: "unlock", title: `Treat unlocked: ${s.label}`, detail: `${s.days} active days in a row. Take it from your Real reward card.`, color: "#f2c14e" });
+            play("fanfare");
+            haptic(HAPTICS.boss);
+          }, 900);
+        }
+      }
       // The win that beats this week's boss gets its own moment (worked out from recorded wins, like everything else).
       const boss = res.state.boss;
       if (before && boss && before.weekStart === boss.weekStart && !before.beaten && boss.beaten) {

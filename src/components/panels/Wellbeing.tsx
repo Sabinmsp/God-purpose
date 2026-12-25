@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useGame, useGameState } from "@/client/store";
+import { parseMinutes, parseSteps } from "@/lib/shared/phoneImport";
 import { WELLBEING_FIELDS, WELLBEING_META, formatWellbeing, wellbeingFill, type WellbeingInput, type WellbeingView } from "@/lib/shared/wellbeing";
 import { Bar, useBusy } from "../ui";
 
@@ -80,9 +81,15 @@ function CheckinForm({ initial, onDone }: { initial: WellbeingView | null; onDon
   const [focus, setFocus] = useState(initial?.focus ?? null);
   const [distraction, setDistraction] = useState(initial?.distractionMinutes != null ? String(initial.distractionMinutes) : "");
 
+  const [steps, setSteps] = useState(initial?.steps != null ? String(initial.steps) : "");
+  const [screen, setScreen] = useState(initial?.screenMinutes != null ? String(Math.round((initial.screenMinutes / 60) * 100) / 100) : "");
+
+  const walked = steps.trim() === "" ? null : parseSteps(steps);
+  const screenMinutes = screen.trim() === "" ? null : parseMinutes(screen, "hours");
+  const phoneOk = (steps.trim() === "" || walked !== null) && (screen.trim() === "" || screenMinutes !== null);
   const hours = sleep.trim() === "" ? null : Number(sleep);
   const minutes = distraction.trim() === "" ? null : Number(distraction);
-  const valid = (hours === null || (Number.isFinite(hours) && hours >= 0 && hours <= 24)) && (minutes === null || (Number.isInteger(minutes) && minutes >= 0 && minutes <= 1440));
+  const valid = phoneOk && (hours === null || (Number.isFinite(hours) && hours >= 0 && hours <= 24)) && (minutes === null || (Number.isInteger(minutes) && minutes >= 0 && minutes <= 1440));
 
   const save = () =>
     run(async () => {
@@ -92,6 +99,8 @@ function CheckinForm({ initial, onDone }: { initial: WellbeingView | null; onDon
         mood,
         focus,
         distractionMinutes: minutes,
+        steps: walked,
+        screenMinutes,
       };
       if (await act("/api/wellbeing", body)) onDone();
     });
@@ -111,8 +120,16 @@ function CheckinForm({ initial, onDone }: { initial: WellbeingView | null; onDon
           <input className="px-input !py-1" inputMode="decimal" value={sleep} onChange={(e) => setSleep(e.target.value)} placeholder="7.5" aria-invalid={hours !== null && !(hours >= 0 && hours <= 24)} />
         </label>
         <label className="block">
-          <span className="px-label">📱 Distractions (min)</span>
+          <span className="px-label">🌀 Distractions (min)</span>
           <input className="px-input !py-1" inputMode="numeric" value={distraction} onChange={(e) => setDistraction(e.target.value)} placeholder="45" />
+        </label>
+        <label className="block">
+          <span className="px-label">📱 Screen time (hours)</span>
+          <input className="px-input !py-1" value={screen} onChange={(e) => setScreen(e.target.value)} placeholder="3h 20m" aria-invalid={screen.trim() !== "" && screenMinutes === null} />
+        </label>
+        <label className="block">
+          <span className="px-label">👟 Steps</span>
+          <input className="px-input !py-1" inputMode="numeric" value={steps} onChange={(e) => setSteps(e.target.value)} placeholder="6500" aria-invalid={steps.trim() !== "" && walked === null} />
         </label>
       </div>
       <Scale label="⚡ Energy" value={energy} onChange={setEnergy} />

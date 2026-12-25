@@ -47,9 +47,13 @@ export async function ensureBoard(q: Q, playerId: string, date: string) {
     select player_id, ${date}, id, pillar, title, xp
     from quest_definitions
     where player_id = ${playerId}
-      and archived_at is null
-      and on_board
-      and ${weekdayOf(date)}::int = any(days_of_week)
+      and (
+        (archived_at is null and on_board and ${weekdayOf(date)}::int = any(days_of_week))
+        -- A step you wrote for a goal comes back each day until it is finished or let go.
+        or (carry and not exists (
+          select 1 from daily_quests d where d.quest_def_id = quest_definitions.id and d.status = 'done'
+        ))
+      )
     on conflict do nothing
   `;
 }
@@ -135,14 +139,17 @@ async function completeRow(tx: Tx, ctx: Ctx, row: DailyRow): Promise<GameEvent[]
   return events;
 }
 
-export function completeQuest(ctx: Ctx, dailyQuestId: string) {
+/** `also` runs in the same transaction, so a record about the task is saved with it or not at all. */
+export function completeQuest(ctx: Ctx, dailyQuestId: string, also?: (tx: Tx) => Promise<void>) {
   return mutate(ctx, async (tx) => {
     const row = await loadDaily(tx, ctx, dailyQuestId);
     if (row.local_date !== today(ctx)) throw conflict("Only today's quests can be completed");
     if (row.status === "done") throw conflict("This quest is already complete", "ALREADY_DONE");
     if (row.status === "moved") throw conflict("This quest was moved to another day");
     if (row.auto_only) throw conflict("This quest completes itself when you log the real record", "AUTO_ONLY");
-    return completeRow(tx, ctx, row);
+    const events = await completeRow(tx, ctx, row);
+    await also?.(tx);
+    return events;
   });
 }
 

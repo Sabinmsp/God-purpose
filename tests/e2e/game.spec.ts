@@ -4,23 +4,35 @@ import { E2E_PASSWORD } from "../../playwright.config";
 
 const worldReady = (page: Page) => expect(page.locator(`[data-testid="game-canvas"][data-ready="true"] canvas`)).toBeVisible({ timeout: 30_000 });
 
-/** Phones open on the calm Today view; larger screens open in the world. */
+/** The game opens on either the welcome-back screen or the daily title screen (never both). */
+async function dismissOpeners(page: Page) {
+  const welcome = page.getByTestId("welcome");
+  const title = page.getByTestId("title-screen");
+  await welcome.or(title).first().waitFor({ timeout: 2_000 }).catch(() => {});
+  if (await welcome.isVisible().catch(() => false)) await welcome.getByRole("button").click();
+  if (await title.isVisible().catch(() => false)) await title.getByRole("button", { name: /Continue/ }).click();
+  await expect(welcome).toBeHidden();
+  await expect(title).toBeHidden();
+}
+
+/** Every visit opens on the calm Today view; the world is one tap away. */
+async function enterWorld(page: Page) {
+  await expect(page.getByTestId("today-app")).toBeVisible({ timeout: 30_000 });
+  await dismissOpeners(page);
+  await page.getByRole("button", { name: "World", exact: true }).click();
+  await worldReady(page);
+  await dismissOpeners(page);
+}
+
 async function login(page: Page, opens: "world" | "today" = "world") {
   await page.goto("/login");
   await page.getByLabel("Username").fill("sabin");
   await page.getByLabel("Password", { exact: true }).fill(E2E_PASSWORD);
   await page.getByRole("button", { name: /Enter the world/ }).click();
   await page.waitForURL("/");
-  if (opens === "world") await worldReady(page);
-  else await expect(page.getByTestId("today-app")).toBeVisible({ timeout: 30_000 });
-  // The game opens on either the welcome-back screen or the daily title screen (never both).
-  const welcome = page.getByTestId("welcome");
-  const title = page.getByTestId("title-screen");
-  await welcome.or(title).first().waitFor({ timeout: 5_000 }).catch(() => {});
-  if (await welcome.isVisible().catch(() => false)) await welcome.getByRole("button").click();
-  if (await title.isVisible().catch(() => false)) await title.getByRole("button", { name: /Continue/ }).click();
-  await expect(welcome).toBeHidden();
-  await expect(title).toBeHidden();
+  if (opens === "world") return enterWorld(page);
+  await expect(page.getByTestId("today-app")).toBeVisible({ timeout: 30_000 });
+  await dismissOpeners(page);
 }
 
 async function state(page: Page) {
@@ -103,6 +115,7 @@ test("first visit: welcome screen, real progress, and persistence", async ({ pag
   await expect(welcome).toContainText("Nothing is earned just by logging in");
   await welcome.getByRole("button").click();
 
+  await enterWorld(page);
   await expect(page.getByTestId("hud-name")).toHaveText("Sabin");
   await expect(page.getByTestId("hud-level")).toContainText("LV 1");
   const before = await state(page);
@@ -148,6 +161,7 @@ test("first visit: welcome screen, real progress, and persistence", async ({ pag
 
   // Refresh: everything is still there.
   await page.reload();
+  await enterWorld(page);
   await expect(page.locator(`[data-testid="game-canvas"][data-ready="true"] canvas`)).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("welcome")).toBeHidden();
   const reloaded = await state(page);
@@ -280,6 +294,7 @@ test("keyboard movement, interaction and the home scene", async ({ page }) => {
     data: { scene: "village", x: 512, y: 240, facing: "up" },
   });
   await page.reload();
+  await enterWorld(page);
   await expect(page.locator(`[data-testid="game-canvas"][data-ready="true"] canvas`)).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("focus-prompt")).toContainText("Your Home", { timeout: 10_000 });
   await page.keyboard.press("e");
@@ -303,6 +318,7 @@ test("winning all four pillars grows the village, celebrates, and is recorded in
     data: { scene: "village", x: 472, y: 404, facing: "up" },
   });
   await page.reload();
+  await enterWorld(page);
   await expect(page.locator(`[data-testid="game-canvas"][data-ready="true"] canvas`)).toBeVisible({ timeout: 30_000 });
   const canvas = page.getByTestId("game-canvas");
   const s0 = await state(page);
@@ -348,6 +364,7 @@ test("winning all four pillars grows the village, celebrates, and is recorded in
 
   // Growth is stored, not cosmetic: it survives a reload.
   await page.reload();
+  await enterWorld(page);
   await expect(page.locator(`[data-testid="game-canvas"][data-ready="true"] canvas`)).toBeVisible({ timeout: 30_000 });
   await expect(canvas).toHaveAttribute("data-lanterns", "1");
   const s1 = await state(page);
@@ -386,7 +403,7 @@ test("Four Wins AI: talk to the NPC, chat, approve a mission, manage memory, che
 
   // Seed a past exchange in which the AI suggested a mission (as the server would store it).
   const db = postgres(process.env.E2E_DATABASE_URL ?? `postgres://${process.env.USER}@localhost:5432/fourwins_e2e`, { max: 1 });
-  const [player] = await db`select id from players limit 1`;
+  const [player] = await db`select player_id as id from auth_credentials where username = 'sabin'`;
   const [msg] = await db`insert into ai_messages (player_id, role, content) values (${player.id}, 'assistant', 'Earlier: here is a mission idea.') returning id`;
   await db`insert into ai_proposals (player_id, message_id, kind, payload) values (${player.id}, ${msg.id}, 'mission', ${db.json({ pillar: "spiritual", title: "Ten minutes of quiet breathing", xp: 20, reason: "A calm reset." })})`;
   await db.end();
@@ -397,6 +414,7 @@ test("Four Wins AI: talk to the NPC, chat, approve a mission, manage memory, che
     data: { scene: "village", x: 440, y: 270, facing: "up" },
   });
   await page.reload();
+  await enterWorld(page);
   await expect(page.locator(`[data-testid="game-canvas"][data-ready="true"] canvas`)).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("focus-prompt")).toContainText("Four Wins AI", { timeout: 10_000 });
   await page.keyboard.press("e");
@@ -449,6 +467,7 @@ test("Four Wins AI: talk to the NPC, chat, approve a mission, manage memory, che
 
   await page.unroute("**/api/ai/chat");
   await page.reload();
+  await enterWorld(page);
   await expect(page.locator(`[data-testid="game-canvas"][data-ready="true"] canvas`)).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: "Four Wins AI", exact: true }).click();
   await panel.getByRole("tab", { name: /Memory/ }).click();
@@ -495,6 +514,7 @@ test("one-page HUD: attributes, hotbar and a wellbeing check-in that persists", 
   await expect(card.getByTestId("wellbeing-mood")).toHaveText("4/5");
 
   await page.reload();
+  await enterWorld(page);
   await expect(page.locator(`[data-testid="game-canvas"][data-ready="true"] canvas`)).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("wellbeing").getByTestId("wellbeing-sleepMinutes")).toHaveText("7.5h");
   const after = await state(page);
@@ -595,7 +615,7 @@ test("the four pillar buildings open as interiors you can walk around in", async
     // Stand just below the door, in the village.
     await page.request.post("/api/player/position", { headers: { origin }, data: { scene: "village", x: b.x, y: b.y + 8, facing: "up" } });
     await page.reload();
-    await worldReady(page);
+    await enterWorld(page);
     await expect(page.getByTestId("focus-prompt")).toContainText(b.name, { timeout: 10_000 });
     await page.keyboard.press("e");
     await expect(page.getByTestId("focus-prompt").filter({ hasText: b.name })).toHaveCount(0, { timeout: 5000 });
@@ -624,7 +644,7 @@ test("room stations: the shrine's prayer timer and sacred reading, and the resea
   // Stand at the shrine in the Spirit Sanctuary and use it.
   await page.request.post("/api/player/position", { headers: { origin }, data: { scene: "sanctuary", x: 189, y: 120, facing: "up" } });
   await page.reload();
-  await worldReady(page);
+  await enterWorld(page);
   await expect(page.getByTestId("focus-prompt")).toContainText("Shrine", { timeout: 10_000 });
   await page.keyboard.press("e");
   await expect(page.getByRole("heading", { name: "Shrine" })).toBeVisible();
@@ -649,7 +669,7 @@ test("room stations: the shrine's prayer timer and sacred reading, and the resea
   // The research desk in the Mind Temple opens a focus session for a Mental mission.
   await page.request.post("/api/player/position", { headers: { origin }, data: { scene: "temple", x: 173, y: 178, facing: "up" } });
   await page.reload();
-  await worldReady(page);
+  await enterWorld(page);
   await expect(page.getByTestId("focus-prompt")).toContainText("Research Desk", { timeout: 10_000 });
   await page.keyboard.press("e");
   await expect(page.getByRole("heading", { name: "Research Desk" })).toBeVisible();
@@ -662,10 +682,78 @@ test("room stations: the shrine's prayer timer and sacred reading, and the resea
   // A room upgrade that isn't built yet stands as a ghost and says how many days are left.
   await page.request.post("/api/player/position", { headers: { origin }, data: { scene: "temple", x: 198, y: 154, facing: "up" } });
   await page.reload();
-  await worldReady(page);
+  await enterWorld(page);
   await expect(page.getByTestId("focus-prompt")).toContainText("Coding Station", { timeout: 10_000 });
   await page.keyboard.press("e");
   await expect(page.getByText(/Win Mental on \d+ more days? \(14 in all\) and the Coding Station appears here/)).toBeVisible();
+});
+
+test("real reward: name a prize, see the ladder, and the run is counted from recorded days", async ({ browser }) => {
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await phone.newPage();
+  await login(page, "today");
+  await expect(page.getByTestId("reward-card")).toHaveAttribute("data-state", "empty");
+  await page.getByTestId("reward-set").click();
+  await page.getByTestId("reward-title-input").fill("Laptop");
+  await expect(page.getByTestId("reward-label-3")).toHaveAttribute("placeholder", "Laptop");
+  await page.getByTestId("reward-save").click();
+  const card = page.getByTestId("reward-card");
+  await expect(card).toHaveAttribute("data-state", "active");
+  await expect(page.getByTestId("reward-title")).toHaveText("Laptop");
+  await expect(card.getByRole("list", { name: "Reward ladder" }).getByRole("listitem")).toHaveCount(4);
+  await expect(page.getByTestId("reward-step-21")).toContainText("Laptop");
+  // The run comes from the server's recorded days, never from the page.
+  const s = await state(page);
+  expect(s.reward.title).toBe("Laptop");
+  await expect(page.getByTestId("reward-run")).toHaveAttribute("data-run", String(s.reward.streak.current));
+  // Treats are locked until the run reaches them, and nothing awards XP.
+  await expect(page.getByTestId("reward-step-3")).toHaveAttribute("data-status", s.reward.streak.best >= 3 ? "earned" : "locked");
+  // Edit the name and remove the reward again.
+  await page.getByTestId("reward-edit").click();
+  await page.getByTestId("reward-title-input").fill("New laptop");
+  await page.getByTestId("reward-save").click();
+  await expect(page.getByTestId("reward-title")).toHaveText("New laptop");
+  await page.getByTestId("reward-edit").click();
+  await page.getByTestId("reward-remove").click();
+  await page.getByTestId("reward-remove-confirm").click();
+  await expect(page.getByTestId("reward-card")).toHaveAttribute("data-state", "empty");
+  expect((await state(page)).reward).toBeNull();
+});
+
+test("prediction: fill in and import phone data, and the card follows the records", async ({ browser }) => {
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await phone.newPage();
+  await login(page, "today");
+  const before = await state(page);
+  const today = before.now.date as string;
+  const filled = before.forecast.phoneDays as number;
+  const day = (n: number) => new Date(Date.parse(`${today}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+  await expect(page.getByTestId("forecast-card")).toBeVisible();
+  await page.getByTestId("phone-open").click();
+  // By hand: a bad value can't be saved, a good one can.
+  await page.getByTestId(`phone-steps-${day(1)}`).fill("6500");
+  await page.getByTestId(`phone-screenMinutes-${day(1)}`).fill("lots");
+  await expect(page.getByTestId("phone-save")).toBeDisabled();
+  await page.getByTestId(`phone-screenMinutes-${day(1)}`).fill("4h 10m");
+  await page.getByTestId("phone-save").click();
+  await expect(page.getByTestId("phone-save")).toHaveText("Nothing changed yet");
+  await expect(page.getByTestId(`phone-screenMinutes-${day(1)}`)).toHaveValue("4h 10m");
+  expect((await state(page)).forecast.phoneDays).toBe(filled + 1);
+  // From a file: what was found is shown first, then saved.
+  const csv = ["Date,Step count", ...Array.from({ length: 20 }, (_, i) => `${day(i + 1)},${4000 + i * 100}`)].join("\n");
+  await page.getByTestId("phone-file").setInputFiles({ name: "daily.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await expect(page.getByTestId("phone-found")).toContainText("Found 20 days");
+  expect((await state(page)).forecast.phoneDays).toBe(filled + 1);
+  await page.getByTestId("phone-import-save").click();
+  await expect(page.getByTestId(`phone-steps-${day(1)}`)).toHaveValue("4000");
+  await expect(page.getByTestId(`phone-screenMinutes-${day(1)}`)).toHaveValue("4h 10m");
+  expect((await state(page)).forecast.phoneDays).toBe(filled + 20);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("forecast-phone-days")).toBeHidden();
+  await page.getByTestId("forecast-more").click();
+  await expect(page.getByTestId("forecast-details")).toContainText("(20 days)");
+  await phone.close();
 });
 
 test("logout ends the session on the server", async ({ page }) => {

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useGame, useGameState } from "@/client/store";
 import { setView } from "@/client/view";
@@ -11,6 +12,8 @@ import { PILLARS, PILLAR_META, type Pillar } from "@/lib/shared/pillars";
 import type { DailyQuest } from "@/lib/shared/types";
 import { AiPanel } from "./panels/Ai";
 import { BossCard } from "./Boss";
+import { ForecastCard } from "./Forecast";
+import { RewardCard } from "./Reward";
 import { WellbeingCard } from "./panels/Wellbeing";
 import { AUTO_HINT, QuestRow } from "./quests";
 import { ReminderCard } from "./Reminders";
@@ -95,7 +98,10 @@ function Header() {
     <header>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-medium uppercase tracking-[0.18em] text-cream-faint">{date}</p>
+          <p className="text-xs font-medium uppercase tracking-[0.18em] text-cream-faint">
+            <Link href="/os" className="mr-2 text-gold">← Rafa</Link>
+            {date}
+          </p>
           <h1 className="mt-1 truncate text-2xl font-bold leading-tight">
             Good {part}, <span className="text-gold">{s.player.name}</span>
           </h1>
@@ -190,7 +196,9 @@ function TodayScreen() {
         </ul>
         <BoardFooter />
       </section>
+      <ForecastCard />
       <BossCard />
+      <RewardCard />
       <ReminderCard />
     </div>
   );

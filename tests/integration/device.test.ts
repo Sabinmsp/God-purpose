@@ -31,7 +31,7 @@ describe("device tokens (contract only, no hardware)", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.version).toBe(DEVICE_STATE_VERSION);
-    expect(Object.keys(body).sort()).toEqual(["agents", "date", "energy", "focus", "focusMinutes", "focusSessions", "generatedAt", "next", "pet", "provisional", "score", "task", "tasks", "time", "version", "vision", "weather", "wins", "work", "world"]); // vision: the seeded goals are real purposes (two small numbers)
+    expect(Object.keys(body).sort()).toEqual(["agents", "date", "energy", "focus", "focusMinutes", "focusSessions", "generatedAt", "next", "pet", "provisional", "rafa", "score", "task", "tasks", "time", "version", "vision", "weather", "wins", "work", "world"]); // vision: the seeded goals are real purposes (two small numbers)
     expect(body.weather).toBeNull(); // the test setup switches real weather off, so nothing goes to the internet
     expect(JSON.stringify(body)).not.toContain("SECRET-CONTEXT-VALUE");
     expect(JSON.stringify(body).length).toBeLessThan(2000);
@@ -98,7 +98,7 @@ describe("device tokens (contract only, no hardware)", () => {
 describe("database safety", () => {
   it("every Life OS table has row-level security and no public grants", async () => {
     const tables = ["context_items", "day_plans", "day_plan_items", "plan_revisions", "focus_sessions", "lifeos_settings", "activity_minutes", "activity_state", "activity_rules",
-      "planned_breaks", "intervention_events", "harness_events", "agent_runs", "agent_recommendations", "skill_executions", "tool_calls", "memories", "daily_reviews", "user_feedback", "device_tokens"];
+      "action_log", "planned_breaks", "intervention_events", "harness_events", "agent_runs", "agent_recommendations", "skill_executions", "tool_calls", "memories", "daily_reviews", "user_feedback", "device_tokens"];
     const rows = await base.sql<{ relname: string; relrowsecurity: boolean }[]>`select relname, relrowsecurity from pg_class where relname = any(${tables}) and relkind = 'r'`;
     expect(rows.map((r) => r.relname).sort()).toEqual([...tables].sort());
     expect(rows.filter((r) => !r.relrowsecurity)).toEqual([]);

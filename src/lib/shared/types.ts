@@ -1,3 +1,5 @@
+import type { Forecast } from "./forecast";
+import type { RewardView } from "./rewards";
 import type { WeeklyBoss } from "./boss";
 import type { ReminderLevel } from "./nudge";
 import type { CampaignDay, CampaignInfo, CampaignProgress } from "./campaign";
@@ -130,11 +132,21 @@ export interface GoalView {
   linkedSource: string | null;
   startDate: string;
   targetDate: string | null;
+  /** The linked vault's own target date, when it has one. */
+  vaultDate: string | null;
   milestones: GoalMilestone[];
   notes: string;
   status: "active" | "completed" | "paused" | "archived";
   progress: number;
   linkedQuestIds: string[];
+  /** Why it matters, how you know it is done, the part you control and what waiting costs. Your words, or empty. */
+  reason: string;
+  doneWhen: string;
+  weeklyCommitment: string;
+  delayCost: string;
+  reviewDate: string | null;
+  /** Your one main goal. */
+  primary: boolean;
 }
 
 export interface JournalEntryView {
@@ -235,6 +247,10 @@ export interface GameState {
   finance: FinanceSummary;
   body: BodySummary;
   goals: GoalView[];
+  /** The real-life reward the player is working toward, with its ladder of treats (null when none is set). */
+  reward: RewardView | null;
+  /** Today's chance, the patterns behind it and savings pace, counted from recorded days. */
+  forecast: Forecast;
   unlocks: { key: string; unlockedAt: string }[];
   achievements: { key: string; earnedAt: string }[];
   welcome: WelcomeData | null;

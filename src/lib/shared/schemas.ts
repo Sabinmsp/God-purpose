@@ -1,6 +1,7 @@
 import { AI_LIMITS } from "./ai";
 import { z } from "zod";
 import { PILLARS } from "./pillars";
+import { REWARD_MAX_DAYS, REWARD_MAX_STEPS } from "./rewards";
 import { ALLOWED_QUEST_XP } from "./progression";
 import { isValidDate } from "./time";
 
@@ -161,6 +162,12 @@ export const goalUpdateSchema = z.object({
   targetDate: isoDate.nullable().optional(),
   milestones: goalMilestones.optional(),
   notes: text(2000).optional(),
+  reason: text(300).optional(),
+  doneWhen: text(300).optional(),
+  weeklyCommitment: text(200).optional(),
+  delayCost: text(300).optional(),
+  reviewDate: isoDate.nullable().optional(),
+  primary: z.boolean().optional(),
   status: z.enum(["active", "completed", "paused", "archived"]).optional(),
 });
 
@@ -236,3 +243,13 @@ export const cardsCreateSchema = z.object({
 });
 
 export const cardAnswerSchema = z.object({ correct: z.boolean() });
+
+const rewardSteps = z
+  .array(z.object({ days: z.number().int().min(1).max(REWARD_MAX_DAYS), label: text(60).min(1) }))
+  .min(1)
+  .max(REWARD_MAX_STEPS)
+  .refine((steps) => new Set(steps.map((x) => x.days)).size === steps.length, "Each step needs a different number of days");
+
+export const rewardCreateSchema = z.object({ title: text(60).min(2), steps: rewardSteps });
+export const rewardUpdateSchema = z.object({ title: text(60).min(2).optional(), steps: rewardSteps.optional() });
+export const rewardClaimSchema = z.object({ days: z.number().int().min(1).max(REWARD_MAX_DAYS) });

@@ -9,8 +9,9 @@ import {
 } from "@/lib/shared/lifeos/score";
 import { nextAsk, type TaskTime } from "@/lib/shared/lifeos/ask";
 import { deadlines } from "@/lib/shared/lifeos/deadlines";
-import type { ContextKind, PlanInput, TaskInput } from "@/lib/shared/lifeos/schemas";
+import type { ContextKind, PlanInput, StepInput, TaskInput } from "@/lib/shared/lifeos/schemas";
 import type { FocusView, LifeToday } from "@/lib/shared/lifeos/types";
+import type { Pillar } from "@/lib/shared/pillars";
 import { localClock } from "@/lib/shared/time";
 import type { Q, Tx } from "../db";
 import { badRequest, conflict, notFound } from "../errors";
@@ -18,6 +19,7 @@ import { activityFacts } from "./activity";
 import { purposeToday } from "./purpose";
 import { today, type Ctx } from "./progress";
 import { ensureBoard, insertQuestDef, listDaily } from "./quests";
+import { companionFacts, ownSteps } from "./rafa-facts";
 
 export const DEFAULT_FOCUS_TARGET = 50;
 export const DEFAULT_BEDTIME = 22 * 60 + 30;
@@ -163,32 +165,50 @@ const TASK_XP = 10;
  * doesn't count towards the limit of repeating quests.
  */
 export function addTask(ctx: Ctx, input: TaskInput) {
-  return locked(ctx, async (tx) => {
-    const date = today(ctx);
-    await ensureBoard(tx, ctx.playerId, date);
-    const defId = await insertQuestDef(tx, ctx, {
-      pillar: input.pillar,
-      title: input.title,
-      xp: TASK_XP,
-      onBoard: input.everyDay,
-      daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
-      addToday: true,
-    });
-    if (!input.everyDay) await tx`update quest_definitions set archived_at = ${ctx.now} where id = ${defId}`;
+  return locked(ctx, (tx) => insertTask(tx, ctx, input));
+}
 
-    // With a saved plan, only listed tasks count, so list the new one.
-    const [plan] = await tx`select 1 from day_plans where player_id = ${ctx.playerId} and local_date = ${date}`;
-    if (!plan) return;
-    await tx`
-      insert into day_plan_items (daily_quest_id, player_id, local_date, importance, minutes)
-      select id, player_id, local_date, 2, ${estimateMinutes(input.title)} from daily_quests
-      where player_id = ${ctx.playerId} and local_date = ${date} and quest_def_id = ${defId}
+/** A step you wrote for your main goal (or on its own, when you have none). It comes back each day until it is finished or let go. */
+export function addStep(ctx: Ctx, input: StepInput) {
+  return locked(ctx, async (tx) => {
+    const [goal] = await tx<{ id: string; pillar: Pillar }[]>`
+      select id, pillar from goals where player_id = ${ctx.playerId} and is_primary and status = 'active'
     `;
+    const defId = await insertTask(tx, ctx, { title: input.title, pillar: goal?.pillar ?? "mental", everyDay: false }, goal?.id ?? null, input.minutes);
     await tx`
-      insert into plan_revisions (player_id, local_date, snapshot, created_at)
-      values (${ctx.playerId}, ${date}, ${tx.json({ added: input.title })}, ${ctx.now})
+      update quest_definitions set carry = true, first_step = ${input.firstStep}, est_minutes = ${input.minutes}, created_at = ${ctx.now}
+      where id = ${defId}
     `;
   });
+}
+
+async function insertTask(tx: Tx, ctx: Ctx, input: TaskInput, goalId: string | null = null, minutes = estimateMinutes(input.title)) {
+  const date = today(ctx);
+  await ensureBoard(tx, ctx.playerId, date);
+  const defId = await insertQuestDef(tx, ctx, {
+    pillar: input.pillar,
+    title: input.title,
+    xp: TASK_XP,
+    onBoard: input.everyDay,
+    daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+    goalId,
+    addToday: true,
+  });
+  if (!input.everyDay) await tx`update quest_definitions set archived_at = ${ctx.now} where id = ${defId}`;
+
+  // With a saved plan, only listed tasks count, so list the new one.
+  const [plan] = await tx`select 1 from day_plans where player_id = ${ctx.playerId} and local_date = ${date}`;
+  if (!plan) return defId;
+  await tx`
+    insert into day_plan_items (daily_quest_id, player_id, local_date, importance, minutes)
+    select id, player_id, local_date, 2, ${minutes} from daily_quests
+    where player_id = ${ctx.playerId} and local_date = ${date} and quest_def_id = ${defId}
+  `;
+  await tx`
+    insert into plan_revisions (player_id, local_date, snapshot, created_at)
+    values (${ctx.playerId}, ${date}, ${tx.json({ added: input.title })}, ${ctx.now})
+  `;
+  return defId;
 }
 
 export async function getToday(ctx: Ctx): Promise<LifeToday> {
@@ -205,6 +225,7 @@ export async function getToday(ctx: Ctx): Promise<LifeToday> {
     select daily_quest_id, importance, minutes from day_plan_items where player_id = ${ctx.playerId} and local_date = ${date}
   `;
   const byId = new Map(items.map((i) => [i.daily_quest_id, i]));
+  const own = await ownSteps(q, ctx.playerId, quests.map((d) => d.questDefId));
   const tasks = quests.map((d) => {
     const item = byId.get(d.id);
     const skipped = d.status === "skipped";
@@ -216,7 +237,7 @@ export async function getToday(ctx: Ctx): Promise<LifeToday> {
       // Until you choose, everything on today's board counts. Skipping removes it.
       planned: !skipped && (plan ? Boolean(item) : true),
       importance: item?.importance ?? 2,
-      minutes: item?.minutes ?? estimateMinutes(d.title),
+      minutes: item?.minutes ?? own.get(d.questDefId)?.minutes ?? estimateMinutes(d.title),
       autoOnly: d.autoOnly,
       skipped,
     };
@@ -282,6 +303,7 @@ export async function getToday(ctx: Ctx): Promise<LifeToday> {
   };
   const score = computeScore(input);
   const purposeDay = await purposeToday(ctx, act, { tasks, focus, score, bedtimeMinute: bedtime, localMinute: clock.hour * 60 + clock.minute, date });
+  const companion = await companionFacts(ctx, act, quests, own, focusMinutes);
   const petInput = {
     hour: clock.hour,
     focus: active?.status ?? null,
@@ -330,6 +352,7 @@ export async function getToday(ctx: Ctx): Promise<LifeToday> {
     },
     intervention: purposeDay.intervention,
     encouragement: purposeDay.encouragement,
+    companion,
   };
 }
 

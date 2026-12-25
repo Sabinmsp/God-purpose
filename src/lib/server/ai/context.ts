@@ -17,6 +17,8 @@ function roomLine(p: Pillar, days: number) {
 }
 import { WELLBEING_FIELDS, WELLBEING_META, formatWellbeing } from "@/lib/shared/wellbeing";
 import { bossLine } from "@/lib/shared/boss";
+import { forecastLines } from "@/lib/shared/forecast";
+import { rewardLine } from "@/lib/shared/rewards";
 
 /**
  * Builds the per-turn <game_data> block from stored records only. Nothing here
@@ -74,6 +76,8 @@ export function buildAiContext(
     `Days won per pillar this week: ${PILLARS.map((p) => `${PILLAR_META[p].name} ${wk.pillarWins[p]}`).join(", ")}. Weakest pillar: ${PILLAR_META[wk.focus].name}.${wk.best ? ` Best day: ${wk.best.date} (${wk.best.xp} XP).` : ""}`,
   );
   if (s.boss) lines.push(bossLine(s.boss));
+  if (s.reward) lines.push(rewardLine(s.reward));
+  lines.push(...forecastLines(s.forecast));
 
   if (opts.study) {
     const st = opts.study;

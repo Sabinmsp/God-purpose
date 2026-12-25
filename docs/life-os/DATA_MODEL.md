@@ -39,6 +39,8 @@ erDiagram
 | `memories` (0011) | Episodic, semantic, procedural lines | `candidate` until you approve; only `active` reaches an agent |
 | `daily_reviews` | The day's facts, observations (fact / interpretation), suggestions, reflection | |
 | `user_feedback` | helpful / not helpful on suggestions, reviews, memories | |
+| `action_log` (0017) | What you finished, did not finish, or were stuck on, in your words | One answer per timer; yours to correct and delete |
+| `goals` (0017 columns) | `reason`, `done_when`, `weekly_commitment`, `delay_cost`, `review_date`, `is_primary` | Unique index: one main goal per player |
 | `device_tokens` (0012) | Hash of a revocable token for one future device | The token itself is never stored |
 
 Memory layers: **profile** = confirmed `context_items`. **Working** = today's state, read live, never stored. **Episodic / semantic / procedural** = `memories`.

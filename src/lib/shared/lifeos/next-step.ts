@@ -3,7 +3,9 @@ import { timerMinutes } from "./score";
 
 /**
  * "Your one next step": the single task to start now, and one short line on why. Pure rules, no AI.
+ * The web home, the board and the Life Manager all ask this one function, so they can never disagree.
  *
+ * A step for your main goal comes first (the newest one you wrote, then its repeating missions).
  * It starts from the order the day's path to 100 gives (the step worth the most points first) and then adjusts for the
  * time of day: God and the mind in the morning, the evening wrap-up (expenses, reflection) in the evening, nothing
  * pushed too early. The "why" never holds an amount of money.
@@ -59,8 +61,31 @@ export function cardTitle(title: string): string {
   return (at > 8 ? cut.slice(0, at) : t.slice(0, 28)).trim();
 }
 
+/** After this many days on the list without being finished, a task is offered as a small first part. */
+export const POSTPONED = 3;
+export const SMALL_START = 15;
+const SHORT_NIGHT = 6 * 60;
+export const shortNight = (sleepMinutes: number | null | undefined) => sleepMinutes != null && sleepMinutes < SHORT_NIGHT;
+
+/** The timer for a task today: smaller when it keeps being postponed or after a short night, and never more than the time you said you have. */
+export function fitMinutes(t: LifeToday, task: LifeToday["tasks"][number]): number {
+  const full = timerMinutes(task);
+  const c = t.companion;
+  if (!full || !c) return full;
+  const caps = [full];
+  if ((c.tasks[task.id]?.misses ?? 0) >= POSTPONED) caps.push(SMALL_START);
+  if (shortNight(c.sleepMinutes)) caps.push(25);
+  if (c.time && c.time.left > 0) caps.push(Math.max(5, c.time.left));
+  return Math.min(...caps);
+}
+
 export function nextStep(t: LifeToday): NextStep | null {
   if (t.focus || t.ask) return null; // a timer is going, or a question is waiting: nothing to add
+  return chooseStep(t);
+}
+
+/** The same choice without the "nothing to add" cases, for a screen that shows the task under a question. */
+export function chooseStep(t: LifeToday): NextStep | null {
   const byId = new Map(t.tasks.map((x) => [x.id, x]));
   const candidates = t.path.steps
     .filter((s) => s.kind === "task")
@@ -68,7 +93,9 @@ export function nextStep(t: LifeToday): NextStep | null {
     .filter((c): c is { task: LifeToday["tasks"][number]; order: number } => Boolean(c.task) && !c.task!.done && !c.task!.skipped && !c.task!.autoOnly);
   if (!candidates.length) return null;
   const urgent = (title: string) => ((t.deadlines ?? []).some((d) => !d.reached && !d.onTrack) && INCOME.test(title) ? 0 : 1);
-  candidates.sort((a, b) => penalty(slotOf(a.task.title), t.time.hour) - penalty(slotOf(b.task.title), t.time.hour) || urgent(a.task.title) - urgent(b.task.title) || a.order - b.order);
+  const note = (id: string) => t.companion?.tasks[id];
+  const mine = (id: string) => (note(id)?.goal ? 0 : 1);
+  candidates.sort((a, b) => mine(a.task.id) - mine(b.task.id) || (mine(a.task.id) === 0 ? (note(b.task.id)?.own ?? 0) - (note(a.task.id)?.own ?? 0) : 0) || penalty(slotOf(a.task.title), t.time.hour) - penalty(slotOf(b.task.title), t.time.hour) || urgent(a.task.title) - urgent(b.task.title) || a.order - b.order);
   const task = candidates[0].task;
-  return { id: task.id, title: cardTitle(task.title) || task.title.slice(0, 28), minutes: timerMinutes(task), why: whyOf(t, task) };
+  return { id: task.id, title: cardTitle(task.title) || task.title.slice(0, 28), minutes: fitMinutes(t, task), why: note(task.id)?.goal ? "The next step for your main goal" : whyOf(t, task) };
 }

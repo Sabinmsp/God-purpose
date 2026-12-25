@@ -1,7 +1,8 @@
 import { askTitle } from "./ask";
-import { coach } from "./coach";
+import { coach, WORK_GOAL_MINUTES } from "./coach";
 import { forDevice, type DeviceGoal } from "./deadlines";
 import { nextStep } from "./next-step";
+import { rafaSays, type Mood } from "./rafa";
 import { timerMinutes } from "./score";
 import type { LifeToday } from "./types";
 import { PILLARS, type Pillar } from "../pillars";
@@ -67,6 +68,11 @@ export interface DeviceStateV1 {
   world: WorldV1;
   /** The real weather at the configured place (an estimate), or null when it is switched off or has never been fetched. */
   weather: WeatherV1 | null;
+  /**
+   * Optional: Rafa, the one voice. His mood and one line of at most 34 characters: no name, no amount, never your
+   * goal's text. `next` is the task he means, the same one the web shows. Older firmware ignores it.
+   */
+  rafa?: { mood: Mood; say: string };
   /** Mental, Physical, Spiritual, Financial. */
   wins: [boolean, boolean, boolean, boolean];
 }
@@ -116,6 +122,12 @@ function nextOf(t: LifeToday): { next?: NonNullable<DeviceStateV1["next"]> } {
 
 function workOf(t: LifeToday, nextTitle: string | null): { work?: NonNullable<DeviceStateV1["work"]> } {
   if (!t.work) return {};
+  if (t.companion) {
+    // The bar measures the time you said you have (else your focus target), and Rafa's line replaces "you're behind".
+    const chosen = t.work.goalMinutes !== WORK_GOAL_MINUTES ? t.work.goalMinutes : t.plan.focusTargetMinutes || 50;
+    const goal = t.companion.time ? t.companion.time.left + t.focusMinutes : chosen;
+    return { work: { done: t.focusMinutes, goal: Math.max(1, goal), behind: 0, say: rafaSays(t).say } };
+  }
   const behindMoney = (t.deadlines ?? []).filter((x) => !x.reached && !x.onTrack);
   const c = coach({
     hour: t.time.hour,
@@ -163,6 +175,7 @@ export function deviceState(t: LifeToday, now: Date, voices: { pillar: string; s
     ...(t.deadlines?.length ? { goals: forDevice(t.deadlines) } : {}),
     ...nextOf(t),
     ...workOf(t, nextStep(t)?.title ?? null),
+    ...(t.companion ? { rafa: { mood: rafaSays(t).mood, say: rafaSays(t).say } } : {}),
     ...(safeBrief(brief).length ? { brief: safeBrief(brief) } : {}),
     ...(safeVision(vision) ? { vision: safeVision(vision)! } : {}),
   };
