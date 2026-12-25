@@ -150,13 +150,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
     [toast],
   );
 
-  const refresh = useCallback(async () => {
+  /** Loads the latest state. `quiet` (the automatic refreshes): a dropped connection shows no error, the next try fixes it. */
+  const refresh = useCallback(async (quiet = false) => {
     try {
       const { state: s } = await api<{ state: GameState }>(`/api/state${stateRef.current ? "" : "?welcome=1"}`);
       apply(s);
       setLocked(false);
     } catch (err) {
-      handleError(err);
+      if (!quiet || (err instanceof ApiError && (err.status === 401 || err.status === 423))) handleError(err);
     } finally {
       setLoading(false);
     }
@@ -253,14 +254,18 @@ export function GameProvider({ children }: { children: ReactNode }) {
         void api("/api/player/position", { body: pos, keepalive: true }).catch(() => {});
       }),
     ];
-    // Pick up changes made on another device when the tab regains focus.
-    const onVisible = () => document.visibilityState === "visible" && void refresh();
+    // Pick up changes made elsewhere (the desk board, another device): when the tab comes back, when the phone restores
+    // a page it kept in memory, and every 30 s while the page is on screen.
+    const onVisible = () => document.visibilityState === "visible" && void refresh(true);
+    const onShow = (e: PageTransitionEvent) => e.persisted && void refresh(true);
     document.addEventListener("visibilitychange", onVisible);
-    const tick = setInterval(() => document.visibilityState === "visible" && void refresh(), 5 * 60_000);
+    window.addEventListener("pageshow", onShow);
+    const tick = setInterval(() => document.visibilityState === "visible" && void refresh(true), 30_000);
     return () => {
       clearTimeout(first);
       offs.forEach((o) => o());
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("pageshow", onShow);
       clearInterval(tick);
     };
   }, [refresh, openPanel]);

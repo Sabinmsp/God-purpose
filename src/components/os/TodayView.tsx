@@ -75,13 +75,18 @@ export default function TodayView() {
   useEffect(() => {
     void load();
     const tick = setInterval(() => setNow(Date.now()), 250);
-    const refresh = setInterval(() => void load(), 60_000);
+    // Changes made on the desk board or another device show up by themselves: every 30 s while the page is on
+    // screen, when the tab comes back, and when the phone restores a page it kept in memory.
+    const refresh = setInterval(() => document.visibilityState === "visible" && void load(), 30_000);
     const visible = () => document.visibilityState === "visible" && void load();
+    const shown = (e: PageTransitionEvent) => e.persisted && void load();
     document.addEventListener("visibilitychange", visible);
+    window.addEventListener("pageshow", shown);
     return () => {
       clearInterval(tick);
       clearInterval(refresh);
       document.removeEventListener("visibilitychange", visible);
+      window.removeEventListener("pageshow", shown);
     };
   }, [load]);
 
