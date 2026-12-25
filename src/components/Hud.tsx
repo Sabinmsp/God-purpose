@@ -6,6 +6,7 @@ import { useGame, useGameState } from "@/client/store";
 import { play } from "@/game/audio";
 import { bridge, touchInput, type Focus } from "@/game/bridge";
 import { nextSteps } from "@/lib/shared/brief";
+import { PILLAR_META } from "@/lib/shared/pillars";
 import { TowerNav } from "./TowerNav";
 import { PillarIcon } from "./PixelIcon";
 import { useBusy } from "./ui";
@@ -57,7 +58,7 @@ export function Hud() {
 /** One line at the top: what to do next in real life, and a button to say it is done. Tap it for the whole list. */
 function NextMission() {
   const s = useGameState();
-  const { act, openPanel } = useGame();
+  const { act, openPanel, toast } = useGame();
   const { busy, run } = useBusy();
   const q = s.today.fourWins ? undefined : nextSteps(s)[0];
   return (
@@ -92,7 +93,15 @@ function NextMission() {
             onClick={() =>
               run(async () => {
                 play("click");
-                await act("/api/quests/complete", { dailyQuestId: q.id });
+                const events = await act("/api/quests/complete", { dailyQuestId: q.id });
+                // It sits right under the thumb, so a wrong tap has to be easy to take back.
+                if (events)
+                  toast({
+                    kind: "info",
+                    title: `Done: ${q.title}`,
+                    color: PILLAR_META[q.pillar].color,
+                    action: { label: "Undo", run: () => void act("/api/quests/undo", { dailyQuestId: q.id }) },
+                  });
               })
             }
           >

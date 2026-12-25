@@ -8,6 +8,7 @@ A life-RPG: four pillars (Mental, Physical, Spiritual, Financial), a 75-day camp
 - `src/game/` Phaser: `scenes/` (village + `IsoInteriorScene` rooms), `world/` (village, interiors config), `art/` (procedural pixel art; `iso.ts`, `isoBuildings.ts`), `bridge.ts` (game ↔ React events).
 - Home is the pixel village (`/`). Rafa's one-task screen is at `/os` (`src/components/os/RafaHome.tsx`, rules in `src/lib/shared/lifeos/rafa.ts` and `next-step.ts`); see `docs/life-os/RAFA_HOME.md`. `FW_HOME=rafa` opens it first.
 - The village screen shows only the next mission, one Menu button and the walking controls (`src/components/Hud.tsx`). Everything else opens from `src/components/Menu.tsx`; put new things there, not over the world.
+- Tap to walk: `WorldScene` (tap, follow) + `src/game/world/walk.ts` (path finding). New things you can use in a scene go in `interactables` and `tapAreas()`. Anything new that covers the screen needs a layer in `usePhoneBack` (`GameApp.tsx`) so the phone's Back button closes it.
 - `src/components/panels/` React panels (Ai, Weekly, Study, ...).
 - `src/lib/shared/` pure logic shared by client and server (`weekly.ts`, `notes.ts`, `ai.ts`, `schemas.ts`).
 - `src/lib/server/` services, DB, and `ai/` (provider, prompt, context). `db/migrations/` SQL.

@@ -54,6 +54,10 @@ export class Player extends Actor {
   private saveTimer = 0;
   private dustTimer = 0;
   reducedMotion = false;
+  /** Where a tap sent the character; the joystick or a key takes over at once. */
+  guide: { x: number; y: number; run: boolean } | null = null;
+  /** True while the joystick or a key is steering. */
+  steering = false;
   // Character evolution layers (driven by complete Four Wins days).
   private tier = -1;
   private ring?: Phaser.GameObjects.Image;
@@ -198,10 +202,19 @@ export class Player extends Actor {
       dx += touchInput.x;
       dy += touchInput.y;
     }
+    this.steering = Math.hypot(dx, dy) > 0.15;
+    const guide = this.steering || bridge.blocked ? null : this.guide;
+    let near = Infinity;
+    if (guide) {
+      dx = guide.x - this.x;
+      dy = guide.y - this.y;
+      near = Math.hypot(dx, dy);
+    }
     const mag = Math.hypot(dx, dy);
     const moving = mag > 0.15;
-    const running = moving && (this.keys.SHIFT.isDown || Math.hypot(touchInput.x, touchInput.y) > 0.92);
-    const speed = running ? RUN : WALK;
+    const running = moving && (guide ? guide.run : this.keys.SHIFT.isDown || Math.hypot(touchInput.x, touchInput.y) > 0.92);
+    // Slows for the last step so it stops on the spot instead of running past it.
+    const speed = Math.min(running ? RUN : WALK, (near * 1000) / Math.max(1, dt));
     const body = this.sprite.body as Phaser.Physics.Arcade.Body;
     if (moving) {
       const n = Math.min(1, mag) / mag;

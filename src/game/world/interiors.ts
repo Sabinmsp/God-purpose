@@ -3,6 +3,7 @@ import type { Activity } from "../objects/Actor";
 import type { GameState } from "@/lib/shared/types";
 import { ROOM_UPGRADES_BY_ID, upgradeDays } from "@/lib/shared/rooms";
 import { UNLOCKS_BY_KEY } from "@/lib/shared/unlocks";
+import { ROOM } from "../art/iso";
 import type { PanelId } from "../bridge";
 
 /** True once the player's pillar level has reached what unlocks `key`. */
@@ -19,6 +20,18 @@ export function built(s: GameState, upgradeId: string) {
 
 /** Whether a piece of furniture is really there yet (otherwise it is drawn as a ghost). */
 export const available = (s: GameState, f: Furniture) => (!f.unlock || has(s, f.unlock)) && (!f.upgrade || built(s, f.upgrade));
+
+/** How close the character gets to a wall, and half its width, in cells. */
+export const WALL_MARGIN = 0.45;
+export const BODY = 0.3;
+
+/** Whether the character fits at this floor position, with a hair to spare. */
+export function roomFree(blocks: { u0: number; v0: number; u1: number; v1: number }[], u: number, v: number) {
+  const wall = WALL_MARGIN + 0.01;
+  const gap = BODY + 0.02;
+  if (u < wall || v < wall || u > ROOM.U - wall || v > ROOM.V - wall) return false;
+  return !blocks.some((b) => u > b.u0 - gap && u < b.u1 + gap && v > b.v0 - gap && v < b.v1 + gap);
+}
 
 export interface Furniture {
   id: string;

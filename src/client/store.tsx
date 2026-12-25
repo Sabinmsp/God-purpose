@@ -20,6 +20,8 @@ export interface Toast {
   title: string;
   detail?: string;
   color?: string;
+  /** One thing to press on it ("Undo"). A toast with a button stays a little longer. */
+  action?: { label: string; run: () => void };
 }
 
 interface Store {
@@ -118,7 +120,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const toast = useCallback((t: Omit<Toast, "id">) => {
     const id = ++toastId;
     setToasts((ts) => [...ts.slice(-4), { ...t, id }]);
-    setTimeout(() => setToasts((ts) => ts.filter((x) => x.id !== id)), t.kind === "level" || t.kind === "unlock" ? 5200 : 3400);
+    setTimeout(() => setToasts((ts) => ts.filter((x) => x.id !== id)), t.action ? 6000 : t.kind === "level" || t.kind === "unlock" ? 5200 : 3400);
   }, []);
   const dismissToast = useCallback((id: number) => setToasts((ts) => ts.filter((x) => x.id !== id)), []);
 
