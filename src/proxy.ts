@@ -8,8 +8,8 @@ const SESSION_COOKIES = ["__Host-fw_session", "fw_session"];
 export function proxy(req: NextRequest) {
   const hasSession = SESSION_COOKIES.some((name) => Boolean(req.cookies.get(name)?.value));
   if (!hasSession) return NextResponse.redirect(new URL("/login", req.url));
-  // FW_HOME=dashboard opens the Life OS instead of the game. "/?game=1" still reaches the game.
-  if (process.env.FW_HOME === "dashboard" && req.nextUrl.pathname === "/" && !req.nextUrl.searchParams.has("game")) {
+  // Home is Rafa's one-task screen. "/?game=1" still reaches the game, and FW_HOME=game brings the old home back.
+  if (process.env.FW_HOME !== "game" && req.nextUrl.pathname === "/" && !req.nextUrl.searchParams.has("game")) {
     return NextResponse.redirect(new URL("/os", req.url));
   }
   return NextResponse.next();

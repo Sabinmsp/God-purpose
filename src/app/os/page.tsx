@@ -1,5 +1,5 @@
-import TodayView from "@/components/os/TodayView";
+import RafaHome from "@/components/os/RafaHome";
 
 export default function OsPage() {
-  return <TodayView />;
+  return <RafaHome />;
 }

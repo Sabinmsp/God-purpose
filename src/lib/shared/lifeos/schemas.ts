@@ -44,6 +44,41 @@ export const taskCreateSchema = z.object({
 });
 export type TaskInput = z.infer<typeof taskCreateSchema>;
 
+/** One finishable step you write yourself. It stays on the board until it is finished or you let it go. */
+export const stepSchema = z.object({
+  title: z.string().trim().min(2).max(80),
+  minutes: z.number().int().min(5).max(180),
+  firstStep: z.string().trim().max(140).default(""),
+});
+export type StepInput = z.infer<typeof stepSchema>;
+
+export const OBSTACLES = ["start", "too_big", "distracted", "low_energy", "afraid", "other"] as const;
+export type Obstacle = (typeof OBSTACLES)[number];
+export const stuckSchema = z.object({
+  obstacle: z.enum(OBSTACLES),
+  dailyQuestId: z.uuid().nullable().default(null),
+  note: z.string().trim().max(500).default(""),
+});
+
+/** Only web addresses, so a saved link can never run anything. */
+const webLink = z.union([z.literal(""), z.url({ protocol: /^https?$/ }).max(500)]);
+/** "What did you actually finish?" */
+export const outcomeSchema = z.object({
+  dailyQuestId: z.uuid(),
+  sessionId: z.uuid().nullable().default(null),
+  finished: z.boolean(),
+  note: z.string().trim().max(500).default(""),
+  link: webLink.default(""),
+});
+export type OutcomeInput = z.infer<typeof outcomeSchema>;
+export const outcomePatchSchema = z
+  .object({ note: z.string().trim().max(500).optional(), link: webLink.optional() })
+  .refine((v) => v.note !== undefined || v.link !== undefined, "Nothing to change");
+export const timeSchema = z.object({ minutes: z.number().int().min(5).max(720).nullable() });
+export const vaultChoiceSchema = z.object({ vault: z.string().min(1).max(60) });
+export const letGoSchema = z.object({ dailyQuestId: z.uuid() });
+export const restSchema = z.object({ on: z.boolean() });
+
 export const focusStartSchema = z.object({
   dailyQuestId: z.uuid().nullable().optional(),
   minutes: z.number().int().min(1).max(180).default(25),

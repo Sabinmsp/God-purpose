@@ -10,13 +10,15 @@ describe("home page", () => {
     delete process.env.FW_HOME;
   });
 
-  it("stays on the game unless the dashboard is chosen", () => {
+  it("goes back to the game with FW_HOME=game", () => {
+    process.env.FW_HOME = "game";
     expect(visit("/")).toBeNull();
   });
 
-  it("opens the dashboard when chosen, and still lets you reach the game", () => {
-    process.env.FW_HOME = "dashboard";
+  it.each([undefined, "dashboard"])("opens Rafa's screen by default (FW_HOME=%s), and still lets you reach the game", (home) => {
+    if (home) process.env.FW_HOME = home;
     expect(visit("/")).toBe("http://localhost:3000/os");
+    expect(visit("/?view=today")).toBe("http://localhost:3000/os"); // the installed app and the reminders
     expect(visit("/?game=1")).toBeNull();
     expect(visit("/os")).toBeNull();
   });

@@ -36,6 +36,7 @@ export async function exportPlayerData(q: Q, playerId: string) {
     "day_plan_items",
     "plan_revisions",
     "focus_sessions",
+    "action_log",
     "lifeos_settings",
     "activity_minutes",
     "activity_state",

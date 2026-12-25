@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { nextStep } from "@/lib/shared/lifeos/next-step";
 import { timerMinutes } from "@/lib/shared/lifeos/score";
 import { AppError } from "../errors";
 import { answerNotYet, getToday, pauseFocus, resumeFocus, startFocus, stopFocus } from "./lifeos";
@@ -29,7 +30,9 @@ export async function runDeviceAction(ctx: Ctx, input: DeviceAction): Promise<st
       case "toggle":
         if (!t.focus) {
           const task = t.tasks.find((x) => x.id === input.taskId);
-          const minutes = task ? timerMinutes(task) : FOCUS_MINUTES;
+          // The length the board shows for this task: the shared next step may be shorter than the full task.
+          const step = nextStep(t);
+          const minutes = !task ? FOCUS_MINUTES : step?.id === task.id ? step.minutes : timerMinutes(task);
           if (minutes === 0) return "no timer: hold done";
           await startFocus(ctx, input.taskId ?? null, minutes);
           return "started";

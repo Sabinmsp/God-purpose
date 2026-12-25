@@ -162,6 +162,12 @@ export const goalUpdateSchema = z.object({
   targetDate: isoDate.nullable().optional(),
   milestones: goalMilestones.optional(),
   notes: text(2000).optional(),
+  reason: text(300).optional(),
+  doneWhen: text(300).optional(),
+  weeklyCommitment: text(200).optional(),
+  delayCost: text(300).optional(),
+  reviewDate: isoDate.nullable().optional(),
+  primary: z.boolean().optional(),
   status: z.enum(["active", "completed", "paused", "archived"]).optional(),
 });
 

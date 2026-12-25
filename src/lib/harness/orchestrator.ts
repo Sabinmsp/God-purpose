@@ -5,6 +5,7 @@
  * It also proposes a realistic plan (never saved without your say-so) and writes briefings.
  */
 import { MIN_TRACKED_MINUTES } from "../shared/lifeos/activity";
+import { nextStep } from "../shared/lifeos/next-step";
 import { PILLARS, type Pillar } from "../shared/pillars";
 import { SPECIALISTS } from "./agents";
 import type { ModelCaller } from "./provider";
@@ -95,8 +96,25 @@ function lifeManager(opts: ManagerOptions, specialists: AgentRunTrace[] = [], vo
   return async (h: RunContext): Promise<RecDraft[]> => {
     const t = await h.tool("get_today");
     const act = await h.tool("get_activity_summary");
-    await h.tool("get_goals");
+    const goals = await h.tool("get_goals");
     const out: RecDraft[] = [];
+    const main = t.companion?.goal;
+    const step = nextStep(t);
+    // Your main goal's next step, chosen by the same rule the home screen and the board use, so nobody disagrees.
+    if (main && step && t.companion?.tasks[step.id]?.goal && !t.companion.restDay) {
+      out.push({
+        kind: step.minutes ? "start_focus" : "do_task",
+        action: `Next for your main goal: ${step.title}`,
+        reason: (main.reason ? `You said why it matters: "${main.reason}"` : `It moves "${main.title}" forward.`).slice(0, 400),
+        evidenceIds: [`task:${step.id}`, "time:now", ...(goals.some((g) => g.id === main.id) ? [`goal:${main.id}`] : [])],
+        goal: main.title.slice(0, 120),
+        estimatedMinutes: step.minutes,
+        priority: "high",
+        confidence: 0.9,
+        taskId: step.id,
+        key: "main-goal",
+      });
+    }
     const minute = t.time.hour * 60 + t.time.minute;
     const available = Math.max(0, t.plan.bedtimeMinute - minute - 60);
     const balance = act.enabled && act.fresh && act.summary.trackedMinutes >= MIN_TRACKED_MINUTES ? { distractionMinutes: act.summary.distractionMinutes, budgetMinutes: t.activity.budgetMinutes } : null;

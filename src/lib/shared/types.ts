@@ -132,11 +132,21 @@ export interface GoalView {
   linkedSource: string | null;
   startDate: string;
   targetDate: string | null;
+  /** The linked vault's own target date, when it has one. */
+  vaultDate: string | null;
   milestones: GoalMilestone[];
   notes: string;
   status: "active" | "completed" | "paused" | "archived";
   progress: number;
   linkedQuestIds: string[];
+  /** Why it matters, how you know it is done, the part you control and what waiting costs. Your words, or empty. */
+  reason: string;
+  doneWhen: string;
+  weeklyCommitment: string;
+  delayCost: string;
+  reviewDate: string | null;
+  /** Your one main goal. */
+  primary: boolean;
 }
 
 export interface JournalEntryView {

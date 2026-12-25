@@ -36,7 +36,7 @@ function draftFrom(t: LifeToday): PlanDraft {
   };
 }
 
-export default function TodayView() {
+export default function DayView() {
   const [loaded, setLoaded] = useState<{ today: LifeToday; at: number } | null>(null);
   const [now, setNow] = useState(0);
   const [error, setError] = useState("");
@@ -170,7 +170,7 @@ export default function TodayView() {
   return (
     <div className="os-wrap">
       <header className="os-head">
-        <h1>Today · {t.date}</h1>
+        <h1>Full day · {t.date}</h1>
         <span className="os-note">Computer: {t.activity.enabled ? (t.activity.fresh ? "tracking" : "not reachable") : "tracking off"}</span>
       </header>
       {error && <p className="os-alert" role="alert">{error}</p>}

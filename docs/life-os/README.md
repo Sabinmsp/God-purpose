@@ -53,6 +53,6 @@ If `next dev` or `next build` stops and prints a "known security vulnerability" 
 
 ## Docs
 
-[Architecture](ARCHITECTURE.md) · [Data model](DATA_MODEL.md) · [Agent harness](AGENT_HARNESS.md) · [Scoring](SCORING.md) · [Security](SECURITY.md) · [Evaluations](EVALUATIONS.md) · [Device contract](DEVICE_CONTRACT.md) · [Roadmap](ROADMAP.md) · [Development log](DEVELOPMENT_LOG.md)
+[Architecture](ARCHITECTURE.md) · [Data model](DATA_MODEL.md) · [Agent harness](AGENT_HARNESS.md) · [Scoring](SCORING.md) · [Security](SECURITY.md) · [Evaluations](EVALUATIONS.md) · [Device contract](DEVICE_CONTRACT.md) · [Rafa's home screen](RAFA_HOME.md) · [Roadmap](ROADMAP.md) · [Development log](DEVELOPMENT_LOG.md)
 
 Lessons (with exercises): [1 Derived state](LESSON.md) · [2 Activity](LESSON_2_ACTIVITY.md) · [3 Harness](LESSON_3_HARNESS.md) · [4 Memory](LESSON_4_MEMORY.md) · [5 Reliability](LESSON_5_RELIABILITY.md)
